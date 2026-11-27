@@ -1,0 +1,230 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Check, GitBranch, Loader2, Plus, Send, SlidersHorizontal, VolumeX, X } from "lucide-react";
+import { SECTIONS, TRACKED_REPOS } from "@/lib/profile";
+import type { TopicPreference, UserFeedbackEntry } from "@/lib/types";
+
+export function PreferencesPanel({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [topics, setTopics] = useState<TopicPreference[]>([]);
+  const [feedback, setFeedback] = useState<UserFeedbackEntry[]>([]);
+  const [instruction, setInstruction] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [replyBanner, setReplyBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    fetch("/api/preferences")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data.topics)) setTopics(data.topics);
+        if (Array.isArray(data.feedback)) setFeedback(data.feedback);
+      })
+      .finally(() => setLoading(false));
+  }, [open]);
+
+  async function handleSendInstruction(e: React.FormEvent) {
+    e.preventDefault();
+    if (!instruction.trim() || submitting) return;
+    setSubmitting(true);
+    setReplyBanner(null);
+    try {
+      const res = await fetch("/api/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: instruction }),
+      });
+      const data = await res.json();
+      if (data.topics) setTopics(data.topics);
+      if (data.feedback) setFeedback(data.feedback);
+      setReplyBanner(data.replyMessage || "Preferencias actualizadas.");
+      setInstruction("");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleToggle(topic: TopicPreference) {
+    const nextStatus = topic.status === "active" ? "muted" : "active";
+    setTopics((prev) =>
+      prev.map((t) => (t.id === topic.id ? { ...t, status: nextStatus } : t))
+    );
+    await fetch("/api/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: topic.id, status: nextStatus }),
+    });
+  }
+
+  if (!open) return null;
+
+  const sectionNames = new Map(SECTIONS.map((s) => [s.slug, s.shortName]));
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-2xl h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto sm:rounded-2xl border shadow-2xl p-4 sm:p-6 space-y-6"
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          borderColor: "var(--border-color)",
+          color: "var(--text-primary)",
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: "var(--border-color)" }}>
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="w-5 h-5" style={{ color: "var(--accent)" }} />
+            <h2 className="font-editorial text-xl font-bold">Tus gustos y temas</h2>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-full p-2 cursor-pointer"
+            style={{ backgroundColor: "var(--bg-subtle)" }}
+            aria-label="Cerrar panel"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Natural language instruction input */}
+        <form onSubmit={handleSendInstruction} className="space-y-3">
+          <label className="block text-sm font-medium">
+            Dime qué añadir o dejar de buscar en próximas ediciones:
+          </label>
+          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            Ejemplos: &quot;Ya no me interesa el voleibol ni la política&quot; o &quot;Empieza a buscar noticias sobre Valorant y Formula 1&quot;
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={instruction}
+              onChange={(e) => setInstruction(e.target.value)}
+              placeholder="Escribe aquí qué te interesa o qué quieres silenciar..."
+              className="flex-1 rounded-xl border px-3.5 py-2.5 text-sm outline-none"
+              style={{
+                backgroundColor: "var(--bg-page)",
+                borderColor: "var(--border-color)",
+                color: "var(--text-primary)",
+              }}
+            />
+            <button
+              type="submit"
+              disabled={submitting || !instruction.trim()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 cursor-pointer"
+              style={{ backgroundColor: "var(--accent)" }}
+            >
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              Aplicar
+            </button>
+          </div>
+          {replyBanner && (
+            <div
+              className="rounded-xl px-3.5 py-2.5 text-sm border"
+              style={{
+                backgroundColor: "var(--accent-soft)",
+                borderColor: "var(--accent)",
+                color: "var(--accent-text)",
+              }}
+            >
+              {replyBanner}
+            </div>
+          )}
+        </form>
+
+        {/* Topics chips */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+            Temas configurados (pulsa para activar o silenciar)
+          </h3>
+          {loading ? (
+            <div className="flex items-center gap-2 text-sm py-4" style={{ color: "var(--text-muted)" }}>
+              <Loader2 className="w-4 h-4 animate-spin" /> Cargando tus preferencias...
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {topics.map((topic) => {
+                const isActive = topic.status === "active";
+                return (
+                  <button
+                    key={topic.id}
+                    onClick={() => handleToggle(topic)}
+                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition cursor-pointer"
+                    style={{
+                      backgroundColor: isActive ? "var(--bg-subtle)" : "transparent",
+                      borderColor: isActive ? "var(--accent)" : "var(--border-color)",
+                      color: isActive ? "var(--text-primary)" : "var(--text-muted)",
+                      opacity: isActive ? 1 : 0.65,
+                    }}
+                  >
+                    {isActive ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <VolumeX className="w-3.5 h-3.5" />
+                    )}
+                    <span>{topic.label}</span>
+                    <span className="opacity-60">· {sectionNames.get(topic.sectionSlug) ?? topic.sectionSlug}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Tracked Repos */}
+        <div className="space-y-2 pt-2 border-t" style={{ borderColor: "var(--border-color)" }}>
+          <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+            <GitBranch className="w-3.5 h-3.5" /> Repositorios bajo vigilancia obligatoria ({TRACKED_REPOS.length})
+          </h3>
+          <div className="grid sm:grid-cols-2 gap-2">
+            {TRACKED_REPOS.map((r) => (
+              <a
+                key={r.repoKey}
+                href={r.htmlUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl border p-2.5 text-xs transition hover:opacity-80"
+                style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-subtle)" }}
+              >
+                <div className="font-mono font-semibold">{r.repoKey}</div>
+                <div className="truncate mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  {r.description}
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+
+        {/* Recent Feedback History */}
+        {feedback.length > 0 && (
+          <div className="space-y-2 pt-2 border-t" style={{ borderColor: "var(--border-color)" }}>
+            <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+              Tus últimos ajustes
+            </h3>
+            <ul className="space-y-1.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+              {feedback.slice(0, 5).map((f) => (
+                <li key={f.id} className="flex items-start gap-2">
+                  <Plus className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: "var(--accent)" }} />
+                  <span>
+                    &quot;{f.userMessage}&quot; →{" "}
+                    <strong>{f.appliedChanges.join(", ")}</strong>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

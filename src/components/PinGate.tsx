@@ -1,0 +1,86 @@
+"use client";
+
+import React, { useState } from "react";
+import { Lock, Newspaper } from "lucide-react";
+
+export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      });
+      if (!res.ok) {
+        setError("PIN incorrecto. Inténtalo de nuevo.");
+        return;
+      }
+      onUnlocked();
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-sm rounded-2xl border p-6 shadow-xl space-y-5 text-center"
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          borderColor: "var(--border-color)",
+          color: "var(--text-primary)",
+        }}
+      >
+        <div
+          className="mx-auto w-12 h-12 rounded-2xl flex items-center justify-center"
+          style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent-text)" }}
+        >
+          <Newspaper className="w-6 h-6" />
+        </div>
+        <div className="space-y-1">
+          <h1 className="font-editorial text-2xl font-bold">El Diario Personal</h1>
+          <p className="text-sm" style={{ color: "var(--text-muted)" }}>
+            Introduce tu PIN privado para abrir tu edición.
+          </p>
+        </div>
+        <div className="relative">
+          <Lock
+            className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+            style={{ color: "var(--text-muted)" }}
+          />
+          <input
+            type="password"
+            inputMode="numeric"
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            placeholder="PIN de acceso"
+            className="w-full rounded-xl border pl-10 pr-4 py-3 text-sm outline-none"
+            style={{
+              backgroundColor: "var(--bg-page)",
+              borderColor: "var(--border-color)",
+              color: "var(--text-primary)",
+            }}
+            autoFocus
+          />
+        </div>
+        {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
+        <button
+          type="submit"
+          disabled={loading || !pin.trim()}
+          className="w-full rounded-xl py-3 text-sm font-semibold text-white transition disabled:opacity-50 cursor-pointer"
+          style={{ backgroundColor: "var(--accent)" }}
+        >
+          {loading ? "Comprobando..." : "Entrar al periódico"}
+        </button>
+      </form>
+    </div>
+  );
+}

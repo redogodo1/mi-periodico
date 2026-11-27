@@ -1,0 +1,68 @@
+name: Ediciones Diarias (06:30 y 18:40 España)
+
+on:
+  schedule:
+    # Cubre 06:30 Europe/Madrid tanto en invierno (CET UTC+1 -> 05:30 UTC) como en verano (CEST UTC+2 -> 04:30 UTC)
+    - cron: "30 4,5 * * *"
+    # Cubre 18:40 Europe/Madrid tanto en invierno (CET UTC+1 -> 17:40 UTC) como en verano (CEST UTC+2 -> 16:40 UTC)
+    - cron: "40 16,17 * * *"
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: "Tipo de edición"
+        required: false
+        default: "manual"
+        type: choice
+        options:
+          - morning
+          - evening
+          - manual
+
+jobs:
+  generate-edition:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comprobar hora exacta en España (Europe/Madrid)
+        id: check_time
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "slot=${{ inputs.slot }}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          MADRID_HOUR=$(TZ="Europe/Madrid" date +%H)
+          if [ "$MADRID_HOUR" = "06" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "slot=morning" >> "$GITHUB_OUTPUT"
+          elif [ "$MADRID_HOUR" = "18" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "slot=evening" >> "$GITHUB_OUTPUT"
+          else
+            echo "Hora actual en Madrid ($MADRID_HOUR) no coincide con el turno DST; saltando."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Descargar repositorio
+        if: steps.check_time.outputs.run == 'true'
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        if: steps.check_time.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependencias
+        if: steps.check_time.outputs.run == 'true'
+        run: npm ci
+
+      - name: Generar y publicar edición
+        if: steps.check_time.outputs.run == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx tsx scripts/generate-edition.ts "${{ steps.check_time.outputs.slot }}"

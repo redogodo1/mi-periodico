@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="light"] {
+  --bg-page: #f4f6f9;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eef2f6;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border-color: #e2e8f0;
+  --accent: #b91c1c;
+  --accent-soft: #fee2e2;
+  --accent-text: #991b1b;
+  --bubble-bg: #0f172a;
+  --bubble-text: #f8fafc;
+}
+
+[data-theme="warm"] {
+  --bg-page: #f3ead8;
+  --bg-surface: #fbf6eb;
+  --bg-subtle: #ede1ca;
+  --text-primary: #241d15;
+  --text-secondary: #57493a;
+  --text-muted: #786754;
+  --border-color: #dfd1b8;
+  --accent: #9a3412;
+  --accent-soft: #f5dec9;
+  --accent-text: #7c2d12;
+  --bubble-bg: #2c2218;
+  --bubble-text: #fbf6eb;
+}
+
+[data-theme="dark"] {
+  --bg-page: #0b0f17;
+  --bg-surface: #131a24;
+  --bg-subtle: #1c2533;
+  --text-primary: #e6edf3;
+  --text-secondary: #9fb0c3;
+  --text-muted: #76879b;
+  --border-color: #263244;
+  --accent: #f59e0b;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --accent-text: #fbbf24;
+  --bubble-bg: #1e293b;
+  --bubble-text: #f8fafc;
+}
+
+html,
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-editorial {
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+}
+
+/* Hide scrollbars on horizontal section tabs on mobile while keeping scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
