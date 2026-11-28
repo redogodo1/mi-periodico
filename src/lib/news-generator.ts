@@ -27,7 +27,6 @@ import type {
 } from "./types";
 
 const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-const FALLBACK_MODEL = "gemini-3.6-flash";
 
 interface SectionSearchPlan {
   sectionSlug: string;
@@ -159,6 +158,16 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
       },
     ],
   },
+  {
+    sectionSlug: "repos-emulacion",
+    queries: [
+      {
+        q: "PS5 Switch 2 emulator static recompilation PC GitHub",
+        mkt: "en-US",
+        maxAgeDays: 5,
+      },
+    ],
+  },
 ];
 
 function countWords(text: string): number {
@@ -194,30 +203,30 @@ function parseJsonLoose<T>(rawText: string): T | null {
 async function generateJsonWithGemini<T>(
   ai: GoogleGenAI,
   prompt: string,
-  timeoutMs = 30000
+  timeoutMs = 20000
 ): Promise<T | null> {
-  const modelsToTry = [PRIMARY_MODEL, FALLBACK_MODEL];
-  for (const model of modelsToTry) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const response = await Promise.race([
         ai.models.generateContent({
-          model,
+          model: PRIMARY_MODEL,
           contents: prompt,
           config: {
             responseMimeType: "application/json",
           },
         }),
         new Promise<never>((_, rej) =>
-          setTimeout(() => rej(new Error(`Timeout ${timeoutMs}ms en ${model}`)), timeoutMs)
+          setTimeout(() => rej(new Error(`Timeout ${timeoutMs}ms en ${PRIMARY_MODEL}`)), timeoutMs)
         ),
       ]);
       const parsed = parseJsonLoose<T>(response.text ?? "");
       if (parsed) return parsed;
     } catch (err) {
       console.warn(
-        `[Gemini ${model}] fallo:`,
+        `[Gemini ${PRIMARY_MODEL} intento ${attempt + 1}] fallo:`,
         err instanceof Error ? err.message.slice(0, 140) : err
       );
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
     }
   }
   return null;
@@ -347,6 +356,7 @@ Reglas OBLIGATORIAS:
 
 interface DraftFromBundle {
   bundleIndex: number;
+  usedSourceIndices?: number[];
   sectionSlug: string;
   title: string;
   subtitle: string;
@@ -383,7 +393,7 @@ async function draftArticlesFromBundles(
       const srcs = b.sources
         .map(
           (s, sIdx) =>
-            `  [Fuente ${sIdx + 1}] (${s.isOfficial ? "OFICIAL" : "MEDIO"}) ${s.sourceName} | Fecha: ${s.pubDate}\n  Título: ${s.title}\n  URL: ${s.url}\n  Contenido extraído:\n  ${s.articleText.slice(0, 2600)}`
+            `  [sourceIndex ${sIdx}] (${s.isOfficial ? "OFICIAL" : "MEDIO"}) ${s.sourceName} | Fecha: ${s.pubDate}\n  Título: ${s.title}\n  URL: ${s.url}\n  Contenido extraído:\n  ${s.articleText.slice(0, 2600)}`
         )
         .join("\n\n");
       return `=== PAQUETE ${idx} (tema: "${b.topicQuery}") ===\n${srcs}`;
@@ -439,6 +449,7 @@ Devuelve SOLO JSON válido con esta estructura:
   "articles": [
     {
       "bundleIndex": 0,
+      "usedSourceIndices": [0],
       "sectionSlug": "${section.slug}",
       "title": "Titular directo y con gancho factual",
       "subtitle": "Subtítulo con dato clave y fecha",
@@ -450,6 +461,7 @@ Devuelve SOLO JSON válido con esta estructura:
   ]
 }
 
+IMPORTANTE sobre usedSourceIndices: indica SOLO los números [sourceIndex] de las fuentes que tratan EXACTAMENTE de esta noticia (así nunca mezclamos la foto o enlace de otra noticia distinta del mismo paquete).
 Máximo ${maxArticles} artículo(s). NO inventes números ni URLs, ni metas imágenes dentro de bodyMarkdown.`;
 
   const result = await generateJsonWithGemini<{ articles: DraftFromBundle[] }>(
@@ -465,7 +477,11 @@ Máximo ${maxArticles} artículo(s). NO inventes números ni URLs, ni metas imá
     const bundle = nonEmptyBundles[draft.bundleIndex] ?? nonEmptyBundles[0];
     if (!bundle) continue;
     const wordCount = countWords(draft.bodyMarkdown);
-    const media = buildArticleMediaFromBundle(bundle, wordCount);
+    const media = buildArticleMediaFromBundle(
+      bundle,
+      Array.isArray(draft.usedSourceIndices) ? draft.usedSourceIndices : [0],
+      wordCount
+    );
     out.push({
       sectionSlug: section.slug,
       sectionName: section.name,
@@ -527,12 +543,31 @@ export async function generateFullEdition(slot: EditionSlot = "manual"): Promise
   console.log("[MiPeriódico] Revisando 6 repositorios vigilados + AnyPS5...");
   const { reports, anyps5Percent } = await inspectAllTrackedRepos(checkpoints);
 
+  // Track which repoKeys were already covered in the latest saved edition so we don't repeat them endlessly,
+  // while STILL publishing any repo with activity in the last 72h if it wasn't in the latest edition (e.g. Lichii build-410).
+  const latestEditionId = recentEditions[0]?.id;
+  const latestEditionRepoKeys = new Set<string>();
+  if (latestEditionId) {
+    const { articles: latestArts } = await getEditionWithArticles(latestEditionId);
+    for (const a of latestArts) {
+      if (a.repoKey) latestEditionRepoKeys.add(a.repoKey);
+    }
+  }
+
+  const nowMs = Date.now();
   const repoArticles = (
     await Promise.all(
       reports.map(async (report) => {
-        const art = report.hasMeaningfulUpdate
-          ? await buildRepoArticle(ai, report)
-          : null;
+        const latestActivityTs = Date.parse(
+          report.latestRelease?.publishedAt || report.meaningfulCommits[0]?.date || ""
+        );
+        const isRecent72h =
+          Number.isFinite(latestActivityTs) && nowMs - latestActivityTs <= 72 * 3600 * 1000;
+        const missingInLatestEdition = !latestEditionRepoKeys.has(report.config.repoKey);
+        const shouldReport =
+          report.hasMeaningfulUpdate || (isRecent72h && missingInLatestEdition);
+
+        const art = shouldReport ? await buildRepoArticle(ai, report) : null;
         await saveRepoCheckpoint({
           repoKey: report.config.repoKey,
           platform: report.config.platform,

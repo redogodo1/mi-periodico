@@ -10,18 +10,20 @@ export interface RawNewsItem {
   imageUrl?: string;
 }
 
+export interface GatheredSource {
+  title: string;
+  url: string;
+  sourceName: string;
+  pubDate: string;
+  snippet: string;
+  articleText: string;
+  isOfficial: boolean;
+  verifiedImages: string[];
+}
+
 export interface GatheredStoryBundle {
   topicQuery: string;
-  sources: Array<{
-    title: string;
-    url: string;
-    sourceName: string;
-    pubDate: string;
-    snippet: string;
-    articleText: string;
-    isOfficial: boolean;
-  }>;
-  images: string[];
+  sources: GatheredSource[];
   youtubeVideos: YouTubeVideo[];
 }
 
@@ -59,7 +61,6 @@ export function isDateFresh(rawDate: string | null | undefined, maxAgeDays: numb
   const ts = Date.parse(rawDate);
   if (!Number.isFinite(ts)) return false;
   const ageMs = Date.now() - ts;
-  // Allow slight clock skew (-12h) up to maxAgeDays
   return ageMs >= -12 * 3600 * 1000 && ageMs <= maxAgeDays * 24 * 3600 * 1000;
 }
 
@@ -73,6 +74,22 @@ export function formatSpainShortDate(rawDate: string | null | undefined): string
     month: "short",
     year: "numeric",
   }).format(new Date(ts));
+}
+
+function isUsefulEditorialImage(url: string | null | undefined): url is string {
+  if (!url) return false;
+  const lower = url.toLowerCase();
+  if (
+    lower.includes("favicon") ||
+    lower.includes("avatar") ||
+    lower.includes("/logo") ||
+    lower.includes("site-icon") ||
+    lower.includes("1x1") ||
+    lower.endsWith(".svg")
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function parseRssItems(xml: string, fallbackSource: string): RawNewsItem[] {
@@ -144,7 +161,6 @@ export async function searchYouTubeVideos(query: string, limit = 1): Promise<You
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), 6000);
   try {
-    // sp=EgIIAw%3D%3D restricts YouTube search results to THIS WEEK only (avoids 2-month-old trailers)
     const res = await fetch(
       `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=EgIIAw%253D%253D`,
       {
@@ -218,7 +234,6 @@ export async function gatherVerifiedNewsForQuery(
       : Promise.resolve([]),
   ]);
 
-  // Filter RSS items strictly by freshness before scraping pages
   const combinedRaw = [...extraBatches.flat(), ...bingItems];
   let candidates = combinedRaw.filter(
     (item) => !item.pubDate || isDateFresh(item.pubDate, maxAgeDays)
@@ -232,7 +247,6 @@ export async function gatherVerifiedNewsForQuery(
     ];
   }
 
-  // Sort newest first and pick top 6 unique URLs
   candidates.sort((a, b) => (Date.parse(b.pubDate || "0") || 0) - (Date.parse(a.pubDate || "0") || 0));
   const uniqueByUrl = Array.from(
     new Map(candidates.map((c) => [c.url, c])).values()
@@ -241,56 +255,44 @@ export async function gatherVerifiedNewsForQuery(
   const verifiedPages = await Promise.all(
     uniqueByUrl.map(async (item) => {
       const check = await verifyWebPage(item.url);
-      return { item, check };
+      if (!check.ok || check.finalUrl.includes("news.google.com/rss/articles")) {
+        return null;
+      }
+      const effectiveDate = item.pubDate || check.publishedTime || "";
+      if (!isDateFresh(effectiveDate, maxAgeDays)) return null;
+
+      // Verify images belonging ONLY to THIS specific article (never cross-contaminate!)
+      const rawPerSourceImages = [check.ogImage, item.imageUrl].filter(isUsefulEditorialImage);
+      const imgChecks = await Promise.all(rawPerSourceImages.map(verifyImageUrl));
+      const verifiedImages = Array.from(
+        new Set(imgChecks.filter((u): u is string => Boolean(u)))
+      );
+
+      return {
+        title: item.title || check.title || "Noticia",
+        url: check.finalUrl,
+        sourceName: item.sourceName,
+        pubDate: formatSpainShortDate(effectiveDate),
+        snippet: item.description,
+        articleText: check.textExcerpt || item.description,
+        isOfficial: looksOfficialUrl(check.finalUrl),
+        verifiedImages,
+      } satisfies GatheredSource;
     })
   );
 
-  const sources: GatheredStoryBundle["sources"] = [];
-  const rawImages: string[] = [];
-
-  for (const { item, check } of verifiedPages) {
-    if (!check.ok) continue;
-    if (check.finalUrl.includes("news.google.com/rss/articles")) continue;
-
-    // Enforce freshness using page metadata too if RSS pubDate was missing or ambiguous
-    const effectiveDate = item.pubDate || check.publishedTime || "";
-    if (!isDateFresh(effectiveDate, maxAgeDays)) continue;
-
-    sources.push({
-      title: item.title || check.title || "Noticia",
-      url: check.finalUrl,
-      sourceName: item.sourceName,
-      pubDate: formatSpainShortDate(effectiveDate),
-      snippet: item.description,
-      articleText: check.textExcerpt || item.description,
-      isOfficial: looksOfficialUrl(check.finalUrl),
-    });
-
-    if (check.ogImage) rawImages.push(check.ogImage);
-    if (item.imageUrl) rawImages.push(item.imageUrl);
-  }
-
-  for (const yt of ytVideos) {
-    rawImages.push(`https://i.ytimg.com/vi/${yt.videoId}/hqdefault.jpg`);
-  }
-
-  const verifiedImgChecks = await Promise.all(
-    Array.from(new Set(rawImages)).slice(0, 6).map(verifyImageUrl)
-  );
-  const images = Array.from(
-    new Set(verifiedImgChecks.filter((u): u is string => Boolean(u)))
-  );
+  const sources = verifiedPages.filter((s): s is GatheredSource => s !== null);
 
   return {
     topicQuery: query,
     sources,
-    images,
     youtubeVideos: ytVideos,
   };
 }
 
 export function buildArticleMediaFromBundle(
   bundle: GatheredStoryBundle,
+  usedSourceIndices: number[],
   wordCount: number
 ): {
   sourceLinks: SourceLink[];
@@ -298,17 +300,30 @@ export function buildArticleMediaFromBundle(
   inlineImages: InlineImage[];
   youtubeVideos: YouTubeVideo[];
 } {
+  const validIndices = usedSourceIndices.filter(
+    (idx) => Number.isInteger(idx) && idx >= 0 && idx < bundle.sources.length
+  );
+  const selectedSources =
+    validIndices.length > 0
+      ? validIndices.map((idx) => bundle.sources[idx])
+      : bundle.sources.slice(0, 2);
+
+  // Use ONLY images from the specific sources used for THIS article!
+  const scopedImages = Array.from(
+    new Set(selectedSources.flatMap((s) => s.verifiedImages))
+  );
+
   const maxInline = wordCount >= 750 ? 3 : 2;
   return {
-    sourceLinks: bundle.sources.slice(0, 4).map((s) => ({
+    sourceLinks: selectedSources.slice(0, 4).map((s) => ({
       title: `${s.title} (${s.sourceName} · ${s.pubDate})`,
       url: s.url,
       isOfficial: s.isOfficial,
     })),
-    coverImageUrl: bundle.images[0] ?? "",
-    inlineImages: bundle.images.slice(1, 1 + maxInline).map((url, idx) => ({
+    coverImageUrl: scopedImages[0] ?? "",
+    inlineImages: scopedImages.slice(1, 1 + maxInline).map((url, idx) => ({
       url,
-      caption: `Imagen de fuente verificada ${idx + 1}`,
+      caption: `Imagen verificada de la fuente (${selectedSources[0]?.sourceName ?? "medio"}) ${idx + 1}`,
     })),
     youtubeVideos: bundle.youtubeVideos,
   };

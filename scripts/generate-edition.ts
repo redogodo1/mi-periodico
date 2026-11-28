@@ -30,6 +30,7 @@ async function main() {
       result.stats.anyps5Percent !== null ? `${result.stats.anyps5Percent}%` : "N/A"
     }`
   );
+  process.exit(0);
 }
 
 main().catch((err) => {

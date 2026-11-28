@@ -413,7 +413,11 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
                   src={leadArticle.coverImageUrl}
                   alt={leadArticle.title}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                  className={`w-full h-full transition duration-300 group-hover:scale-[1.02] ${
+                    leadArticle.verificationStatus === "repo_update"
+                      ? "object-contain p-2 bg-white"
+                      : "object-cover"
+                  }`}
                   onError={(e) => {
                     e.currentTarget.style.display = "none";
                   }}
@@ -482,7 +486,11 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
                       alt={art.title}
                       referrerPolicy="no-referrer"
                       loading="lazy"
-                      className="w-full h-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                      className={`w-full h-full transition duration-300 group-hover:scale-[1.03] ${
+                        art.verificationStatus === "repo_update"
+                          ? "object-contain p-2 bg-white"
+                          : "object-cover"
+                      }`}
                       onError={(e) => {
                         (e.currentTarget.parentElement as HTMLElement | null)?.classList.add("hidden");
                       }}
