@@ -18,6 +18,7 @@ export interface GatheredStoryBundle {
     sourceName: string;
     pubDate: string;
     snippet: string;
+    articleText: string;
     isOfficial: boolean;
   }>;
   images: string[];
@@ -53,6 +54,27 @@ function unwrapBingNewsUrl(rawLink: string): string {
   return rawLink;
 }
 
+export function isDateFresh(rawDate: string | null | undefined, maxAgeDays: number): boolean {
+  if (!rawDate) return false;
+  const ts = Date.parse(rawDate);
+  if (!Number.isFinite(ts)) return false;
+  const ageMs = Date.now() - ts;
+  // Allow slight clock skew (-12h) up to maxAgeDays
+  return ageMs >= -12 * 3600 * 1000 && ageMs <= maxAgeDays * 24 * 3600 * 1000;
+}
+
+export function formatSpainShortDate(rawDate: string | null | undefined): string {
+  if (!rawDate) return "Fecha reciente";
+  const ts = Date.parse(rawDate);
+  if (!Number.isFinite(ts)) return rawDate;
+  return new Intl.DateTimeFormat("es-ES", {
+    timeZone: "Europe/Madrid",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(ts));
+}
+
 function parseRssItems(xml: string, fallbackSource: string): RawNewsItem[] {
   const items: RawNewsItem[] = [];
   const itemMatches = xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi);
@@ -78,7 +100,7 @@ function parseRssItems(xml: string, fallbackSource: string): RawNewsItem[] {
       url,
       sourceName: sourceMatch ? decodeXmlEntities(sourceMatch[1]) : fallbackSource,
       pubDate: pubMatch ? decodeXmlEntities(pubMatch[1]) : "",
-      description: descMatch ? decodeXmlEntities(descMatch[1]).slice(0, 500) : "",
+      description: descMatch ? decodeXmlEntities(descMatch[1]).slice(0, 600) : "",
       imageUrl: imgMatch ? decodeXmlEntities(imgMatch[1]) : undefined,
     });
   }
@@ -105,25 +127,26 @@ async function fetchRssFeed(url: string, fallbackSource: string): Promise<RawNew
 }
 
 export async function searchBingNews(query: string, mkt: "es-ES" | "en-US" = "es-ES"): Promise<RawNewsItem[]> {
-  const url = `https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=rss&mkt=${mkt}`;
+  const url = `https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=rss&mkt=${mkt}&qft=interval%3d%227%22`;
   return fetchRssFeed(url, mkt === "es-ES" ? "Bing Noticias" : "Bing News");
 }
 
-export async function searchGoogleNews(query: string, lang: "es" | "en" = "es"): Promise<RawNewsItem[]> {
+export async function searchGoogleNews(query: string, days = 4, lang: "es" | "en" = "es"): Promise<RawNewsItem[]> {
   const params =
     lang === "es"
       ? "hl=es&gl=ES&ceid=ES:es"
       : "hl=en-US&gl=US&ceid=US:en";
-  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(`${query} when:7d`)}&${params}`;
+  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(`${query} when:${days}d`)}&${params}`;
   return fetchRssFeed(url, "Google News");
 }
 
-export async function searchYouTubeVideos(query: string, limit = 2): Promise<YouTubeVideo[]> {
+export async function searchYouTubeVideos(query: string, limit = 1): Promise<YouTubeVideo[]> {
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), 6000);
   try {
+    // sp=EgIIAw%3D%3D restricts YouTube search results to THIS WEEK only (avoids 2-month-old trailers)
     const res = await fetch(
-      `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
+      `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=EgIIAw%253D%253D`,
       {
         signal: c.signal,
         headers: { "User-Agent": BROWSER_UA, "Accept-Language": "es-ES,es;q=0.9,en;q=0.8" },
@@ -135,7 +158,7 @@ export async function searchYouTubeVideos(query: string, limit = 2): Promise<You
       new Set(
         Array.from(html.matchAll(/"videoId":"([a-zA-Z0-9_-]{11})"/g)).map((m) => m[1])
       )
-    ).slice(0, 4);
+    ).slice(0, 3);
 
     const verified = await Promise.all(
       ids.map((id) => verifyYouTubeVideo(`https://www.youtube.com/watch?v=${id}`))
@@ -181,27 +204,39 @@ export async function gatherVerifiedNewsForQuery(
     extraRssUrls?: string[];
     includeYouTube?: boolean;
     youtubeQuery?: string;
+    maxAgeDays?: number;
   } = {}
 ): Promise<GatheredStoryBundle> {
   const mkt = options.mkt ?? "es-ES";
+  const maxAgeDays = options.maxAgeDays ?? 5;
+
   const [bingItems, extraBatches, ytVideos] = await Promise.all([
     searchBingNews(query, mkt),
-    Promise.all((options.extraRssUrls ?? []).map((u) => fetchRssFeed(u, "Feed oficial"))),
+    Promise.all((options.extraRssUrls ?? []).map((u) => fetchRssFeed(u, "Feed especializado"))),
     options.includeYouTube
       ? searchYouTubeVideos(options.youtubeQuery ?? query, 1)
       : Promise.resolve([]),
   ]);
 
-  let candidates = [...extraBatches.flat(), ...bingItems];
+  // Filter RSS items strictly by freshness before scraping pages
+  const combinedRaw = [...extraBatches.flat(), ...bingItems];
+  let candidates = combinedRaw.filter(
+    (item) => !item.pubDate || isDateFresh(item.pubDate, maxAgeDays)
+  );
+
   if (candidates.length < 3) {
-    const gItems = await searchGoogleNews(query, mkt === "es-ES" ? "es" : "en");
-    candidates = [...candidates, ...gItems];
+    const gItems = await searchGoogleNews(query, maxAgeDays, mkt === "es-ES" ? "es" : "en");
+    candidates = [
+      ...candidates,
+      ...gItems.filter((item) => !item.pubDate || isDateFresh(item.pubDate, maxAgeDays)),
+    ];
   }
 
-  // Deduplicate by URL and pick top 5 to verify live HTTP status + extract OG images
+  // Sort newest first and pick top 6 unique URLs
+  candidates.sort((a, b) => (Date.parse(b.pubDate || "0") || 0) - (Date.parse(a.pubDate || "0") || 0));
   const uniqueByUrl = Array.from(
     new Map(candidates.map((c) => [c.url, c])).values()
-  ).slice(0, 5);
+  ).slice(0, 6);
 
   const verifiedPages = await Promise.all(
     uniqueByUrl.map(async (item) => {
@@ -215,15 +250,19 @@ export async function gatherVerifiedNewsForQuery(
 
   for (const { item, check } of verifiedPages) {
     if (!check.ok) continue;
-    // Skip unresolvable Google News wrapper URLs if they didn't redirect to publisher
     if (check.finalUrl.includes("news.google.com/rss/articles")) continue;
+
+    // Enforce freshness using page metadata too if RSS pubDate was missing or ambiguous
+    const effectiveDate = item.pubDate || check.publishedTime || "";
+    if (!isDateFresh(effectiveDate, maxAgeDays)) continue;
 
     sources.push({
       title: item.title || check.title || "Noticia",
       url: check.finalUrl,
       sourceName: item.sourceName,
-      pubDate: item.pubDate,
+      pubDate: formatSpainShortDate(effectiveDate),
       snippet: item.description,
+      articleText: check.textExcerpt || item.description,
       isOfficial: looksOfficialUrl(check.finalUrl),
     });
 
@@ -262,7 +301,7 @@ export function buildArticleMediaFromBundle(
   const maxInline = wordCount >= 750 ? 3 : 2;
   return {
     sourceLinks: bundle.sources.slice(0, 4).map((s) => ({
-      title: `${s.title} (${s.sourceName})`,
+      title: `${s.title} (${s.sourceName} · ${s.pubDate})`,
       url: s.url,
       isOfficial: s.isOfficial,
     })),

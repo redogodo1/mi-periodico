@@ -4,6 +4,7 @@ import { inspectAllTrackedRepos, type RepoUpdateReport } from "./repo-monitor";
 import { verifySourcesAndExtractMedia } from "./link-verifier";
 import {
   buildArticleMediaFromBundle,
+  formatSpainShortDate,
   gatherVerifiedNewsForQuery,
   type GatheredStoryBundle,
 } from "./web-search";
@@ -36,6 +37,7 @@ interface SectionSearchPlan {
     extraRssUrls?: string[];
     includeYouTube?: boolean;
     youtubeQuery?: string;
+    maxAgeDays?: number;
   }>;
 }
 
@@ -44,15 +46,21 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     sectionSlug: "hardware-pc",
     queries: [
       {
-        q: "NVIDIA DLSS AMD FSR Radeon RTX hardware",
+        q: "NVIDIA AMD GPU DLSS FSR",
         mkt: "en-US",
-        extraRssUrls: ["https://videocardz.com/rss-feed"],
+        extraRssUrls: [
+          "https://videocardz.com/rss-feed",
+          "https://www.phoronix.com/rss.php",
+        ],
         includeYouTube: true,
-        youtubeQuery: "NVIDIA DLSS AMD FSR hardware review",
+        youtubeQuery: "NVIDIA AMD GPU benchmark review",
+        maxAgeDays: 5,
       },
       {
-        q: "monitores OLED TSMC tarjetas graficas AMD NVIDIA",
+        q: "tarjetas graficas AMD NVIDIA Ryzen monitores OLED",
         mkt: "es-ES",
+        extraRssUrls: ["https://elchapuzasinformatico.com/feed/"],
+        maxAgeDays: 5,
       },
     ],
   },
@@ -60,14 +68,15 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     sectionSlug: "videojuegos",
     queries: [
       {
-        q: "GTA VI PC Rockstar lanzamiento noticias",
+        q: "GTA VI PC Rockstar",
         mkt: "es-ES",
-        includeYouTube: true,
-        youtubeQuery: "GTA 6 PC news trailer",
+        maxAgeDays: 5,
       },
       {
-        q: "Minecraft Sodium Distant Horizons Satisfactory Hollow Knight Silksong Zelda",
+        q: "PC gaming DLSS FSR patch Minecraft",
         mkt: "en-US",
+        extraRssUrls: ["https://www.dsogaming.com/feed/"],
+        maxAgeDays: 5,
       },
     ],
   },
@@ -75,12 +84,14 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     sectionSlug: "ia-moviles",
     queries: [
       {
-        q: "AI model benchmark comparison Gemini Claude GPT pricing",
+        q: "AI model benchmark Gemini OpenAI Claude",
         mkt: "en-US",
+        maxAgeDays: 5,
       },
       {
-        q: "Apple Xiaomi Samsung Huawei novedades moviles",
+        q: "Apple Xiaomi Samsung Huawei movil",
         mkt: "es-ES",
+        maxAgeDays: 5,
       },
     ],
   },
@@ -88,14 +99,17 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     sectionSlug: "espacio-motor",
     queries: [
       {
-        q: "NASA SpaceX telescopio espacio descubrimiento",
+        q: "NASA SpaceX telescopio espacio",
         mkt: "es-ES",
+        extraRssUrls: ["https://www.nasa.gov/news-release/feed/"],
         includeYouTube: true,
-        youtubeQuery: "espacio astronomia noticias semana",
+        youtubeQuery: "espacio astronomia noticias",
+        maxAgeDays: 5,
       },
       {
-        q: "hiperdeportivos coches electricos novedades",
+        q: "hiperdeportivos coches electricos",
         mkt: "es-ES",
+        maxAgeDays: 5,
       },
     ],
   },
@@ -103,8 +117,9 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     sectionSlug: "bolsa",
     queries: [
       {
-        q: "bolsa mercados IBEX Nasdaq acciones NVIDIA Apple resumen",
+        q: "IBEX Nasdaq bolsa acciones NVIDIA Apple",
         mkt: "es-ES",
+        maxAgeDays: 4,
       },
     ],
   },
@@ -112,9 +127,10 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     sectionSlug: "voleibol",
     queries: [
       {
-        q: "voleibol Aragon Zaragoza FAVB competicion",
+        q: "voleibol Aragon Zaragoza FAVB",
         mkt: "es-ES",
         extraRssUrls: ["https://favb.es/feed/"],
+        maxAgeDays: 12,
       },
     ],
   },
@@ -122,14 +138,14 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     sectionSlug: "creadores-entretenimiento",
     queries: [
       {
-        q: "Spider-Man Marvel MCU Project Hail Mary Harry Potter estreno trailer",
+        q: "Spider-Man Marvel MCU estreno",
         mkt: "es-ES",
-        includeYouTube: true,
-        youtubeQuery: "Project Hail Mary Spider-Man Marvel trailer",
+        maxAgeDays: 5,
       },
       {
-        q: "Haikyuu My Hero Academia One Punch Man Vinland Saga anime noticias",
+        q: "anime Haikyuu My Hero Academia One Punch Man",
         mkt: "es-ES",
+        maxAgeDays: 7,
       },
     ],
   },
@@ -137,8 +153,9 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     sectionSlug: "politica",
     queries: [
       {
-        q: "España politica actualidad PP VOX SALF",
+        q: "España politica PP VOX",
         mkt: "es-ES",
+        maxAgeDays: 4,
       },
     ],
   },
@@ -177,7 +194,7 @@ function parseJsonLoose<T>(rawText: string): T | null {
 async function generateJsonWithGemini<T>(
   ai: GoogleGenAI,
   prompt: string,
-  timeoutMs = 28000
+  timeoutMs = 30000
 ): Promise<T | null> {
   const modelsToTry = [PRIMARY_MODEL, FALLBACK_MODEL];
   for (const model of modelsToTry) {
@@ -206,17 +223,39 @@ async function generateJsonWithGemini<T>(
   return null;
 }
 
+function formatSpainDateTime(rawDate: string | null | undefined): string {
+  if (!rawDate) return "Fecha no especificada";
+  const ts = Date.parse(rawDate);
+  if (!Number.isFinite(ts)) return rawDate;
+  return new Intl.DateTimeFormat("es-ES", {
+    timeZone: "Europe/Madrid",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(ts));
+}
+
 async function buildRepoArticle(
   ai: GoogleGenAI,
   report: RepoUpdateReport
 ): Promise<Omit<Article, "id" | "editionId" | "publishedAt"> | null> {
   const { config, latestRelease, meaningfulCommits, anyps5Percent, updateReason } = report;
+
+  const latestActivityIso =
+    latestRelease?.publishedAt || meaningfulCommits[0]?.date || new Date().toISOString();
+  const latestActivityFormatted = formatSpainDateTime(latestActivityIso);
+
   const commitsText = meaningfulCommits
     .slice(0, 6)
-    .map((c) => `- [${c.shortSha}] ${c.message.split("\n")[0]} (${c.date})`)
+    .map(
+      (c) =>
+        `- [${c.shortSha}] (${formatSpainDateTime(c.date)}) ${c.message.split("\n")[0]} — Autor: ${c.author}`
+    )
     .join("\n");
 
-  const prompt = `Eres redactor técnico de un periódico digital personal en español.
+  const prompt = `Eres redactor técnico experto de un periódico digital personal en español.
 Analiza esta actualización real del repositorio seguido y responde SOLO con un objeto JSON válido:
 {
   "shouldPublish": boolean,
@@ -231,15 +270,17 @@ Datos reales del proyecto:
 - Proyecto: ${config.repoKey} (${config.description})
 - Web oficial: ${config.htmlUrl}
 - Motivo detectado: ${updateReason}
+- Fecha exacta de la última actividad/release: ${latestActivityFormatted}
 ${anyps5Percent !== null ? `- Porcentaje actual de librerías de sistema implementadas en AnyPS5: ${anyps5Percent}%` : ""}
-${latestRelease ? `- Última release: ${latestRelease.tag} (${latestRelease.publishedAt})\nNotas de release:\n${latestRelease.body.slice(0, 1200)}` : ""}
-${commitsText ? `- Commits técnicos recientes:\n${commitsText}` : ""}
+${latestRelease ? `- Última release: ${latestRelease.tag} (publicada el ${formatSpainDateTime(latestRelease.publishedAt)})\nNotas de release:\n${latestRelease.body.slice(0, 1800)}` : ""}
+${commitsText ? `- Commits técnicos recientes (con fecha exacta):\n${commitsText}` : ""}
 
-Reglas:
-1. Si todos los cambios son triviales o puro mantenimiento sin impacto real, pon shouldPublish=false. Si hay avance técnico real o es una release/estado inicial importante, pon shouldPublish=true.
-2. Tono medio serio, medio cercano, claro y útil en español.
-3. Extensión: entre 260 y 430 palabras. Usa subtítulos Markdown (##) y explica qué cambia en términos técnicos claros.
-4. NO inventes datos ni enlaces.`;
+Reglas OBLIGATORIAS:
+1. Si todos los cambios son triviales o puro mantenimiento sin impacto técnico, pon shouldPublish=false. Si hay avance técnico real o es una release/hito, pon shouldPublish=true.
+2. CITA OBLIGATORIAMENTE en el subtítulo o primer párrafo y en cada hito la **fecha exacta** de la release o de los commits (${latestActivityFormatted}).
+3. Nivel técnico alto, sin relleno de novato: explica qué subsistemas cambian (recompilador estático, shader SPIR-V/Vulkan, relinker, librerías PRX, hooking, audio, input, etc.) usando los datos reales arriba indicados.
+4. Extensión: entre 280 y 450 palabras con subtítulos Markdown (##) y listas de cambios concretos.
+5. NO inventes datos ni fechas.`;
 
   const data = await generateJsonWithGemini<{
     shouldPublish: boolean;
@@ -248,7 +289,7 @@ Reglas:
     bodyMarkdown: string;
     verificationNote: string;
     importance: number;
-  }>(ai, prompt, 20000);
+  }>(ai, prompt, 22000);
 
   if (!data || !data.shouldPublish) return null;
 
@@ -257,13 +298,13 @@ Reglas:
   ];
   if (latestRelease?.url) {
     candidateLinks.push({
-      title: `Release ${latestRelease.tag}`,
+      title: `Release ${latestRelease.tag} (${formatSpainShortDate(latestRelease.publishedAt)})`,
       url: latestRelease.url,
       isOfficial: true,
     });
   } else if (meaningfulCommits[0]?.url) {
     candidateLinks.push({
-      title: `Último commit (${meaningfulCommits[0].shortSha})`,
+      title: `Commit ${meaningfulCommits[0].shortSha} (${formatSpainShortDate(meaningfulCommits[0].date)})`,
       url: meaningfulCommits[0].url,
       isOfficial: true,
     });
@@ -291,9 +332,10 @@ Reglas:
     bodyMarkdown: data.bodyMarkdown,
     wordCount: countWords(data.bodyMarkdown),
     verificationStatus: "repo_update",
-    verificationNote:
+    verificationNote: `Último avance verificado: ${latestActivityFormatted}. ${
       data.verificationNote ||
-      `Verificado directamente contra la API oficial de ${config.platform === "github" ? "GitHub" : "Forgejo"}.`,
+      `Consultado en la API oficial de ${config.platform === "github" ? "GitHub" : "Forgejo"}.`
+    }`,
     coverImageUrl: verified.coverImageUrl,
     inlineImages: verified.inlineImages.slice(0, 2),
     youtubeVideos: verified.youtubeVideos,
@@ -341,17 +383,34 @@ async function draftArticlesFromBundles(
       const srcs = b.sources
         .map(
           (s, sIdx) =>
-            `  [Fuente ${sIdx + 1}] (${s.isOfficial ? "OFICIAL" : "MEDIO"}) ${s.sourceName} | ${s.pubDate}\n  Título: ${s.title}\n  URL: ${s.url}\n  Extracto: ${s.snippet}`
+            `  [Fuente ${sIdx + 1}] (${s.isOfficial ? "OFICIAL" : "MEDIO"}) ${s.sourceName} | Fecha: ${s.pubDate}\n  Título: ${s.title}\n  URL: ${s.url}\n  Contenido extraído:\n  ${s.articleText.slice(0, 2600)}`
         )
-        .join("\n");
+        .join("\n\n");
       return `=== PAQUETE ${idx} (tema: "${b.topicQuery}") ===\n${srcs}`;
     })
     .join("\n\n");
 
   const maxArticles = section.slug === "politica" ? 1 : Math.min(2, nonEmptyBundles.length);
 
-  const prompt = `Eres redactor jefe de un periódico digital personalizado en español. Fecha: ${todaySpain}.
-Sección actual: ${section.name} (sectionSlug: "${section.slug}").
+  let sectionDepthRules = "";
+  if (section.slug === "hardware-pc") {
+    sectionDepthRules = `NIVEL HARDWARE AVANZADO (PROHIBIDO tono de principiante):
+- Exige datos técnicos duros extraídos de las fuentes: nodo (nm TSMC), arquitectura, CUs/SMs/núcleos, VRAM/bus/ancho de banda, relojes (MHz/GHz), TDP/TBP, diferencias porcentuales en rasterización, Ray Tracing, Path Tracing, DLSS/FSR, latencia (ms), frametimes y precios MSRP.
+- No expliques conceptos básicos como qué es una GPU o qué es la RAM. Ve directo al análisis técnico con cifras reales.`;
+  } else if (section.slug === "ia-moviles") {
+    sectionDepthRules = `NIVEL DATOS DUROS DE IA Y HARDWARE MÓVIL:
+- En noticias de modelos de IA, NUNCA digas solo "supera/desafía a OpenAI/Claude". Extrae e incluye las cifras concretas de las fuentes: puntuaciones y porcentajes exactos por categoría (SWE-bench, GPQA Diamond, AIME, MMMU, MMLU-Pro, LiveCodeBench, Arena Elo), precios por 1M de tokens (input/output), velocidad (tokens/s) y ventana de contexto. Si las fuentes no publican un porcentaje concreto, dilo explícitamente en lugar de rellenar con adjetivos vacíos.
+- En móviles: SoC, proceso de fabricación, NPU TOPS, batería (mAh/Wh), carga (W), brillo (nits), sensores y precios.`;
+  } else if (section.slug === "bolsa") {
+    sectionDepthRules = `BOLSA CON CIFRAS REALES Y EXPLICACIÓN CLARA:
+- Incluye variaciones porcentuales concretas (%), niveles de cierre de índices (IBEX 35, Nasdaq, S&P 500) y acciones clave (NVIDIA, AMD, TSMC, Apple) que figuren en las fuentes, pero explica qué significa cada indicador financiero en lenguaje llano.`;
+  } else {
+    sectionDepthRules = `PROFUNDIDAD Y DATOS CONCRETOS:
+- Prioriza cifras reales, fechas concretas, versiones, especificaciones y hechos contrastados frente a frases genéricas o paja introductoria.`;
+  }
+
+  const prompt = `Eres redactor jefe técnico de un periódico digital personalizado en español. Fecha actual en España: ${todaySpain}.
+Sección: ${section.name} (sectionSlug: "${section.slug}").
 Enfoque editorial: ${section.editorialFocus}
 
 Intereses activos del lector en esta sección:
@@ -366,36 +425,37 @@ ${recentFeedback.join("\n") || "Ninguna."}
 Titulares recientes ya publicados (evita repetirlos):
 ${recentTitles.slice(0, 15).join("\n") || "Ninguno."}
 
-FUENTES REALES RECOPILADAS HOY (básate EXCLUSIVAMENTE en estos hechos reales y contrasta las fuentes entre sí):
+${sectionDepthRules}
+
+REGLA ESTRICTA DE ACTUALIDAD:
+- Solo puedes publicar noticias cuya fuente sea realmente de esta semana (según las fechas indicadas en cada fuente arriba).
+- Si un paquete contiene únicamente algo antiguo, un evento pasado hace semanas/meses (ej. un tráiler viejo tratado como nuevo) o no aporta novedades reales recientes, DESCARTA ese paquete y no generes artículo para él (devuelve "articles": [] si ninguno sirve).
+
+FUENTES REALES VERIFICADAS HOY (usa EXCLUSIVAMENTE datos presentes en estas fuentes):
 ${bundlesText}
 
-Devuelve SOLO JSON válido con esta estructura exacta:
+Devuelve SOLO JSON válido con esta estructura:
 {
   "articles": [
     {
       "bundleIndex": 0,
       "sectionSlug": "${section.slug}",
-      "title": "Titular atractivo y claro",
-      "subtitle": "Subtítulo informativo de 1-2 frases",
-      "bodyMarkdown": "Texto completo en español (320 a 850 palabras según importancia; usa subtítulos ## y párrafos cortos para leer en el móvil)",
+      "title": "Titular directo y con gancho factual",
+      "subtitle": "Subtítulo con dato clave y fecha",
+      "bodyMarkdown": "Artículo denso en datos (350 a 900 palabras según importancia; usa subtítulos ##, listas con cifras y párrafos claros)",
       "verificationStatus": "official" | "corroborated" | "rumor",
-      "verificationNote": "1 frase explicando qué fuentes se contrastaron",
+      "verificationNote": "1 frase citando fuentes contrastadas y sus fechas",
       "importance": 7
     }
   ]
 }
 
-Reglas:
-- Genera como máximo ${maxArticles} artículo(s) de calidad (uno por paquete relevante).
-- Tono medio serio, medio cercano. En "bolsa", explica los conceptos financieros de forma sencilla para principiantes.
-- Si es un rumor/posibilidad/filtración (no confirmado por web oficial), marca verificationStatus="rumor" y dilo claramente en el texto.
-- Si hay fuente OFICIAL en el paquete, marca verificationStatus="official". Si varios medios coinciden, "corroborated".
-- NO metas URLs ni imágenes dentro de bodyMarkdown; el sistema adjuntará automáticamente las fuentes e imágenes verificadas del paquete.`;
+Máximo ${maxArticles} artículo(s). NO inventes números ni URLs, ni metas imágenes dentro de bodyMarkdown.`;
 
   const result = await generateJsonWithGemini<{ articles: DraftFromBundle[] }>(
     ai,
     prompt,
-    28000
+    30000
   );
 
   if (!result?.articles || !Array.isArray(result.articles)) return [];
@@ -464,7 +524,6 @@ export async function generateFullEdition(slot: EditionSlot = "manual"): Promise
   }
   const recentFeedback = feedbackLog.map((f) => `- ${f.userMessage}`);
 
-  // 1. Inspect all 6 tracked repositories + AnyPS5 live badge percentage
   console.log("[MiPeriódico] Revisando 6 repositorios vigilados + AnyPS5...");
   const { reports, anyps5Percent } = await inspectAllTrackedRepos(checkpoints);
 
@@ -492,7 +551,6 @@ export async function generateFullEdition(slot: EditionSlot = "manual"): Promise
     )
   ).filter((a): a is Omit<Article, "id" | "editionId" | "publishedAt"> => a !== null);
 
-  // 2. Gather custom user-added active topics that aren't in the static plans
   const customActiveBySection = new Map<string, string[]>();
   for (const p of prefs) {
     if (p.status === "active" && !p.id.startsWith("seed-")) {
@@ -502,7 +560,6 @@ export async function generateFullEdition(slot: EditionSlot = "manual"): Promise
     }
   }
 
-  // Filter out sections where ALL preferences in that section are muted
   const activeSectionSlugs = new Set(
     prefs.filter((p) => p.status === "active").map((p) => p.sectionSlug)
   );
@@ -512,7 +569,7 @@ export async function generateFullEdition(slot: EditionSlot = "manual"): Promise
     activeSectionSlugs.has(p.sectionSlug)
   );
 
-  console.log(`[MiPeriódico] Buscando fuentes reales para ${plansToRun.length} secciones...`);
+  console.log(`[MiPeriódico] Buscando fuentes reales frescas para ${plansToRun.length} secciones...`);
   const webArticlesNested = await Promise.all(
     plansToRun.map(async (plan) => {
       const sec = sectionMap.get(plan.sectionSlug);
@@ -520,7 +577,7 @@ export async function generateFullEdition(slot: EditionSlot = "manual"): Promise
       const customLabels = customActiveBySection.get(plan.sectionSlug) ?? [];
       const queries: SectionSearchPlan["queries"] = [
         ...plan.queries,
-        ...customLabels.slice(0, 2).map((lbl) => ({ q: lbl, mkt: "es-ES" as const })),
+        ...customLabels.slice(0, 2).map((lbl) => ({ q: lbl, mkt: "es-ES" as const, maxAgeDays: 5 })),
       ];
       const bundles = await Promise.all(
         queries.map((qObj) =>
@@ -529,6 +586,7 @@ export async function generateFullEdition(slot: EditionSlot = "manual"): Promise
             extraRssUrls: qObj.extraRssUrls,
             includeYouTube: qObj.includeYouTube,
             youtubeQuery: qObj.youtubeQuery,
+            maxAgeDays: qObj.maxAgeDays,
           })
         )
       );

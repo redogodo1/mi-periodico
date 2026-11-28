@@ -454,7 +454,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
               </div>
               <div className="flex items-center justify-between text-xs pt-2 border-t" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
                 <span>
-                  {leadArticle.wordCount} palabras · {Math.max(1, Math.round(leadArticle.wordCount / 210))} min
+                  {new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "short" }).format(new Date(leadArticle.publishedAt))} · {leadArticle.wordCount} pal.
                 </span>
                 <span>{leadArticle.sourceLinks.length} fuentes verificadas</span>
               </div>
@@ -514,7 +514,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
                     style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}
                   >
                     <span>
-                      {art.wordCount} pal. · {Math.max(1, Math.round(art.wordCount / 210))} min
+                      {new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "short" }).format(new Date(art.publishedAt))} · {art.wordCount} pal.
                     </span>
                     <div className="flex items-center gap-2">
                       {art.youtubeVideos.length > 0 && <Play className="w-3.5 h-3.5" />}

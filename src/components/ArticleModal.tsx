@@ -78,6 +78,14 @@ export function ArticleModal({
   if (!article) return null;
 
   const readMins = Math.max(1, Math.round((article.wordCount || 400) / 210));
+  const publishedLabel = new Intl.DateTimeFormat("es-ES", {
+    timeZone: "Europe/Madrid",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(article.publishedAt));
 
   return (
     <div
@@ -136,6 +144,8 @@ export function ArticleModal({
               className="flex flex-wrap items-center gap-3 text-xs pt-1"
               style={{ color: "var(--text-muted)" }}
             >
+              <span>{publishedLabel}</span>
+              <span>·</span>
               <span>{article.wordCount} palabras</span>
               <span>·</span>
               <span>{readMins} min de lectura</span>
