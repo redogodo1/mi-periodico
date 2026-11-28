@@ -170,7 +170,8 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
   },
 ];
 
-function countWords(text: string): number {
+function countWords(text: string | null | undefined): number {
+  if (typeof text !== "string" || !text.trim()) return 0;
   return text
     .replace(/[#*_`>\-\[\]()]/g, " ")
     .trim()
@@ -178,7 +179,8 @@ function countWords(text: string): number {
     .filter(Boolean).length;
 }
 
-function parseJsonLoose<T>(rawText: string): T | null {
+function parseJsonLoose<T>(rawText: string | null | undefined): T | null {
+  if (typeof rawText !== "string" || !rawText.trim()) return null;
   const cleaned = rawText
     .trim()
     .replace(/^```json\s*/i, "")
@@ -300,7 +302,9 @@ Reglas OBLIGATORIAS:
     importance: number;
   }>(ai, prompt, 22000);
 
-  if (!data || !data.shouldPublish) return null;
+  if (!data || !data.shouldPublish || typeof data.title !== "string" || typeof data.bodyMarkdown !== "string") {
+    return null;
+  }
 
   const candidateLinks: Array<{ title: string; url: string; isOfficial?: boolean }> = [
     { title: `Repositorio oficial ${config.repoKey}`, url: config.htmlUrl, isOfficial: true },
@@ -474,6 +478,9 @@ Máximo ${maxArticles} artículo(s). NO inventes números ni URLs, ni metas imá
 
   const out: Array<Omit<Article, "id" | "editionId" | "publishedAt">> = [];
   for (const draft of result.articles.slice(0, maxArticles)) {
+    if (!draft || typeof draft.title !== "string" || typeof draft.bodyMarkdown !== "string" || !draft.bodyMarkdown.trim()) {
+      continue;
+    }
     const bundle = nonEmptyBundles[draft.bundleIndex] ?? nonEmptyBundles[0];
     if (!bundle) continue;
     const wordCount = countWords(draft.bodyMarkdown);
@@ -486,11 +493,11 @@ Máximo ${maxArticles} artículo(s). NO inventes números ni URLs, ni metas imá
       sectionSlug: section.slug,
       sectionName: section.name,
       title: draft.title,
-      subtitle: draft.subtitle,
+      subtitle: typeof draft.subtitle === "string" ? draft.subtitle : "",
       bodyMarkdown: draft.bodyMarkdown,
       wordCount,
       verificationStatus: draft.verificationStatus || "corroborated",
-      verificationNote: draft.verificationNote,
+      verificationNote: typeof draft.verificationNote === "string" ? draft.verificationNote : "",
       coverImageUrl: media.coverImageUrl,
       inlineImages: media.inlineImages,
       youtubeVideos: media.youtubeVideos,
