@@ -1,16 +1,20 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
+  ClipboardCheck,
   ExternalLink,
   GitBranch,
   HelpCircle,
+  Loader2,
+  MessageSquarePlus,
   Play,
   ShieldCheck,
+  Sparkles,
   X,
 } from "lucide-react";
-import type { Article, VerificationStatus } from "@/lib/types";
+import type { Article, ArticleSurveyFeedback, VerificationStatus } from "@/lib/types";
 import { ArticleBodyWithImages } from "./MarkdownRenderer";
 
 export function VerificationBadge({ status }: { status: VerificationStatus }) {
@@ -62,6 +66,17 @@ export function ArticleModal({
   article: Article | null;
   onClose: () => void;
 }) {
+  const [surveyOpen, setSurveyOpen] = useState(false);
+  const [interestScore, setInterestScore] = useState(4);
+  const [likedScore, setLikedScore] = useState(4);
+  const [depthScore, setDepthScore] = useState(3);
+  const [noveltyScore, setNoveltyScore] = useState(4);
+  const [comment, setComment] = useState("");
+  const [savingSurvey, setSavingSurvey] = useState(false);
+  const [savedFeedback, setSavedFeedback] = useState<ArticleSurveyFeedback | null>(null);
+  const [surveyStatusMsg, setSurveyStatusMsg] = useState<string | null>(null);
+  const surveyRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     if (!article) return;
     const onKey = (e: KeyboardEvent) => {
@@ -75,7 +90,82 @@ export function ArticleModal({
     };
   }, [article, onClose]);
 
+  useEffect(() => {
+    if (!article) return;
+    setSurveyOpen(false);
+    setSurveyStatusMsg(null);
+    setSavedFeedback(null);
+    setInterestScore(4);
+    setLikedScore(4);
+    setDepthScore(3);
+    setNoveltyScore(4);
+    setComment("");
+
+    let cancelled = false;
+    fetch(`/api/article-feedback?articleId=${encodeURIComponent(article.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.feedback) return;
+        const fb = data.feedback as ArticleSurveyFeedback;
+        setSavedFeedback(fb);
+        setInterestScore(fb.interestScore);
+        setLikedScore(fb.likedScore);
+        setDepthScore(fb.depthScore);
+        setNoveltyScore(fb.noveltyScore);
+        setComment(fb.comment ?? "");
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [article]);
+
   if (!article) return null;
+
+  const openSurvey = () => {
+    setSurveyOpen(true);
+    setTimeout(() => {
+      surveyRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 60);
+  };
+
+  async function handleSubmitSurvey(e: React.FormEvent) {
+    e.preventDefault();
+    if (!article || savingSurvey) return;
+    setSavingSurvey(true);
+    setSurveyStatusMsg(null);
+    try {
+      const res = await fetch("/api/article-feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          articleId: article.id,
+          sectionSlug: article.sectionSlug,
+          sectionName: article.sectionName,
+          articleTitle: article.title,
+          interestScore,
+          likedScore,
+          depthScore,
+          noveltyScore,
+          comment,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSurveyStatusMsg(data.error || "No se pudo guardar la valoración.");
+        return;
+      }
+      setSavedFeedback(data.feedback);
+      setSurveyStatusMsg(
+        "¡Valoración guardada! La IA ajustará el nivel técnico y los temas en las próximas ediciones."
+      );
+    } catch {
+      setSurveyStatusMsg("Error de red al guardar la valoración.");
+    } finally {
+      setSavingSurvey(false);
+    }
+  }
 
   const readMins = Math.max(1, Math.round((article.wordCount || 400) / 210));
   const publishedLabel = new Intl.DateTimeFormat("es-ES", {
@@ -278,6 +368,180 @@ export function ArticleModal({
               </div>
             </section>
           )}
+
+          {/* Mini Survey CTA & Expandable 1-5 Questionnaire */}
+          <section
+            ref={surveyRef}
+            className="pt-5 border-t space-y-4"
+            style={{ borderColor: "var(--border-color)" }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4" style={{ color: "var(--accent)" }} />
+                  ¿Te ha resultado útil esta noticia?
+                </h3>
+                <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  Tus respuestas (1-5) entrenan al modelo para acertar más con tu nivel y gustos.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openSurvey}
+                className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition cursor-pointer"
+                style={{
+                  backgroundColor: savedFeedback ? "var(--bg-subtle)" : "var(--accent)",
+                  color: savedFeedback ? "var(--text-primary)" : "#ffffff",
+                  border: savedFeedback ? "1px solid var(--border-color)" : "none",
+                }}
+              >
+                {savedFeedback ? (
+                  <>
+                    <ClipboardCheck className="w-4 h-4 text-emerald-500" />
+                    Valorada ({savedFeedback.interestScore}/5 interés) · Editar encuesta
+                  </>
+                ) : (
+                  <>
+                    <MessageSquarePlus className="w-4 h-4" />
+                    Valorar noticia (mini encuesta)
+                  </>
+                )}
+              </button>
+            </div>
+
+            {surveyOpen && (
+              <form
+                onSubmit={handleSubmitSurvey}
+                className="rounded-2xl border p-4 sm:p-5 space-y-4"
+                style={{
+                  backgroundColor: "var(--bg-subtle)",
+                  borderColor: "var(--border-color)",
+                }}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--accent-text)" }}>
+                    Mini encuesta rápida (1 a 5)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSurveyOpen(false)}
+                    className="text-xs underline cursor-pointer"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    Ocultar
+                  </button>
+                </div>
+
+                {[
+                  {
+                    label: "1. ¿Qué tan interesante te ha parecido el tema?",
+                    low: "1 · Nada",
+                    high: "5 · Muy interesante",
+                    value: interestScore,
+                    setter: setInterestScore,
+                  },
+                  {
+                    label: "2. ¿Cuánto te ha gustado el artículo en general?",
+                    low: "1 · Nada",
+                    high: "5 · Me encantó",
+                    value: likedScore,
+                    setter: setLikedScore,
+                  },
+                  {
+                    label: "3. ¿Debería profundizar y tecnificar más este tema?",
+                    low: "1 · Demasiado denso",
+                    high: "5 · Mucho más técnico",
+                    value: depthScore,
+                    setter: setDepthScore,
+                  },
+                  {
+                    label: "4. ¿Aporta datos nuevos que no sabías?",
+                    low: "1 · Ya lo sabía todo",
+                    high: "5 · Todo nuevo",
+                    value: noveltyScore,
+                    setter: setNoveltyScore,
+                  },
+                ].map((q) => (
+                  <div key={q.label} className="space-y-1.5">
+                    <div className="text-xs sm:text-sm font-medium">{q.label}</div>
+                    <div className="flex items-center gap-2">
+                      {[1, 2, 3, 4, 5].map((n) => {
+                        const selected = q.value === n;
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => q.setter(n)}
+                            className="flex-1 rounded-xl border py-2 text-sm font-bold transition cursor-pointer"
+                            style={{
+                              backgroundColor: selected ? "var(--accent)" : "var(--bg-surface)",
+                              borderColor: selected ? "var(--accent)" : "var(--border-color)",
+                              color: selected ? "#ffffff" : "var(--text-primary)",
+                            }}
+                          >
+                            {n}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+                      <span>{q.low}</span>
+                      <span>{q.high}</span>
+                    </div>
+                  </div>
+                ))}
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium">
+                    Comentario rápido opcional (ej. &quot;de esto ya sé lo básico&quot;, &quot;quiero más benchmarks&quot;):
+                  </label>
+                  <input
+                    type="text"
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    placeholder="Escribe una nota breve para el redactor IA..."
+                    className="w-full rounded-xl border px-3 py-2 text-xs sm:text-sm outline-none"
+                    style={{
+                      backgroundColor: "var(--bg-surface)",
+                      borderColor: "var(--border-color)",
+                      color: "var(--text-primary)",
+                    }}
+                  />
+                </div>
+
+                {surveyStatusMsg && (
+                  <div
+                    className="rounded-xl px-3 py-2 text-xs font-medium border"
+                    style={{
+                      backgroundColor: "var(--accent-soft)",
+                      borderColor: "var(--accent)",
+                      color: "var(--accent-text)",
+                    }}
+                  >
+                    {surveyStatusMsg}
+                  </div>
+                )}
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={savingSurvey}
+                    className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-white transition disabled:opacity-60 cursor-pointer"
+                    style={{ backgroundColor: "var(--accent)" }}
+                  >
+                    {savingSurvey ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Guardando...
+                      </>
+                    ) : (
+                      "Guardar valoración"
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
         </div>
       </article>
     </div>

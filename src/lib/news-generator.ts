@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { buildEditorialLearningProfile, type EditorialLearningProfile } from "./learning";
 import { SECTIONS } from "./profile";
 import { inspectAllTrackedRepos, type RepoUpdateReport } from "./repo-monitor";
 import { verifySourcesAndExtractMedia } from "./link-verifier";
@@ -6,12 +7,14 @@ import {
   buildArticleMediaFromBundle,
   formatSpainShortDate,
   gatherVerifiedNewsForQuery,
+  type GatheredSource,
   type GatheredStoryBundle,
 } from "./web-search";
 import {
   getEditionWithArticles,
   getRepoCheckpoints,
   getTopicPreferences,
+  listArticleFeedback,
   listEditions,
   listFeedbackLog,
   saveEditionWithArticles,
@@ -28,143 +31,265 @@ import type {
 
 const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
+// Respect Google AI Studio Free Tier limits (15 RPM for gemini-3.5-flash-lite)
+class GeminiRpmLimiter {
+  private timestamps: number[] = [];
+  private lock: Promise<void> = Promise.resolve();
+  private readonly maxPerWindow: number;
+  private readonly windowMs: number;
+
+  constructor(maxPerWindow = 11, windowMs = 62000) {
+    this.maxPerWindow = maxPerWindow;
+    this.windowMs = windowMs;
+  }
+
+  async waitTurn(): Promise<void> {
+    let release!: () => void;
+    const prev = this.lock;
+    this.lock = new Promise<void>((res) => {
+      release = res;
+    });
+    await prev;
+
+    try {
+      while (true) {
+        const now = Date.now();
+        this.timestamps = this.timestamps.filter((t) => now - t < this.windowMs);
+        if (this.timestamps.length < this.maxPerWindow) {
+          this.timestamps.push(now);
+          return;
+        }
+        const waitMs = Math.max(500, this.windowMs - (now - this.timestamps[0]) + 250);
+        await new Promise((r) => setTimeout(r, waitMs));
+      }
+    } finally {
+      release();
+    }
+  }
+}
+
 interface SectionSearchPlan {
   sectionSlug: string;
+  baseWeight: number;
+  maxCap: number;
   queries: Array<{
     q: string;
     mkt?: "es-ES" | "en-US";
     extraRssUrls?: string[];
+    filteredRssFeeds?: Array<{ url: string; keywords: string[]; sourceLabel?: string }>;
     includeYouTube?: boolean;
     youtubeQuery?: string;
     maxAgeDays?: number;
+    maxCandidates?: number;
   }>;
 }
 
 const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
   {
     sectionSlug: "hardware-pc",
+    baseWeight: 7,
+    maxCap: 10,
     queries: [
       {
-        q: "NVIDIA AMD GPU DLSS FSR",
+        q: "NVIDIA AMD GPU DLSS FSR Radeon RTX benchmark",
         mkt: "en-US",
-        extraRssUrls: [
-          "https://videocardz.com/rss-feed",
-          "https://www.phoronix.com/rss.php",
+        extraRssUrls: ["https://www.phoronix.com/rss.php"],
+        filteredRssFeeds: [
+          {
+            url: "https://arstechnica.com/feed/",
+            keywords: ["gpu", "nvidia", "amd", "radeon", "rtx", "ryzen", "tsmc", "oled", "pc", "vulkan"],
+            sourceLabel: "Ars Technica",
+          },
         ],
         includeYouTube: true,
         youtubeQuery: "NVIDIA AMD GPU benchmark review",
         maxAgeDays: 5,
+        maxCandidates: 10,
       },
       {
-        q: "tarjetas graficas AMD NVIDIA Ryzen monitores OLED",
+        q: "tarjetas graficas AMD NVIDIA Ryzen monitores OLED modding PC",
         mkt: "es-ES",
         extraRssUrls: ["https://elchapuzasinformatico.com/feed/"],
         maxAgeDays: 5,
+        maxCandidates: 10,
+      },
+      {
+        q: "TSMC semiconductor GPU architecture Ray Tracing Path Tracing",
+        mkt: "en-US",
+        maxAgeDays: 6,
+        maxCandidates: 7,
       },
     ],
   },
   {
     sectionSlug: "videojuegos",
+    baseWeight: 7,
+    maxCap: 10,
     queries: [
       {
         q: "GTA VI PC Rockstar",
         mkt: "es-ES",
+        extraRssUrls: [
+          "https://vandal.elespanol.com/xml.cgi",
+          "https://www.3djuegos.com/universo/rss/rss.php",
+        ],
         maxAgeDays: 5,
+        maxCandidates: 9,
       },
       {
-        q: "PC gaming DLSS FSR patch Minecraft",
+        q: "PC gaming performance patch DLSS FSR Minecraft Sodium Zelda",
         mkt: "en-US",
         extraRssUrls: ["https://www.dsogaming.com/feed/"],
         maxAgeDays: 5,
+        maxCandidates: 9,
+      },
+      {
+        q: "videojuegos PC Steam Silksong Forza Horizon",
+        mkt: "es-ES",
+        extraRssUrls: ["https://www.vidaextra.com/feedburner.xml"],
+        maxAgeDays: 5,
+        maxCandidates: 8,
       },
     ],
   },
   {
     sectionSlug: "ia-moviles",
+    baseWeight: 6,
+    maxCap: 9,
     queries: [
       {
-        q: "AI model benchmark Gemini OpenAI Claude",
+        q: "AI model LLM benchmark SWE-bench GPQA Gemini OpenAI Anthropic Claude",
         mkt: "en-US",
         maxAgeDays: 5,
+        maxCandidates: 9,
       },
       {
-        q: "Apple Xiaomi Samsung Huawei movil",
+        q: "inteligencia artificial Apple Xiaomi Samsung Huawei smartphone",
         mkt: "es-ES",
+        filteredRssFeeds: [
+          {
+            url: "https://www.xataka.com/feedburner.xml",
+            keywords: ["ia", "gemini", "openai", "claude", "chatgpt", "apple", "iphone", "xiaomi", "samsung", "huawei", "snapdragon", "modelo"],
+            sourceLabel: "Xataka",
+          },
+        ],
         maxAgeDays: 5,
+        maxCandidates: 9,
       },
     ],
   },
   {
     sectionSlug: "espacio-motor",
+    baseWeight: 4,
+    maxCap: 7,
     queries: [
       {
-        q: "NASA SpaceX telescopio espacio",
+        q: "NASA SpaceX James Webb telescopio cohete mision espacial",
         mkt: "es-ES",
         extraRssUrls: ["https://www.nasa.gov/news-release/feed/"],
         includeYouTube: true,
         youtubeQuery: "espacio astronomia noticias",
         maxAgeDays: 5,
+        maxCandidates: 8,
       },
       {
-        q: "hiperdeportivos coches electricos",
+        q: "hiperdeportivos superdeportivos coches electricos bateria",
         mkt: "es-ES",
+        filteredRssFeeds: [
+          {
+            url: "https://www.motorpasion.com/feedburner.xml",
+            keywords: ["eléctrico", "electrico", "hiperdeportivo", "superdeportivo", "ferrari", "porsche", "lamborghini", "bugatti", "rimac", "koenigsegg", "tesla", "batería", "bateria", "cv"],
+            sourceLabel: "Motorpasión",
+          },
+        ],
         maxAgeDays: 5,
+        maxCandidates: 8,
       },
     ],
   },
   {
     sectionSlug: "bolsa",
+    baseWeight: 3,
+    maxCap: 4,
     queries: [
       {
-        q: "IBEX Nasdaq bolsa acciones NVIDIA Apple",
+        q: "IBEX 35 Nasdaq bolsa acciones NVIDIA AMD TSMC Apple",
         mkt: "es-ES",
         maxAgeDays: 4,
+        maxCandidates: 8,
       },
     ],
   },
   {
     sectionSlug: "voleibol",
+    baseWeight: 3,
+    maxCap: 4,
     queries: [
       {
-        q: "voleibol Aragon Zaragoza FAVB",
+        q: "voleibol Aragon Zaragoza FAVB Superliga",
         mkt: "es-ES",
         extraRssUrls: ["https://favb.es/feed/"],
         maxAgeDays: 12,
+        maxCandidates: 6,
       },
     ],
   },
   {
     sectionSlug: "creadores-entretenimiento",
+    baseWeight: 5,
+    maxCap: 8,
     queries: [
       {
-        q: "Spider-Man Marvel MCU estreno",
+        q: "Spider-Man Marvel MCU estreno cine ciencia ficcion",
         mkt: "es-ES",
+        filteredRssFeeds: [
+          {
+            url: "https://www.espinof.com/feedburner.xml",
+            keywords: ["spider-man", "marvel", "mcu", "harry potter", "interstellar", "nolan", "ciencia ficción", "anime", "temporada", "estreno", "netflix", "disney"],
+            sourceLabel: "Espinof",
+          },
+        ],
         maxAgeDays: 5,
+        maxCandidates: 8,
       },
       {
-        q: "anime Haikyuu My Hero Academia One Punch Man",
+        q: "anime Haikyuu My Hero Academia One Punch Man Hunter x Hunter",
         mkt: "es-ES",
+        extraRssUrls: ["https://ramenparados.com/feed/"],
         maxAgeDays: 7,
+        maxCandidates: 8,
+      },
+      {
+        q: "YouTubers Ibai IlloJuan Linus Tech Tips Marques Brownlee",
+        mkt: "es-ES",
+        maxAgeDays: 5,
+        maxCandidates: 6,
       },
     ],
   },
   {
     sectionSlug: "politica",
+    baseWeight: 1,
+    maxCap: 1, // Dosis breve estricta
     queries: [
       {
-        q: "España politica PP VOX",
+        q: "España politica PP VOX gobierno Congreso",
         mkt: "es-ES",
         maxAgeDays: 4,
+        maxCandidates: 6,
       },
     ],
   },
   {
     sectionSlug: "repos-emulacion",
+    baseWeight: 2,
+    maxCap: 3,
     queries: [
       {
-        q: "PS5 Switch 2 emulator static recompilation PC GitHub",
+        q: "PS5 Switch 2 emulator static recompilation PC GitHub release",
         mkt: "en-US",
-        maxAgeDays: 5,
+        maxAgeDays: 6,
+        maxCandidates: 7,
       },
     ],
   },
@@ -204,11 +329,13 @@ function parseJsonLoose<T>(rawText: string | null | undefined): T | null {
 
 async function generateJsonWithGemini<T>(
   ai: GoogleGenAI,
+  limiter: GeminiRpmLimiter,
   prompt: string,
-  timeoutMs = 20000
+  timeoutMs = 26000
 ): Promise<T | null> {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
+      await limiter.waitTurn();
       const response = await Promise.race([
         ai.models.generateContent({
           model: PRIMARY_MODEL,
@@ -224,11 +351,13 @@ async function generateJsonWithGemini<T>(
       const parsed = parseJsonLoose<T>(response.text ?? "");
       if (parsed) return parsed;
     } catch (err) {
-      console.warn(
-        `[Gemini ${PRIMARY_MODEL} intento ${attempt + 1}] fallo:`,
-        err instanceof Error ? err.message.slice(0, 140) : err
-      );
-      if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`[Gemini ${PRIMARY_MODEL} intento ${attempt + 1}] fallo:`, msg.slice(0, 150));
+      if (attempt < 2) {
+        const isRateOrOverload =
+          msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("503");
+        await new Promise((r) => setTimeout(r, isRateOrOverload ? 6000 : 1500));
+      }
     }
   }
   return null;
@@ -248,120 +377,177 @@ function formatSpainDateTime(rawDate: string | null | undefined): string {
   }).format(new Date(ts));
 }
 
-async function buildRepoArticle(
+function normalizeTitleKey(title: string): string {
+  return title
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function areTitlesSimilar(a: string, b: string): boolean {
+  const wordsA = new Set(normalizeTitleKey(a).split(" ").filter((w) => w.length > 3));
+  const wordsB = new Set(normalizeTitleKey(b).split(" ").filter((w) => w.length > 3));
+  if (wordsA.size < 3 || wordsB.size < 3) return false;
+  let overlap = 0;
+  for (const w of wordsA) if (wordsB.has(w)) overlap += 1;
+  return overlap / Math.min(wordsA.size, wordsB.size) >= 0.65;
+}
+
+async function buildRepoArticlesBatch(
   ai: GoogleGenAI,
-  report: RepoUpdateReport
-): Promise<Omit<Article, "id" | "editionId" | "publishedAt"> | null> {
-  const { config, latestRelease, meaningfulCommits, anyps5Percent, updateReason } = report;
+  limiter: GeminiRpmLimiter,
+  reports: RepoUpdateReport[],
+  repoLearningDirective?: string
+): Promise<Array<Omit<Article, "id" | "editionId" | "publishedAt">>> {
+  if (!reports.length) return [];
 
-  const latestActivityIso =
-    latestRelease?.publishedAt || meaningfulCommits[0]?.date || new Date().toISOString();
-  const latestActivityFormatted = formatSpainDateTime(latestActivityIso);
+  const chunks: RepoUpdateReport[][] = [];
+  for (let i = 0; i < reports.length; i += 3) {
+    chunks.push(reports.slice(i, i + 3));
+  }
 
-  const commitsText = meaningfulCommits
-    .slice(0, 6)
-    .map(
-      (c) =>
-        `- [${c.shortSha}] (${formatSpainDateTime(c.date)}) ${c.message.split("\n")[0]} — Autor: ${c.author}`
-    )
-    .join("\n");
+  const out: Array<Omit<Article, "id" | "editionId" | "publishedAt">> = [];
 
-  const prompt = `Eres redactor técnico experto de un periódico digital personal en español.
-Analiza esta actualización real del repositorio seguido y responde SOLO con un objeto JSON válido:
-{
-  "shouldPublish": boolean,
-  "title": string,
-  "subtitle": string,
-  "bodyMarkdown": string,
-  "verificationNote": string,
-  "importance": number (1-10)
-}
+  for (const chunk of chunks) {
+    const reportsText = chunk
+      .map((report) => {
+        const { config, latestRelease, meaningfulCommits, anyps5Percent, updateReason } = report;
+        const latestActivityIso =
+          latestRelease?.publishedAt || meaningfulCommits[0]?.date || new Date().toISOString();
+        const latestActivityFormatted = formatSpainDateTime(latestActivityIso);
+        const commitsText = meaningfulCommits
+          .slice(0, 6)
+          .map(
+            (c) =>
+              `  - [${c.shortSha}] (${formatSpainDateTime(c.date)}) ${c.message.split("\n")[0]} — Autor: ${c.author}`
+          )
+          .join("\n");
 
-Datos reales del proyecto:
-- Proyecto: ${config.repoKey} (${config.description})
-- Web oficial: ${config.htmlUrl}
+        return `=== REPO: ${config.repoKey} ===
+- Descripción: ${config.description}
+- URL oficial: ${config.htmlUrl}
 - Motivo detectado: ${updateReason}
-- Fecha exacta de la última actividad/release: ${latestActivityFormatted}
-${anyps5Percent !== null ? `- Porcentaje actual de librerías de sistema implementadas en AnyPS5: ${anyps5Percent}%` : ""}
-${latestRelease ? `- Última release: ${latestRelease.tag} (publicada el ${formatSpainDateTime(latestRelease.publishedAt)})\nNotas de release:\n${latestRelease.body.slice(0, 1800)}` : ""}
-${commitsText ? `- Commits técnicos recientes (con fecha exacta):\n${commitsText}` : ""}
+- Fecha exacta última actividad/release: ${latestActivityFormatted}
+${anyps5Percent !== null ? `- Porcentaje actual de librerías implementadas en AnyPS5: ${anyps5Percent}%` : ""}
+${latestRelease ? `- Última release: ${latestRelease.tag} (publicada el ${formatSpainDateTime(latestRelease.publishedAt)})\n  Notas release:\n  ${latestRelease.body.slice(0, 1400)}` : ""}
+${commitsText ? `- Commits técnicos recientes:\n${commitsText}` : ""}`;
+      })
+      .join("\n\n");
 
-Reglas OBLIGATORIAS:
-1. Si todos los cambios son triviales o puro mantenimiento sin impacto técnico, pon shouldPublish=false. Si hay avance técnico real o es una release/hito, pon shouldPublish=true.
-2. CITA OBLIGATORIAMENTE en el subtítulo o primer párrafo y en cada hito la **fecha exacta** de la release o de los commits (${latestActivityFormatted}).
-3. Nivel técnico alto, sin relleno de novato: explica qué subsistemas cambian (recompilador estático, shader SPIR-V/Vulkan, relinker, librerías PRX, hooking, audio, input, etc.) usando los datos reales arriba indicados.
-4. Extensión: entre 280 y 450 palabras con subtítulos Markdown (##) y listas de cambios concretos.
-5. NO inventes datos ni fechas.`;
-
-  const data = await generateJsonWithGemini<{
-    shouldPublish: boolean;
-    title: string;
-    subtitle: string;
-    bodyMarkdown: string;
-    verificationNote: string;
-    importance: number;
-  }>(ai, prompt, 22000);
-
-  if (!data || !data.shouldPublish || typeof data.title !== "string" || typeof data.bodyMarkdown !== "string") {
-    return null;
-  }
-
-  const candidateLinks: Array<{ title: string; url: string; isOfficial?: boolean }> = [
-    { title: `Repositorio oficial ${config.repoKey}`, url: config.htmlUrl, isOfficial: true },
-  ];
-  if (latestRelease?.url) {
-    candidateLinks.push({
-      title: `Release ${latestRelease.tag} (${formatSpainShortDate(latestRelease.publishedAt)})`,
-      url: latestRelease.url,
-      isOfficial: true,
-    });
-  } else if (meaningfulCommits[0]?.url) {
-    candidateLinks.push({
-      title: `Commit ${meaningfulCommits[0].shortSha} (${formatSpainShortDate(meaningfulCommits[0].date)})`,
-      url: meaningfulCommits[0].url,
-      isOfficial: true,
-    });
-  }
-  if (config.repoKey === "boykopovar/AnyPS5") {
-    candidateLinks.push({
-      title: "Panel de progreso AnyPS5",
-      url: "https://boykopovar.github.io/AnyPS5/progress.html",
-      isOfficial: true,
-    });
-  }
-
-  const candidateImages: string[] = [];
-  if (config.platform === "github") {
-    candidateImages.push(`https://opengraph.githubassets.com/1/${config.owner}/${config.repo}`);
-  }
-
-  const verified = await verifySourcesAndExtractMedia(candidateLinks, candidateImages, []);
-
-  return {
-    sectionSlug: "repos-emulacion",
-    sectionName: "Emulación, Recompilaciones y GitHub",
-    title: data.title,
-    subtitle: data.subtitle,
-    bodyMarkdown: data.bodyMarkdown,
-    wordCount: countWords(data.bodyMarkdown),
-    verificationStatus: "repo_update",
-    verificationNote: `Último avance verificado: ${latestActivityFormatted}. ${
-      data.verificationNote ||
-      `Consultado en la API oficial de ${config.platform === "github" ? "GitHub" : "Forgejo"}.`
-    }`,
-    coverImageUrl: verified.coverImageUrl,
-    inlineImages: verified.inlineImages.slice(0, 2),
-    youtubeVideos: verified.youtubeVideos,
-    sourceLinks: verified.verifiedLinks,
-    repoKey: config.repoKey,
-    importance: Math.min(10, Math.max(6, data.importance || 8)),
-  };
+    const prompt = `Eres redactor técnico experto de un periódico digital personal en español.
+Analiza las actualizaciones reales de estos repositorios vigilados y redacta 1 artículo por cada repositorio que tenga avance técnico real.
+${repoLearningDirective ? `\nPREFERENCIAS APRENDIDAS DEL LECTOR EN REPOS:\n${repoLearningDirective}\n` : ""}
+Devuelve SOLO JSON válido:
+{
+  "articles": [
+    {
+      "repoKey": "owner/repo exacto",
+      "shouldPublish": true,
+      "title": "Titular técnico directo",
+      "subtitle": "Subtítulo con versión/hito y fecha exacta en España",
+      "bodyMarkdown": "Análisis técnico de 240 a 420 palabras con ## subtítulos y lista de cambios concretos",
+      "verificationNote": "Resumen verificación + fecha exacta",
+      "importance": 8
+    }
+  ]
 }
 
-interface DraftFromBundle {
-  bundleIndex: number;
+REGLAS:
+1. Usa los repoKey exactos listados abajo.
+2. Si un repo solo tiene cambios triviales sin impacto técnico, pon shouldPublish=false para ese repoKey. Si es release o avance de código real, shouldPublish=true.
+3. CITA OBLIGATORIAMENTE la fecha exacta (hora de España) en el subtítulo o primer párrafo.
+4. Nivel técnico alto: detalla subsistemas (recompilador estático, SPIR-V/Vulkan, relinker, librerías PRX, hooking, JIT, memoria, audio, entrada). Prohibido rellenar o inventar datos.
+
+Repositorios reales:
+${reportsText}`;
+
+    const parsed = await generateJsonWithGemini<{
+      articles: Array<{
+        repoKey: string;
+        shouldPublish: boolean;
+        title: string;
+        subtitle: string;
+        bodyMarkdown: string;
+        verificationNote: string;
+        importance: number;
+      }>;
+    }>(ai, limiter, prompt, 26000);
+
+    if (!parsed?.articles?.length) continue;
+
+    for (const draft of parsed.articles) {
+      if (!draft?.shouldPublish || typeof draft.title !== "string" || typeof draft.bodyMarkdown !== "string") {
+        continue;
+      }
+      const report = chunk.find((r) => r.config.repoKey === draft.repoKey);
+      if (!report) continue;
+
+      const { config, latestRelease, meaningfulCommits } = report;
+      const latestActivityIso =
+        latestRelease?.publishedAt || meaningfulCommits[0]?.date || new Date().toISOString();
+      const latestActivityFormatted = formatSpainDateTime(latestActivityIso);
+
+      const candidateLinks: Array<{ title: string; url: string; isOfficial?: boolean }> = [
+        { title: `Repositorio oficial ${config.repoKey}`, url: config.htmlUrl, isOfficial: true },
+      ];
+      if (latestRelease?.url) {
+        candidateLinks.push({
+          title: `Release ${latestRelease.tag} (${formatSpainShortDate(latestRelease.publishedAt)})`,
+          url: latestRelease.url,
+          isOfficial: true,
+        });
+      } else if (meaningfulCommits[0]?.url) {
+        candidateLinks.push({
+          title: `Commit ${meaningfulCommits[0].shortSha} (${formatSpainShortDate(meaningfulCommits[0].date)})`,
+          url: meaningfulCommits[0].url,
+          isOfficial: true,
+        });
+      }
+      if (config.repoKey === "boykopovar/AnyPS5") {
+        candidateLinks.push({
+          title: "Panel de progreso AnyPS5",
+          url: "https://boykopovar.github.io/AnyPS5/progress.html",
+          isOfficial: true,
+        });
+      }
+
+      const candidateImages: string[] = [];
+      if (config.platform === "github") {
+        candidateImages.push(`https://opengraph.githubassets.com/1/${config.owner}/${config.repo}`);
+      }
+
+      const verified = await verifySourcesAndExtractMedia(candidateLinks, candidateImages, []);
+
+      out.push({
+        sectionSlug: "repos-emulacion",
+        sectionName: "Emulación, Recompilaciones y GitHub",
+        title: draft.title,
+        subtitle: typeof draft.subtitle === "string" ? draft.subtitle : "",
+        bodyMarkdown: draft.bodyMarkdown,
+        wordCount: countWords(draft.bodyMarkdown),
+        verificationStatus: "repo_update",
+        verificationNote: `Último avance verificado: ${latestActivityFormatted}. ${
+          draft.verificationNote ||
+          `Consultado en la API oficial de ${config.platform === "github" ? "GitHub" : "Forgejo"}.`
+        }`,
+        coverImageUrl: verified.coverImageUrl,
+        inlineImages: verified.inlineImages.slice(0, 2),
+        youtubeVideos: verified.youtubeVideos,
+        sourceLinks: verified.verifiedLinks,
+        repoKey: config.repoKey,
+        importance: Math.min(10, Math.max(6, draft.importance || 8)),
+      });
+    }
+  }
+
+  return out;
+}
+
+interface DraftFromChunk {
   usedSourceIndices?: number[];
-  sectionSlug: string;
   title: string;
   subtitle: string;
   bodyMarkdown: string;
@@ -370,17 +556,39 @@ interface DraftFromBundle {
   importance: number;
 }
 
-async function draftArticlesFromBundles(
+function getSectionDepthRules(sectionSlug: string): string {
+  if (sectionSlug === "hardware-pc") {
+    return `NIVEL HARDWARE AVANZADO (PROHIBIDO tono de principiante):
+- Exige datos técnicos duros de las fuentes: nodo (nm TSMC), arquitectura, CUs/SMs/núcleos, VRAM/bus/ancho de banda, frecuencias (MHz/GHz), TDP/TBP, deltas porcentuales en rasterización, Ray Tracing, Path Tracing, DLSS/FSR, latencia (ms), frametimes y precios MSRP.
+- No expliques conceptos básicos (qué es GPU/VRAM/FSR). Ve directo al dato de ingeniería y comparativas.`;
+  }
+  if (sectionSlug === "ia-moviles") {
+    return `NIVEL DATOS DUROS DE IA Y HARDWARE MÓVIL:
+- En modelos de IA, NUNCA digas solo "supera a OpenAI/Claude". Extrae las cifras exactas por categoría de las fuentes (SWE-bench, GPQA Diamond, AIME, MMMU, MMLU-Pro, LiveCodeBench, Arena Elo), precios $/1M tokens (input/output), velocidad (tok/s) y ventana de contexto. Si una fuente no da un número exacto, di qué dato sí reporta sin inventar adjetivos vacíos.
+- En móviles: SoC, proceso de fabricación, NPU TOPS, batería (mAh/Wh), carga (W), brillo (nits), sensores y precios.`;
+  }
+  if (sectionSlug === "bolsa") {
+    return `BOLSA CON CIFRAS REALES Y EXPLICACIÓN CLARA:
+- Incluye variaciones porcentuales concretas (%), niveles de cierre (IBEX 35, Nasdaq, S&P 500) y acciones clave (NVIDIA, AMD, TSMC, Apple) que figuren en las fuentes, explicando en lenguaje claro qué implica cada indicador financiero.`;
+  }
+  return `PROFUNDIDAD Y DATOS CONCRETOS:
+- Prioriza cifras reales, fechas concretas, versiones, especificaciones, FPS/resoluciones o hechos contrastados frente a frases genéricas o paja introductoria.`;
+}
+
+async function draftChunkFromSources(
   ai: GoogleGenAI,
+  limiter: GeminiRpmLimiter,
   section: SectionDefinition,
-  bundles: GatheredStoryBundle[],
+  sources: GatheredSource[],
+  youtubeVideos: GatheredStoryBundle["youtubeVideos"],
+  targetCount: number,
   prefs: TopicPreference[],
   recentTitles: string[],
   recentFeedback: string[],
+  learning: EditorialLearningProfile,
   todaySpain: string
 ): Promise<Array<Omit<Article, "id" | "editionId" | "publishedAt">>> {
-  const nonEmptyBundles = bundles.filter((b) => b.sources.length > 0);
-  if (nonEmptyBundles.length === 0) return [];
+  if (!sources.length || targetCount <= 0) return [];
 
   const mutedList = prefs
     .filter((p) => p.status === "muted")
@@ -392,101 +600,84 @@ async function draftArticlesFromBundles(
     .map((p) => `- (${p.priority}) ${p.label}${p.note ? ` — ${p.note}` : ""}`)
     .join("\n");
 
-  const bundlesText = nonEmptyBundles
-    .map((b, idx) => {
-      const srcs = b.sources
-        .map(
-          (s, sIdx) =>
-            `  [sourceIndex ${sIdx}] (${s.isOfficial ? "OFICIAL" : "MEDIO"}) ${s.sourceName} | Fecha: ${s.pubDate}\n  Título: ${s.title}\n  URL: ${s.url}\n  Contenido extraído:\n  ${s.articleText.slice(0, 2600)}`
-        )
-        .join("\n\n");
-      return `=== PAQUETE ${idx} (tema: "${b.topicQuery}") ===\n${srcs}`;
-    })
-    .join("\n\n");
+  const sectionLearning = learning.bySection[section.slug];
 
-  const maxArticles = section.slug === "politica" ? 1 : Math.min(2, nonEmptyBundles.length);
+  const sourcesText = sources
+    .map(
+      (s, idx) =>
+        `[sourceIndex ${idx}] (${s.isOfficial ? "OFICIAL" : "MEDIO"}) ${s.sourceName} | Fecha: ${s.pubDate}
+Título: ${s.title}
+URL: ${s.url}
+Texto:\n${s.articleText.slice(0, 1900)}`
+    )
+    .join("\n\n---\n\n");
 
-  let sectionDepthRules = "";
-  if (section.slug === "hardware-pc") {
-    sectionDepthRules = `NIVEL HARDWARE AVANZADO (PROHIBIDO tono de principiante):
-- Exige datos técnicos duros extraídos de las fuentes: nodo (nm TSMC), arquitectura, CUs/SMs/núcleos, VRAM/bus/ancho de banda, relojes (MHz/GHz), TDP/TBP, diferencias porcentuales en rasterización, Ray Tracing, Path Tracing, DLSS/FSR, latencia (ms), frametimes y precios MSRP.
-- No expliques conceptos básicos como qué es una GPU o qué es la RAM. Ve directo al análisis técnico con cifras reales.`;
-  } else if (section.slug === "ia-moviles") {
-    sectionDepthRules = `NIVEL DATOS DUROS DE IA Y HARDWARE MÓVIL:
-- En noticias de modelos de IA, NUNCA digas solo "supera/desafía a OpenAI/Claude". Extrae e incluye las cifras concretas de las fuentes: puntuaciones y porcentajes exactos por categoría (SWE-bench, GPQA Diamond, AIME, MMMU, MMLU-Pro, LiveCodeBench, Arena Elo), precios por 1M de tokens (input/output), velocidad (tokens/s) y ventana de contexto. Si las fuentes no publican un porcentaje concreto, dilo explícitamente en lugar de rellenar con adjetivos vacíos.
-- En móviles: SoC, proceso de fabricación, NPU TOPS, batería (mAh/Wh), carga (W), brillo (nits), sensores y precios.`;
-  } else if (section.slug === "bolsa") {
-    sectionDepthRules = `BOLSA CON CIFRAS REALES Y EXPLICACIÓN CLARA:
-- Incluye variaciones porcentuales concretas (%), niveles de cierre de índices (IBEX 35, Nasdaq, S&P 500) y acciones clave (NVIDIA, AMD, TSMC, Apple) que figuren en las fuentes, pero explica qué significa cada indicador financiero en lenguaje llano.`;
-  } else {
-    sectionDepthRules = `PROFUNDIDAD Y DATOS CONCRETOS:
-- Prioriza cifras reales, fechas concretas, versiones, especificaciones y hechos contrastados frente a frases genéricas o paja introductoria.`;
-  }
+  const bundle: GatheredStoryBundle = {
+    topicQuery: section.name,
+    sources,
+    youtubeVideos,
+  };
 
-  const prompt = `Eres redactor jefe técnico de un periódico digital personalizado en español. Fecha actual en España: ${todaySpain}.
+  const prompt = `Eres redactor jefe técnico de un periódico digital personalizado en español. Fecha en España: ${todaySpain}.
 Sección: ${section.name} (sectionSlug: "${section.slug}").
 Enfoque editorial: ${section.editorialFocus}
 
 Intereses activos del lector en esta sección:
-${activeInSection || "Los indicados en el enfoque editorial."}
+${activeInSection || "Los del enfoque editorial."}
 
 Temas bloqueados (PROHIBIDO escribir sobre ellos):
 ${mutedList || "Ninguno."}
 
-Últimas peticiones del lector:
-${recentFeedback.join("\n") || "Ninguna."}
+${sectionLearning ? `APRENDIZAJE DE ENCUESTAS DEL LECTOR:\n${sectionLearning.promptDirective}\n` : ""}
+${recentFeedback.length ? `Últimas peticiones textuales del lector:\n${recentFeedback.join("\n")}\n` : ""}
+Titulares ya publicados en ediciones anteriores (NO repitas estos temas ni refritos):
+${recentTitles.slice(0, 18).join("\n") || "Ninguno."}
 
-Titulares recientes ya publicados (evita repetirlos):
-${recentTitles.slice(0, 15).join("\n") || "Ninguno."}
+${getSectionDepthRules(section.slug)}
 
-${sectionDepthRules}
+REGLAS ESTRICTAS:
+1. Redacta HASTA ${targetCount} artículos DISTINTOS entre sí (cada artículo debe corresponder a un tema/noticia diferente y usar sus propios usedSourceIndices sin mezclar noticias distintas).
+2. Solo usa fuentes cuya fecha sea realmente reciente (esta semana). Si una fuente trata un tráiler/evento viejo de hace semanas o meses, DESCÁRTALA.
+3. Extensión óptima por artículo: 240 a 480 palabras densas en datos reales, subtítulos Markdown (##) y viñetas con cifras. Cero relleno.
+4. NO inventes datos ni URLs, ni metas URLs de imágenes dentro de bodyMarkdown.
 
-REGLA ESTRICTA DE ACTUALIDAD:
-- Solo puedes publicar noticias cuya fuente sea realmente de esta semana (según las fechas indicadas en cada fuente arriba).
-- Si un paquete contiene únicamente algo antiguo, un evento pasado hace semanas/meses (ej. un tráiler viejo tratado como nuevo) o no aporta novedades reales recientes, DESCARTA ese paquete y no generes artículo para él (devuelve "articles": [] si ninguno sirve).
+FUENTES VERIFICADAS DE ESTA SECCIÓN:
+${sourcesText}
 
-FUENTES REALES VERIFICADAS HOY (usa EXCLUSIVAMENTE datos presentes en estas fuentes):
-${bundlesText}
-
-Devuelve SOLO JSON válido con esta estructura:
+Devuelve SOLO JSON válido:
 {
   "articles": [
     {
-      "bundleIndex": 0,
       "usedSourceIndices": [0],
-      "sectionSlug": "${section.slug}",
-      "title": "Titular directo y con gancho factual",
-      "subtitle": "Subtítulo con dato clave y fecha",
-      "bodyMarkdown": "Artículo denso en datos (350 a 900 palabras según importancia; usa subtítulos ##, listas con cifras y párrafos claros)",
+      "title": "Titular directo con dato factual",
+      "subtitle": "Subtítulo con cifra clave y fecha",
+      "bodyMarkdown": "Cuerpo Markdown denso en datos",
       "verificationStatus": "official" | "corroborated" | "rumor",
-      "verificationNote": "1 frase citando fuentes contrastadas y sus fechas",
+      "verificationNote": "1 frase citando fuente y fecha",
       "importance": 7
     }
   ]
-}
+}`;
 
-IMPORTANTE sobre usedSourceIndices: indica SOLO los números [sourceIndex] de las fuentes que tratan EXACTAMENTE de esta noticia (así nunca mezclamos la foto o enlace de otra noticia distinta del mismo paquete).
-Máximo ${maxArticles} artículo(s). NO inventes números ni URLs, ni metas imágenes dentro de bodyMarkdown.`;
-
-  const result = await generateJsonWithGemini<{ articles: DraftFromBundle[] }>(
+  const parsed = await generateJsonWithGemini<{ articles: DraftFromChunk[] }>(
     ai,
+    limiter,
     prompt,
-    30000
+    28000
   );
-
-  if (!result?.articles || !Array.isArray(result.articles)) return [];
+  if (!parsed?.articles || !Array.isArray(parsed.articles)) return [];
 
   const out: Array<Omit<Article, "id" | "editionId" | "publishedAt">> = [];
-  for (const draft of result.articles.slice(0, maxArticles)) {
+  for (const draft of parsed.articles.slice(0, targetCount)) {
     if (!draft || typeof draft.title !== "string" || typeof draft.bodyMarkdown !== "string" || !draft.bodyMarkdown.trim()) {
       continue;
     }
-    const bundle = nonEmptyBundles[draft.bundleIndex] ?? nonEmptyBundles[0];
-    if (!bundle) continue;
     const wordCount = countWords(draft.bodyMarkdown);
     const media = buildArticleMediaFromBundle(
       bundle,
-      Array.isArray(draft.usedSourceIndices) ? draft.usedSourceIndices : [0],
+      Array.isArray(draft.usedSourceIndices) && draft.usedSourceIndices.length > 0
+        ? draft.usedSourceIndices
+        : [0],
       wordCount
     );
     out.push({
@@ -500,7 +691,7 @@ Máximo ${maxArticles} artículo(s). NO inventes números ni URLs, ni metas imá
       verificationNote: typeof draft.verificationNote === "string" ? draft.verificationNote : "",
       coverImageUrl: media.coverImageUrl,
       inlineImages: media.inlineImages,
-      youtubeVideos: media.youtubeVideos,
+      youtubeVideos: out.length === 0 ? media.youtubeVideos : [],
       sourceLinks: media.sourceLinks,
       repoKey: null,
       importance: Math.min(10, Math.max(1, draft.importance || 5)),
@@ -509,7 +700,26 @@ Máximo ${maxArticles} artículo(s). NO inventes números ni URLs, ni metas imá
   return out;
 }
 
-export async function generateFullEdition(slot: EditionSlot = "manual"): Promise<{
+async function runWithConcurrency<T>(
+  tasks: Array<() => Promise<T>>,
+  concurrency: number
+): Promise<T[]> {
+  const results: T[] = [];
+  let idx = 0;
+  async function worker() {
+    while (idx < tasks.length) {
+      const current = idx++;
+      results[current] = await tasks[current]();
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, tasks.length) }, () => worker()));
+  return results;
+}
+
+export async function generateFullEdition(
+  slot: EditionSlot = "manual",
+  options: { isQuickManual?: boolean } = {}
+): Promise<{
   edition: Edition;
   articles: Article[];
   stats: { repoUpdates: number; webArticles: number; anyps5Percent: number | null };
@@ -520,6 +730,7 @@ export async function generateFullEdition(slot: EditionSlot = "manual"): Promise
   }
 
   const ai = new GoogleGenAI({ apiKey });
+  const limiter = new GeminiRpmLimiter(11, 62000);
   const now = new Date();
   const spainDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Madrid",
@@ -533,25 +744,25 @@ export async function generateFullEdition(slot: EditionSlot = "manual"): Promise
     timeStyle: "short",
   }).format(now);
 
-  const [prefs, checkpoints, recentEditions, feedbackLog] = await Promise.all([
+  const [prefs, checkpoints, recentEditions, feedbackLog, surveyFeedbacks] = await Promise.all([
     getTopicPreferences(),
     getRepoCheckpoints(),
     listEditions(4),
-    listFeedbackLog(5),
+    listFeedbackLog(8),
+    listArticleFeedback(80),
   ]);
 
+  const learning = buildEditorialLearningProfile(surveyFeedbacks);
   const recentTitles: string[] = [];
-  for (const ed of recentEditions.slice(0, 3)) {
+  for (const ed of recentEditions.slice(0, 2)) {
     const { articles } = await getEditionWithArticles(ed.id);
-    for (const a of articles) recentTitles.push(`- [${a.sectionSlug}] ${a.title}`);
+    for (const a of articles) recentTitles.push(a.title);
   }
   const recentFeedback = feedbackLog.map((f) => `- ${f.userMessage}`);
 
   console.log("[MiPeriódico] Revisando 6 repositorios vigilados + AnyPS5...");
   const { reports, anyps5Percent } = await inspectAllTrackedRepos(checkpoints);
 
-  // Track which repoKeys were already covered in the latest saved edition so we don't repeat them endlessly,
-  // while STILL publishing any repo with activity in the last 72h if it wasn't in the latest edition (e.g. Lichii build-410).
   const latestEditionId = recentEditions[0]?.id;
   const latestEditionRepoKeys = new Set<string>();
   if (latestEditionId) {
@@ -562,36 +773,30 @@ export async function generateFullEdition(slot: EditionSlot = "manual"): Promise
   }
 
   const nowMs = Date.now();
-  const repoArticles = (
-    await Promise.all(
-      reports.map(async (report) => {
-        const latestActivityTs = Date.parse(
-          report.latestRelease?.publishedAt || report.meaningfulCommits[0]?.date || ""
-        );
-        const isRecent72h =
-          Number.isFinite(latestActivityTs) && nowMs - latestActivityTs <= 72 * 3600 * 1000;
-        const missingInLatestEdition = !latestEditionRepoKeys.has(report.config.repoKey);
-        const shouldReport =
-          report.hasMeaningfulUpdate || (isRecent72h && missingInLatestEdition);
-
-        const art = shouldReport ? await buildRepoArticle(ai, report) : null;
-        await saveRepoCheckpoint({
-          repoKey: report.config.repoKey,
-          platform: report.config.platform,
-          owner: report.config.owner,
-          repo: report.config.repo,
-          baseUrl: report.config.baseUrl,
-          lastReleaseTag: report.latestRelease?.tag ?? null,
-          lastCommitSha: report.latestHeadSha,
-          lastCommitTitle: report.latestHeadMessage,
-          anyps5Percent:
-            report.config.repoKey === "boykopovar/AnyPS5" ? anyps5Percent : null,
-          lastCheckedAt: now.toISOString(),
-        });
-        return art;
-      })
-    )
-  ).filter((a): a is Omit<Article, "id" | "editionId" | "publishedAt"> => a !== null);
+  const reportsToPublish: RepoUpdateReport[] = [];
+  for (const report of reports) {
+    const latestActivityTs = Date.parse(
+      report.latestRelease?.publishedAt || report.meaningfulCommits[0]?.date || ""
+    );
+    const isRecent72h =
+      Number.isFinite(latestActivityTs) && nowMs - latestActivityTs <= 72 * 3600 * 1000;
+    const missingInLatestEdition = !latestEditionRepoKeys.has(report.config.repoKey);
+    if (report.hasMeaningfulUpdate || (isRecent72h && missingInLatestEdition)) {
+      reportsToPublish.push(report);
+    }
+    await saveRepoCheckpoint({
+      repoKey: report.config.repoKey,
+      platform: report.config.platform,
+      owner: report.config.owner,
+      repo: report.config.repo,
+      baseUrl: report.config.baseUrl,
+      lastReleaseTag: report.latestRelease?.tag ?? null,
+      lastCommitSha: report.latestHeadSha,
+      lastCommitTitle: report.latestHeadMessage,
+      anyps5Percent: report.config.repoKey === "boykopovar/AnyPS5" ? anyps5Percent : null,
+      lastCheckedAt: now.toISOString(),
+    });
+  }
 
   const customActiveBySection = new Map<string, string[]>();
   for (const p of prefs) {
@@ -605,49 +810,228 @@ export async function generateFullEdition(slot: EditionSlot = "manual"): Promise
   const activeSectionSlugs = new Set(
     prefs.filter((p) => p.status === "active").map((p) => p.sectionSlug)
   );
-
   const sectionMap = new Map(SECTIONS.map((s) => [s.slug, s]));
-  const plansToRun = SECTION_SEARCH_PLANS.filter((p) =>
-    activeSectionSlugs.has(p.sectionSlug)
-  );
+  const plansToRun = SECTION_SEARCH_PLANS.filter((p) => activeSectionSlugs.has(p.sectionSlug));
 
-  console.log(`[MiPeriódico] Buscando fuentes reales frescas para ${plansToRun.length} secciones...`);
-  const webArticlesNested = await Promise.all(
+  console.log(`[MiPeriódico] Recopilando y verificando fuentes frescas en ${plansToRun.length} secciones...`);
+  const gatheredBySection = new Map<
+    string,
+    { plan: SectionSearchPlan; sources: GatheredSource[]; youtubeVideos: GatheredStoryBundle["youtubeVideos"] }
+  >();
+
+  const seenUrls = new Set<string>();
+  const seenTitles: string[] = [...recentTitles];
+
+  await Promise.all(
     plansToRun.map(async (plan) => {
-      const sec = sectionMap.get(plan.sectionSlug);
-      if (!sec) return [];
       const customLabels = customActiveBySection.get(plan.sectionSlug) ?? [];
       const queries: SectionSearchPlan["queries"] = [
         ...plan.queries,
-        ...customLabels.slice(0, 2).map((lbl) => ({ q: lbl, mkt: "es-ES" as const, maxAgeDays: 5 })),
+        ...customLabels.slice(0, 2).map((lbl) => ({
+          q: lbl,
+          mkt: "es-ES" as const,
+          maxAgeDays: 5,
+          maxCandidates: 6,
+        })),
       ];
+
       const bundles = await Promise.all(
         queries.map((qObj) =>
           gatherVerifiedNewsForQuery(qObj.q, {
             mkt: qObj.mkt,
             extraRssUrls: qObj.extraRssUrls,
+            filteredRssFeeds: qObj.filteredRssFeeds,
             includeYouTube: qObj.includeYouTube,
             youtubeQuery: qObj.youtubeQuery,
             maxAgeDays: qObj.maxAgeDays,
+            maxCandidates: qObj.maxCandidates,
           })
         )
       );
-      return draftArticlesFromBundles(
-        ai,
-        sec,
-        bundles,
-        prefs,
-        recentTitles,
-        recentFeedback,
-        spainLabel
-      );
+
+      const distinctSources: GatheredSource[] = [];
+      const ytAll: GatheredStoryBundle["youtubeVideos"] = [];
+
+      for (const b of bundles) {
+        for (const vid of b.youtubeVideos) {
+          if (!ytAll.some((v) => v.videoId === vid.videoId)) ytAll.push(vid);
+        }
+        for (const src of b.sources) {
+          const cleanUrl = src.url.split("#")[0];
+          if (seenUrls.has(cleanUrl)) continue;
+          if (seenTitles.some((t) => areTitlesSimilar(t, src.title))) continue;
+          seenUrls.add(cleanUrl);
+          seenTitles.push(src.title);
+          distinctSources.push(src);
+        }
+      }
+
+      gatheredBySection.set(plan.sectionSlug, {
+        plan,
+        sources: distinctSources,
+        youtubeVideos: ytAll.slice(0, 1),
+      });
     })
   );
 
-  const webArticles = webArticlesNested.flat();
-  const allArticles = [...repoArticles, ...webArticles].sort(
-    (a, b) => b.importance - a.importance
+  // Target article count: strictly between 12 and 50 (smaller cap ~28 for HTTP manual to finish under Vercel 60s)
+  const targetMaxTotal = options.isQuickManual ? 28 : 50;
+  const targetMinTotal = 12;
+
+  // Fallback sweep if total available distinct stories + repos is unusually low (< 16)
+  const totalGatheredCount = Array.from(gatheredBySection.values()).reduce(
+    (sum, g) => sum + g.sources.length,
+    0
   );
+  if (totalGatheredCount + reportsToPublish.length < targetMinTotal + 4) {
+    const backup = await gatherVerifiedNewsForQuery(
+      "tecnologia hardware videojuegos inteligencia artificial ciencia",
+      { mkt: "es-ES", maxAgeDays: 6, maxCandidates: 12 }
+    );
+    const hw = gatheredBySection.get("hardware-pc");
+    if (hw) {
+      for (const src of backup.sources) {
+        if (!seenUrls.has(src.url) && !seenTitles.some((t) => areTitlesSimilar(t, src.title))) {
+          seenUrls.add(src.url);
+          seenTitles.push(src.title);
+          hw.sources.push(src);
+        }
+      }
+    }
+  }
+
+  // Dynamic quota allocation: unused slots (e.g. when voleibol has 0-1 articles) automatically shift to active sections with rich fresh news
+  const maxWebBudget = Math.max(8, targetMaxTotal - reportsToPublish.length);
+  const quotas = new Map<string, number>();
+
+  for (const [slug, data] of gatheredBySection.entries()) {
+    const available = data.sources.length;
+    if (available === 0) {
+      quotas.set(slug, 0);
+      continue;
+    }
+    const weightMult = learning.bySection[slug]?.weightMultiplier ?? 1;
+    const initial = Math.max(
+      1,
+      Math.round(data.plan.baseWeight * weightMult)
+    );
+    quotas.set(slug, Math.min(available, data.plan.maxCap, initial));
+  }
+
+  let assignedTotal = Array.from(quotas.values()).reduce((a, b) => a + b, 0);
+
+  // If over budget, trim lowest-priority sections proportionally (keeping minimum 1 where sources exist)
+  if (assignedTotal > maxWebBudget) {
+    const sortedAsc = Array.from(quotas.entries()).sort((a, b) => {
+      const wa = (gatheredBySection.get(a[0])?.plan.baseWeight ?? 1) * (learning.bySection[a[0]]?.weightMultiplier ?? 1);
+      const wb = (gatheredBySection.get(b[0])?.plan.baseWeight ?? 1) * (learning.bySection[b[0]]?.weightMultiplier ?? 1);
+      return wa - wb;
+    });
+    while (assignedTotal > maxWebBudget) {
+      let reduced = false;
+      for (const [slug] of sortedAsc) {
+        if (assignedTotal <= maxWebBudget) break;
+        const cur = quotas.get(slug) ?? 0;
+        if (cur > 1) {
+          quotas.set(slug, cur - 1);
+          assignedTotal -= 1;
+          reduced = true;
+        }
+      }
+      if (!reduced) break;
+    }
+  }
+
+  // If below budget (or if some sections like voleibol had 0-1 stories), redistribute spare capacity round-robin to sections with surplus sources!
+  if (assignedTotal < maxWebBudget) {
+    const sortedDesc = Array.from(gatheredBySection.keys()).sort((a, b) => {
+      const wa = (gatheredBySection.get(a)?.plan.baseWeight ?? 1) * (learning.bySection[a]?.weightMultiplier ?? 1);
+      const wb = (gatheredBySection.get(b)?.plan.baseWeight ?? 1) * (learning.bySection[b]?.weightMultiplier ?? 1);
+      return wb - wa;
+    });
+    let added = true;
+    while (assignedTotal < maxWebBudget && added) {
+      added = false;
+      for (const slug of sortedDesc) {
+        if (assignedTotal >= maxWebBudget) break;
+        const data = gatheredBySection.get(slug)!;
+        const cur = quotas.get(slug) ?? 0;
+        const hardCap = Math.min(data.sources.length, data.plan.maxCap);
+        if (cur < hardCap) {
+          quotas.set(slug, cur + 1);
+          assignedTotal += 1;
+          added = true;
+        }
+      }
+    }
+  }
+
+  // Build chunked Gemini drafting tasks (max 4 articles per Gemini call in Actions, 5 in quick HTTP mode)
+  const articlesPerBatch = options.isQuickManual ? 5 : 4;
+  const maxBatches = options.isQuickManual ? 10 : 18;
+  const draftTasks: Array<() => Promise<Array<Omit<Article, "id" | "editionId" | "publishedAt">>>> = [];
+
+  if (reportsToPublish.length > 0) {
+    const repoLearning = learning.bySection["repos-emulacion"]?.promptDirective;
+    draftTasks.push(() => buildRepoArticlesBatch(ai, limiter, reportsToPublish, repoLearning));
+  }
+
+  // Round-robin across sections (batch 0 of every section first, then batch 1, etc.) so no section is starved
+  const sectionBatches = Array.from(quotas.entries())
+    .map(([slug, quota]) => {
+      if (quota <= 0) return [];
+      const sec = sectionMap.get(slug);
+      const data = gatheredBySection.get(slug);
+      if (!sec || !data || !data.sources.length) return [];
+
+      const numBatches = Math.ceil(quota / articlesPerBatch);
+      const perBatchSources = Math.ceil(data.sources.length / numBatches);
+      const list: Array<() => Promise<Array<Omit<Article, "id" | "editionId" | "publishedAt">>>> = [];
+      for (let b = 0; b < numBatches; b++) {
+        const batchTarget = Math.min(articlesPerBatch, quota - b * articlesPerBatch);
+        const batchSources = data.sources.slice(b * perBatchSources, (b + 1) * perBatchSources);
+        if (batchTarget <= 0 || batchSources.length === 0) continue;
+        list.push(() =>
+          draftChunkFromSources(
+            ai,
+            limiter,
+            sec,
+            batchSources,
+            b === 0 ? data.youtubeVideos : [],
+            batchTarget,
+            prefs,
+            recentTitles,
+            recentFeedback,
+            learning,
+            spainLabel
+          )
+        );
+      }
+      return list;
+    })
+    .filter((l) => l.length > 0);
+
+  const maxRoundCount = Math.max(0, ...sectionBatches.map((l) => l.length));
+  for (let b = 0; b < maxRoundCount; b++) {
+    for (const secList of sectionBatches) {
+      if (draftTasks.length >= maxBatches) break;
+      if (secList[b]) draftTasks.push(secList[b]);
+    }
+    if (draftTasks.length >= maxBatches) break;
+  }
+
+  console.log(
+    `[MiPeriódico] Redactando en ${draftTasks.length} lotes (objetivo web: ${assignedTotal}, repos: ${reportsToPublish.length}, control <=11 RPM)...`
+  );
+  const nestedResults = await runWithConcurrency(draftTasks, 2);
+  const allDrafted = nestedResults.flat();
+
+  const repoArticles = allDrafted.filter((a) => a.verificationStatus === "repo_update");
+  const webArticles = allDrafted.filter((a) => a.verificationStatus !== "repo_update");
+
+  const allArticles = [...repoArticles, ...webArticles]
+    .sort((a, b) => b.importance - a.importance)
+    .slice(0, 50);
 
   const slotLabel =
     slot === "morning"

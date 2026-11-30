@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { generateFullEdition } from "../src/lib/news-generator";
+import { listEditions } from "../src/lib/storage";
 import type { EditionSlot } from "../src/lib/types";
 
 function loadLocalEnvIfPresent() {
@@ -23,10 +24,30 @@ async function main() {
   const slot: EditionSlot =
     argSlot === "morning" || argSlot === "evening" ? argSlot : "manual";
 
+  // Deduplicate scheduled runs (morning/evening) if an edition for today's slot already exists
+  if (slot === "morning" || slot === "evening") {
+    const todaySpain = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Madrid",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const recent = await listEditions(8);
+    const alreadyExists = recent.some(
+      (e) => e.editionDate === todaySpain && e.slot === slot
+    );
+    if (alreadyExists) {
+      console.log(
+        `[MiPeriódico] Ya existe una edición "${slot}" para hoy (${todaySpain}). Omitiendo duplicado.`
+      );
+      process.exit(0);
+    }
+  }
+
   console.log(`[MiPeriódico] Generando edición (${slot})...`);
-  const result = await generateFullEdition(slot);
+  const result = await generateFullEdition(slot, { isQuickManual: false });
   console.log(
-    `[MiPeriódico] Edición creada: "${result.edition.title}" | Repos: ${result.stats.repoUpdates} | Noticias web: ${result.stats.webArticles} | AnyPS5: ${
+    `[MiPeriódico] Edición creada: "${result.edition.title}" | Total: ${result.articles.length} | Repos: ${result.stats.repoUpdates} | Noticias web: ${result.stats.webArticles} | AnyPS5: ${
       result.stats.anyps5Percent !== null ? `${result.stats.anyps5Percent}%` : "N/A"
     }`
   );

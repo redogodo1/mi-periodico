@@ -14,6 +14,8 @@ export function PreferencesPanel({
 }) {
   const [topics, setTopics] = useState<TopicPreference[]>([]);
   const [feedback, setFeedback] = useState<UserFeedbackEntry[]>([]);
+  const [learnedLines, setLearnedLines] = useState<string[]>([]);
+  const [learnedTotal, setLearnedTotal] = useState(0);
   const [instruction, setInstruction] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -22,11 +24,17 @@ export function PreferencesPanel({
   useEffect(() => {
     if (!open) return;
     setLoading(true);
-    fetch("/api/preferences")
-      .then((r) => r.json())
-      .then((data) => {
+    Promise.all([
+      fetch("/api/preferences").then((r) => r.json()),
+      fetch("/api/article-feedback").then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([data, surveyData]) => {
         if (Array.isArray(data.topics)) setTopics(data.topics);
         if (Array.isArray(data.feedback)) setFeedback(data.feedback);
+        if (surveyData?.profile) {
+          setLearnedTotal(surveyData.profile.totalRatings ?? 0);
+          setLearnedLines(surveyData.profile.humanSummaryLines ?? []);
+        }
       })
       .finally(() => setLoading(false));
   }, [open]);
@@ -204,6 +212,23 @@ export function PreferencesPanel({
             ))}
           </div>
         </div>
+
+        {/* Learned from Article Surveys */}
+        {learnedTotal > 0 && (
+          <div className="space-y-2 pt-2 border-t" style={{ borderColor: "var(--border-color)" }}>
+            <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+              Aprendido de tus encuestas ({learnedTotal} artículos valorados)
+            </h3>
+            <ul className="space-y-1 text-xs" style={{ color: "var(--text-secondary)" }}>
+              {learnedLines.map((line, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <span style={{ color: "var(--accent)" }}>•</span>
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Recent Feedback History */}
         {feedback.length > 0 && (

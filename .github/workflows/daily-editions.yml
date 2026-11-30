@@ -2,10 +2,10 @@ name: Ediciones Diarias (06:30 y 18:40 España)
 
 on:
   schedule:
-    # Cubre 06:30 Europe/Madrid tanto en invierno (CET UTC+1 -> 05:30 UTC) como en verano (CEST UTC+2 -> 04:30 UTC)
-    - cron: "30 4,5 * * *"
-    # Cubre 18:40 Europe/Madrid tanto en invierno (CET UTC+1 -> 17:40 UTC) como en verano (CEST UTC+2 -> 16:40 UTC)
-    - cron: "40 16,17 * * *"
+    # Cubre 06:30 Europe/Madrid (invierno 05:20 UTC, verano 04:20 UTC) + respaldo +1h por si GitHub retrasa la cola
+    - cron: "20 4,5,6 * * *"
+    # Cubre 18:40 Europe/Madrid (invierno 17:30 UTC, verano 16:30 UTC) + respaldo +1h por si GitHub retrasa la cola
+    - cron: "30 16,17,18 * * *"
   workflow_dispatch:
     inputs:
       slot:
@@ -22,7 +22,7 @@ jobs:
   generate-edition:
     runs-on: ubuntu-latest
     steps:
-      - name: Comprobar hora exacta en España (Europe/Madrid)
+      - name: Comprobar ventana horaria en España (Europe/Madrid)
         id: check_time
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -32,16 +32,23 @@ jobs:
           fi
 
           MADRID_HOUR=$(TZ="Europe/Madrid" date +%H)
-          if [ "$MADRID_HOUR" = "06" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "slot=morning" >> "$GITHUB_OUTPUT"
-          elif [ "$MADRID_HOUR" = "18" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "slot=evening" >> "$GITHUB_OUTPUT"
-          else
-            echo "Hora actual en Madrid ($MADRID_HOUR) no coincide con el turno DST; saltando."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
+          echo "Hora actual en Madrid: $MADRID_HOUR"
+          # Ventana amplia (06-09 y 18-21) para tolerar retrasos habituales de GitHub Actions;
+          # scripts/generate-edition.ts comprueba la BD para no duplicar si ya salió hoy.
+          case "$MADRID_HOUR" in
+            06|07|08|09)
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              echo "slot=morning" >> "$GITHUB_OUTPUT"
+              ;;
+            18|19|20|21)
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              echo "slot=evening" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Hora actual en Madrid ($MADRID_HOUR) fuera de ventana (ej. turno DST opuesto); saltando."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
 
       - name: Descargar repositorio
         if: steps.check_time.outputs.run == 'true'
@@ -57,6 +64,22 @@ jobs:
       - name: Instalar dependencias
         if: steps.check_time.outputs.run == 'true'
         run: npm ci
+
+      - name: Verificar secretos requeridos
+        if: steps.check_time.outputs.run == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Falta el secreto GEMINI_API_KEY en GitHub -> Settings -> Secrets and variables -> Actions"
+            exit 1
+          fi
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en GitHub Secrets"
+            exit 1
+          fi
 
       - name: Generar y publicar edición
         if: steps.check_time.outputs.run == 'true'

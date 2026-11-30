@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { getDefaultTopicPreferences } from "./profile";
 import type {
   Article,
+  ArticleSurveyFeedback,
   Edition,
   RepoCheckpoint,
   TopicPreference,
@@ -17,6 +18,7 @@ interface LocalStore {
   topicPreferences: TopicPreference[];
   repoCheckpoints: RepoCheckpoint[];
   feedbackLog: UserFeedbackEntry[];
+  articleFeedback: ArticleSurveyFeedback[];
 }
 
 const LOCAL_STORE_PATH = path.join(process.cwd(), "data", "local-store.json");
@@ -41,6 +43,7 @@ function readLocalStore(): LocalStore {
           : getDefaultTopicPreferences(),
         repoCheckpoints: parsed.repoCheckpoints ?? [],
         feedbackLog: parsed.feedbackLog ?? [],
+        articleFeedback: parsed.articleFeedback ?? [],
       };
     }
   } catch {
@@ -52,6 +55,7 @@ function readLocalStore(): LocalStore {
     topicPreferences: getDefaultTopicPreferences(),
     repoCheckpoints: [],
     feedbackLog: [],
+    articleFeedback: [],
   };
 }
 
@@ -431,7 +435,11 @@ export async function addFeedbackLog(
     .insert({ user_message: userMessage, applied_changes: appliedChanges })
     .select("*")
     .single();
-  if (error || !data) throw new Error(`Supabase addFeedbackLog error: ${error?.message}`);
+  // Silently ignore if the table doesn't exist yet
+  if (error || !data) {
+    console.warn(`[MiPeriódico] addFeedbackLog warning (non-fatal): ${error?.message}`);
+    return { id: crypto.randomUUID(), userMessage, appliedChanges, createdAt: now };
+  }
   return {
     id: String(data.id),
     userMessage: String(data.user_message),
@@ -443,18 +451,162 @@ export async function addFeedbackLog(
 export async function listFeedbackLog(limit = 10): Promise<UserFeedbackEntry[]> {
   const sb = getSupabaseClient();
   if (!sb) {
-    return readLocalStore().feedbackLog.slice(0, limit);
+    return readLocalStore()
+      .feedbackLog.filter((f) => !f.userMessage.startsWith("[SURVEY]"))
+      .slice(0, limit);
   }
   const { data, error } = await sb
     .from("user_feedback_log")
     .select("*")
     .order("created_at", { ascending: false })
-    .limit(limit);
-  if (error) throw new Error(`Supabase listFeedbackLog error: ${error.message}`);
-  return (data ?? []).map((row) => ({
+    .limit(limit * 3);
+  // Silently ignore if the table doesn't exist yet (schema not fully applied)
+  if (error) {
+    console.warn(`[MiPeriódico] listFeedbackLog warning (non-fatal): ${error.message}`);
+    return [];
+  }
+  return (data ?? [])
+    .map((row) => ({
+      id: String(row.id),
+      userMessage: String(row.user_message),
+      appliedChanges: Array.isArray(row.applied_changes) ? row.applied_changes : [],
+      createdAt: String(row.created_at),
+    }))
+    .filter((f) => !f.userMessage.startsWith("[SURVEY]"))
+    .slice(0, limit);
+}
+
+const SURVEY_PREFIX = "[SURVEY]";
+
+function mapArticleFeedbackRow(row: Record<string, unknown>): ArticleSurveyFeedback {
+  return {
     id: String(row.id),
-    userMessage: String(row.user_message),
-    appliedChanges: Array.isArray(row.applied_changes) ? row.applied_changes : [],
+    articleId: String(row.article_id),
+    sectionSlug: String(row.section_slug),
+    sectionName: String(row.section_name ?? ""),
+    articleTitle: String(row.article_title ?? ""),
+    interestScore: Number(row.interest_score ?? 3),
+    likedScore: Number(row.liked_score ?? 3),
+    depthScore: Number(row.depth_score ?? 3),
+    noveltyScore: Number(row.novelty_score ?? 3),
+    comment: String(row.comment ?? ""),
     createdAt: String(row.created_at),
-  }));
+  };
+}
+
+export async function saveArticleFeedback(
+  input: Omit<ArticleSurveyFeedback, "id" | "createdAt">
+): Promise<ArticleSurveyFeedback> {
+  const now = new Date().toISOString();
+  const sb = getSupabaseClient();
+
+  if (!sb) {
+    const store = readLocalStore();
+    const idx = store.articleFeedback.findIndex((f) => f.articleId === input.articleId);
+    const entry: ArticleSurveyFeedback = {
+      id: idx >= 0 ? store.articleFeedback[idx].id : crypto.randomUUID(),
+      ...input,
+      createdAt: now,
+    };
+    if (idx >= 0) store.articleFeedback[idx] = entry;
+    else store.articleFeedback.unshift(entry);
+    store.articleFeedback = store.articleFeedback.slice(0, 200);
+    writeLocalStore(store);
+    return entry;
+  }
+
+  const { data, error } = await sb
+    .from("article_feedback")
+    .upsert(
+      {
+        article_id: input.articleId,
+        section_slug: input.sectionSlug,
+        section_name: input.sectionName,
+        article_title: input.articleTitle,
+        interest_score: input.interestScore,
+        liked_score: input.likedScore,
+        depth_score: input.depthScore,
+        novelty_score: input.noveltyScore,
+        comment: input.comment,
+        created_at: now,
+      },
+      { onConflict: "article_id" }
+    )
+    .select("*")
+    .single();
+
+  if (!error && data) {
+    return mapArticleFeedbackRow(data);
+  }
+
+  // Fallback to user_feedback_log if article_feedback table has not been created in Supabase yet
+  console.warn(`[MiPeriódico] article_feedback fallback (${error?.message})`);
+  const entry: ArticleSurveyFeedback = {
+    id: crypto.randomUUID(),
+    ...input,
+    createdAt: now,
+  };
+  await addFeedbackLog(`${SURVEY_PREFIX}${JSON.stringify(entry)}`, [
+    `Encuesta ${input.sectionSlug}: I=${input.interestScore} G=${input.likedScore} P=${input.depthScore} N=${input.noveltyScore}`,
+  ]);
+  return entry;
+}
+
+export async function listArticleFeedback(limit = 80): Promise<ArticleSurveyFeedback[]> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return readLocalStore().articleFeedback.slice(0, limit);
+  }
+
+  const { data, error } = await sb
+    .from("article_feedback")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (!error && Array.isArray(data)) {
+    return data.map(mapArticleFeedbackRow);
+  }
+
+  // Fallback: read [SURVEY] entries from user_feedback_log
+  const { data: logData, error: logErr } = await sb
+    .from("user_feedback_log")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(120);
+  if (logErr || !logData) return [];
+
+  const byArticle = new Map<string, ArticleSurveyFeedback>();
+  for (const row of logData) {
+    const msg = String(row.user_message ?? "");
+    if (!msg.startsWith(SURVEY_PREFIX)) continue;
+    try {
+      const parsed = JSON.parse(msg.slice(SURVEY_PREFIX.length)) as ArticleSurveyFeedback;
+      if (parsed.articleId && !byArticle.has(parsed.articleId)) {
+        byArticle.set(parsed.articleId, parsed);
+      }
+    } catch {
+      // ignore malformed
+    }
+  }
+  return Array.from(byArticle.values()).slice(0, limit);
+}
+
+export async function getArticleFeedbackByArticleId(
+  articleId: string
+): Promise<ArticleSurveyFeedback | null> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return readLocalStore().articleFeedback.find((f) => f.articleId === articleId) ?? null;
+  }
+  const { data, error } = await sb
+    .from("article_feedback")
+    .select("*")
+    .eq("article_id", articleId)
+    .maybeSingle();
+  if (!error && data) {
+    return mapArticleFeedbackRow(data);
+  }
+  const all = await listArticleFeedback(80);
+  return all.find((f) => f.articleId === articleId) ?? null;
 }

@@ -82,6 +82,20 @@ export interface UserFeedbackEntry {
   createdAt: string;
 }
 
+export interface ArticleSurveyFeedback {
+  id: string;
+  articleId: string;
+  sectionSlug: string;
+  sectionName: string;
+  articleTitle: string;
+  interestScore: number; // 1-5: how interesting
+  likedScore: number;    // 1-5: overall liking
+  depthScore: number;    // 1-5: 1=too dense, 3=ideal, 5=needs much more technical depth
+  noveltyScore: number;  // 1-5: 1=already knew / basic, 5=all new info
+  comment: string;
+  createdAt: string;
+}
+
 export interface TrackedRepoConfig {
   repoKey: string;
   platform: "github" | "forgejo";

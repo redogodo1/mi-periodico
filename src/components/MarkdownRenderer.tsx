@@ -43,7 +43,8 @@ export function ArticleBodyWithImages({
   markdown: string;
   inlineImages: InlineImage[];
 }) {
-  const blocks = markdown
+  const safeMarkdown = typeof markdown === "string" ? markdown : String(markdown ?? "");
+  const blocks = safeMarkdown
     .split(/\n{2,}/)
     .map((b) => b.trim())
     .filter(Boolean);

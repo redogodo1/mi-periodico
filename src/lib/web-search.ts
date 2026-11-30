@@ -218,28 +218,41 @@ export async function gatherVerifiedNewsForQuery(
   options: {
     mkt?: "es-ES" | "en-US";
     extraRssUrls?: string[];
+    filteredRssFeeds?: Array<{ url: string; keywords: string[]; sourceLabel?: string }>;
     includeYouTube?: boolean;
     youtubeQuery?: string;
     maxAgeDays?: number;
+    maxCandidates?: number;
   } = {}
 ): Promise<GatheredStoryBundle> {
   const mkt = options.mkt ?? "es-ES";
   const maxAgeDays = options.maxAgeDays ?? 5;
+  const maxCandidates = options.maxCandidates ?? 8;
 
-  const [bingItems, extraBatches, ytVideos] = await Promise.all([
+  const [bingItems, extraBatches, filteredBatches, ytVideos] = await Promise.all([
     searchBingNews(query, mkt),
     Promise.all((options.extraRssUrls ?? []).map((u) => fetchRssFeed(u, "Feed especializado"))),
+    Promise.all(
+      (options.filteredRssFeeds ?? []).map(async (f) => {
+        const items = await fetchRssFeed(f.url, f.sourceLabel ?? "Medio especializado");
+        const kws = f.keywords.map((k) => k.toLowerCase());
+        return items.filter((item) => {
+          const hay = `${item.title} ${item.description}`.toLowerCase();
+          return kws.some((kw) => hay.includes(kw));
+        });
+      })
+    ),
     options.includeYouTube
       ? searchYouTubeVideos(options.youtubeQuery ?? query, 1)
       : Promise.resolve([]),
   ]);
 
-  const combinedRaw = [...extraBatches.flat(), ...bingItems];
+  const combinedRaw = [...extraBatches.flat(), ...filteredBatches.flat(), ...bingItems];
   let candidates = combinedRaw.filter(
     (item) => !item.pubDate || isDateFresh(item.pubDate, maxAgeDays)
   );
 
-  if (candidates.length < 3) {
+  if (candidates.length < 4) {
     const gItems = await searchGoogleNews(query, maxAgeDays, mkt === "es-ES" ? "es" : "en");
     candidates = [
       ...candidates,
@@ -250,7 +263,7 @@ export async function gatherVerifiedNewsForQuery(
   candidates.sort((a, b) => (Date.parse(b.pubDate || "0") || 0) - (Date.parse(a.pubDate || "0") || 0));
   const uniqueByUrl = Array.from(
     new Map(candidates.map((c) => [c.url, c])).values()
-  ).slice(0, 6);
+  ).slice(0, maxCandidates);
 
   const verifiedPages = await Promise.all(
     uniqueByUrl.map(async (item) => {

@@ -66,8 +66,25 @@ create table if not exists user_feedback_log (
   created_at timestamptz not null default now()
 );
 
+create table if not exists article_feedback (
+  id uuid primary key default gen_random_uuid(),
+  article_id text not null unique,
+  section_slug text not null,
+  section_name text not null default '',
+  article_title text not null default '',
+  interest_score integer not null check (interest_score between 1 and 5),
+  liked_score integer not null check (liked_score between 1 and 5),
+  depth_score integer not null check (depth_score between 1 and 5),
+  novelty_score integer not null check (novelty_score between 1 and 5),
+  comment text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_article_feedback_section on article_feedback (section_slug, created_at desc);
+
 alter table editions enable row level security;
 alter table articles enable row level security;
 alter table topic_preferences enable row level security;
 alter table repo_checkpoints enable row level security;
 alter table user_feedback_log enable row level security;
+alter table article_feedback enable row level security;
