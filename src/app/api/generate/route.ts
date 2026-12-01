@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSessionAuthenticated } from "@/lib/auth";
 import { generateFullEdition } from "@/lib/news-generator";
+import { listEditions } from "@/lib/storage";
 import type { EditionSlot } from "@/lib/types";
 
 export const maxDuration = 60;
@@ -18,6 +19,29 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { slot?: EditionSlot };
   const slot: EditionSlot =
     body.slot === "morning" || body.slot === "evening" ? body.slot : "manual";
+
+  // Deduplicate automatic catch-up / scheduled slots ("morning" | "evening") server-side
+  // so stale browser tabs or overlapping triggers never create duplicate editions.
+  if (slot === "morning" || slot === "evening") {
+    const todaySpain = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Madrid",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const recent = await listEditions(8);
+    const existing = recent.find(
+      (e) => e.editionDate === todaySpain && e.slot === slot
+    );
+    if (existing) {
+      return NextResponse.json({
+        ok: true,
+        skipped: true,
+        edition: existing,
+        reason: `Ya existe edición "${slot}" para ${todaySpain}`,
+      });
+    }
+  }
 
   try {
     const result = await generateFullEdition(slot, { isQuickManual: true, source: "web_manual" });
