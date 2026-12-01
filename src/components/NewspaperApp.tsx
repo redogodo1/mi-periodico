@@ -61,6 +61,8 @@ interface InitialData {
   edition: Edition | null;
   articles: Article[];
   anyps5Percent: number | null;
+  portwatchPercent?: number | null;
+  portwatchLeader?: string | null;
 }
 
 export function NewspaperApp({ initial }: { initial: InitialData }) {
@@ -69,6 +71,12 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [currentEdition, setCurrentEdition] = useState<Edition | null>(initial.edition);
   const [articles, setArticles] = useState<Article[]>(initial.articles);
   const [anyps5Percent, setAnyps5Percent] = useState<number | null>(initial.anyps5Percent);
+  const [portwatchPercent, setPortwatchPercent] = useState<number | null>(
+    initial.portwatchPercent ?? null
+  );
+  const [portwatchLeader, setPortwatchLeader] = useState<string | null>(
+    initial.portwatchLeader ?? null
+  );
 
   const [theme, setTheme] = useState<ThemeMode>("warm");
   const [selectedSection, setSelectedSection] = useState<string>("all");
@@ -109,13 +117,20 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
     }
   }, []);
 
-  // Fetch live AnyPS5 badge percentage in background on mount
+  // Fetch live AnyPS5 and PortWatch VI percentages in background on mount
   useEffect(() => {
     if (!authenticated) return;
     fetch("/api/anyps5")
       .then((r) => r.json())
       .then((data) => {
         if (typeof data.percent === "number") setAnyps5Percent(data.percent);
+      })
+      .catch(() => {});
+    fetch("/api/portwatch")
+      .then((r) => r.json())
+      .then((data) => {
+        if (typeof data.percent === "number") setPortwatchPercent(data.percent);
+        if (typeof data.leader === "string") setPortwatchLeader(data.leader);
       })
       .catch(() => {});
   }, [authenticated]);
@@ -209,8 +224,32 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
             </div>
           </div>
 
-          {/* Right Controls: AnyPS5 Bubble + Theme Switcher + Preferences */}
+          {/* Right Controls: PortWatch VI + AnyPS5 Bubbles + Theme Switcher + Logs + Preferences */}
           <div className="flex items-center gap-2 flex-wrap justify-end">
+            {/* PortWatch VI Live Progress Bubble */}
+            <a
+              href="https://portwatch-vi.xyz/"
+              target="_blank"
+              rel="noopener noreferrer"
+              title={
+                portwatchLeader
+                  ? `Progreso general GTA VI PC en PortWatch Lab (Líder: ${portwatchLeader})`
+                  : "Progreso general GTA VI en PC (PortWatch VI)"
+              }
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm transition hover:opacity-90"
+              style={{
+                backgroundColor: "var(--bubble-bg)",
+                color: "var(--bubble-text)",
+              }}
+            >
+              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+              <span>GTA VI PC:</span>
+              <span className="font-mono font-bold">
+                {portwatchPercent !== null ? `${portwatchPercent.toFixed(1)}%` : "—"}
+              </span>
+              <ExternalLink className="w-3 h-3 opacity-70" />
+            </a>
+
             {/* AnyPS5 Live Progress Bubble (top-right) */}
             <a
               href="https://boykopovar.github.io/AnyPS5/progress.html"

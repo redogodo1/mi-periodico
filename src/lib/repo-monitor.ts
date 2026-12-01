@@ -92,6 +92,82 @@ export async function fetchAnyPS5LibraryPercent(): Promise<number | null> {
   }
 }
 
+export interface PortWatchProgress {
+  percent: number | null;
+  leader: string | null;
+  updatedAt: string | null;
+}
+
+export async function fetchPortWatchVIProgress(): Promise<PortWatchProgress> {
+  try {
+    const data = await fetchJsonSafe<{
+      updated?: string;
+      builds?: Record<
+        string,
+        {
+          name?: string;
+          testers?: number;
+          lab?: { score?: number };
+          need?: { perf?: number; render?: number; memory?: number };
+          modes?: Record<
+            string,
+            {
+              testers?: number;
+              lab?: { score?: number };
+              need?: { perf?: number; render?: number; memory?: number };
+            }
+          >;
+        }
+      >;
+    }>("https://portwatch-vi.xyz/data/community.json");
+
+    if (!data?.builds) {
+      return { percent: null, leader: null, updatedAt: null };
+    }
+
+    const LAB_MIN_TESTERS = 25;
+    let bestScore: number | null = null;
+    let bestLeader: string | null = null;
+
+    for (const build of Object.values(data.builds)) {
+      const candidates = build.modes
+        ? Object.values(build.modes)
+        : [{ testers: build.testers, lab: build.lab, need: build.need }];
+
+      for (const view of candidates) {
+        const score = view?.lab?.score;
+        const testers = view?.testers ?? 0;
+        const need = view?.need;
+        const complete =
+          !need ||
+          ((need.perf ?? 0) === 0 &&
+            (need.render ?? 0) === 0 &&
+            (need.memory ?? 0) === 0);
+
+        if (
+          typeof score === "number" &&
+          Number.isFinite(score) &&
+          testers >= LAB_MIN_TESTERS &&
+          complete
+        ) {
+          if (bestScore === null || score > bestScore) {
+            bestScore = score;
+            bestLeader = build.name ?? null;
+          }
+        }
+      }
+    }
+
+    return {
+      percent: bestScore,
+      leader: bestLeader,
+      updatedAt: data.updated ?? new Date().toISOString(),
+    };
+  } catch {
+    return { percent: null, leader: null, updatedAt: null };
+  }
+}
+
 async function inspectSingleRepo(
   config: TrackedRepoConfig,
   checkpoint: RepoCheckpoint | undefined
