@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" fill="none">
+  <defs>
+    <linearGradient id="heroBg" x1="0" y1="0" x2="1200" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14110f"/>
+      <stop offset="55%" stop-color="#1f1814"/>
+      <stop offset="100%" stop-color="#2b1b12"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#c2410c"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="340" rx="24" fill="url(#heroBg)"/>
+  <rect x="1" y="1" width="1198" height="338" rx="23" stroke="#ffffff" stroke-opacity="0.08" stroke-width="2"/>
+
+  <!-- Subtle editorial grid lines -->
+  <line x1="60" y1="68" x2="1140" y2="68" stroke="#ffffff" stroke-opacity="0.07"/>
+  <line x1="60" y1="276" x2="1140" y2="276" stroke="#ffffff" stroke-opacity="0.07"/>
+
+  <!-- Top badges -->
+  <rect x="60" y="28" width="150" height="26" rx="13" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-opacity="0.4"/>
+  <circle cx="77" cy="41" r="4.5" fill="#34d399"/>
+  <text x="90" y="45" fill="#a7f3d0" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700">06:30 · 18:40 CET</text>
+
+  <rect x="224" y="28" width="175" height="26" rx="13" fill="#06b6d4" fill-opacity="0.16" stroke="#06b6d4" stroke-opacity="0.4"/>
+  <circle cx="241" cy="41" r="4.5" fill="#22d3ee"/>
+  <text x="254" y="45" fill="#a5f3fc" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700">PortWatch VI · Live</text>
+
+  <rect x="413" y="28" width="160" height="26" rx="13" fill="#f97316" fill-opacity="0.16" stroke="#f97316" stroke-opacity="0.4"/>
+  <circle cx="430" cy="41" r="4.5" fill="#fb923c"/>
+  <text x="443" y="45" fill="#fed7aa" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700">AnyPS5 Libs · Live</text>
+
+  <rect x="587" y="28" width="185" height="26" rx="13" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.14"/>
+  <text x="605" y="45" fill="#e7e5e4" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">6 Repos Vigilados · IA 1-5</text>
+
+  <!-- Logo icon -->
+  <rect x="60" y="96" width="116" height="116" rx="24" fill="url(#accentGrad)"/>
+  <rect x="80" y="116" width="76" height="76" rx="12" fill="#f8f2e6"/>
+  <rect x="90" y="128" width="36" height="10" rx="3" fill="#9a3412"/>
+  <circle cx="141" cy="133" r="6" fill="#10b981"/>
+  <rect x="90" y="146" width="56" height="6" rx="3" fill="#241d15" opacity="0.85"/>
+  <rect x="90" y="158" width="42" height="5" rx="2.5" fill="#241d15" opacity="0.5"/>
+  <rect x="90" y="169" width="56" height="5" rx="2.5" fill="#241d15" opacity="0.5"/>
+  <rect x="90" y="179" width="28" height="4" rx="2" fill="#c2410c"/>
+
+  <!-- Main Title -->
+  <text x="206" y="148" fill="#fafaf9" font-family="Georgia, 'Times New Roman', serif" font-size="54" font-weight="700">El Diario Personal</text>
+  <text x="206" y="186" fill="#d6d3d1" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="400">
+    Periódico técnico automatizado con fuentes contrastadas, 6 repos y aprendizaje 1-5
+  </text>
+
+  <!-- Tech chips -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600">
+    <rect x="206" y="212" width="124" height="30" rx="8" fill="#ffffff" fill-opacity="0.08"/>
+    <text x="223" y="232" fill="#f5f5f4">Next.js 16</text>
+
+    <rect x="342" y="212" width="212" height="30" rx="8" fill="#ffffff" fill-opacity="0.08"/>
+    <text x="358" y="232" fill="#fdba74">Gemini 3.5 Flash Lite</text>
+
+    <rect x="566" y="212" width="114" height="30" rx="8" fill="#ffffff" fill-opacity="0.08"/>
+    <text x="585" y="232" fill="#6ee7b7">Supabase</text>
+
+    <rect x="692" y="212" width="150" height="30" rx="8" fill="#ffffff" fill-opacity="0.08"/>
+    <text x="708" y="232" fill="#93c5fd">GitHub Actions</text>
+
+    <rect x="854" y="212" width="142" height="30" rx="8" fill="#ffffff" fill-opacity="0.08"/>
+    <text x="870" y="232" fill="#e5e5e5">12–50 Noticias</text>
+  </g>
+
+  <!-- Footer tagline -->
+  <text x="60" y="308" fill="#a8a29e" font-family="system-ui, -apple-system, sans-serif" font-size="13">
+    Hardware PC · Videojuegos &amp; GTA VI PC · Recompilaciones Estáticas · IA &amp; Móviles · Espacio/Motor · Bolsa · Voleibol FAVB · Anime/Cine · Política
+  </text>
+</svg>

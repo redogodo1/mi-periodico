@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c2410c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="24" y1="24" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="100%" stop-color="#f3ead8"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <rect x="24" y="24" width="80" height="80" rx="14" fill="url(#paper)"/>
+  <rect x="34" y="36" width="38" height="12" rx="4" fill="#9a3412"/>
+  <rect x="78" y="36" width="16" height="16" rx="8" fill="#10b981"/>
+  <rect x="34" y="56" width="60" height="7" rx="3.5" fill="#241d15" opacity="0.85"/>
+  <rect x="34" y="69" width="44" height="6" rx="3" fill="#241d15" opacity="0.55"/>
+  <rect x="34" y="81" width="60" height="6" rx="3" fill="#241d15" opacity="0.55"/>
+  <rect x="34" y="92" width="32" height="5" rx="2.5" fill="#c2410c" opacity="0.8"/>
+</svg>

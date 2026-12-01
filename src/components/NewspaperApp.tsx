@@ -7,7 +7,6 @@ import {
   Flame,
   Loader2,
   Moon,
-  Newspaper,
   Play,
   RefreshCw,
   ScrollText,
@@ -135,7 +134,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
       .catch(() => {});
   }, [authenticated]);
 
-  async function handleGenerateNow() {
+  const handleGenerateNow = useCallback(async (slot: "manual" | "morning" | "evening" = "manual") => {
     if (generating) return;
     setGenerating(true);
     setStatusError(null);
@@ -143,7 +142,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slot: "manual" }),
+        body: JSON.stringify({ slot }),
       });
       const rawText = await res.text();
       let data: { error?: string } = {};
@@ -166,7 +165,59 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
     } finally {
       setGenerating(false);
     }
-  }
+  }, [generating, loadEdition]);
+
+  // Auto-catchup: if user opens the app after 06:35 or 18:45 and today's scheduled slot wasn't published yet
+  // (e.g. GitHub Actions queue delay), automatically generate it once in ~19s (15-min cooldown).
+  useEffect(() => {
+    if (!authenticated || generating) return;
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Madrid",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(now);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+    const today = `${get("year")}-${get("month")}-${get("day")}`;
+    const mins = Number(get("hour")) * 60 + Number(get("minute"));
+
+    let expectedSlot: "morning" | "evening" | null = null;
+    let slotStartMins = 0;
+    if (mins >= 6 * 60 + 35 && mins < 18 * 60 + 40) {
+      expectedSlot = "morning";
+      slotStartMins = 6 * 60 + 30;
+    } else if (mins >= 18 * 60 + 45) {
+      expectedSlot = "evening";
+      slotStartMins = 18 * 60 + 40;
+    }
+    if (!expectedSlot) return;
+
+    const alreadyHasSlotToday = editions.some((e) => {
+      if (e.editionDate !== today) return false;
+      if (e.slot === expectedSlot) return true;
+      const eParts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Europe/Madrid",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).formatToParts(new Date(e.createdAt));
+      const eh = Number(eParts.find((p) => p.type === "hour")?.value ?? "0");
+      const em = Number(eParts.find((p) => p.type === "minute")?.value ?? "0");
+      return eh * 60 + em >= slotStartMins;
+    });
+    if (alreadyHasSlotToday) return;
+
+    const cooldownKey = `mp_autocatchup_${today}_${expectedSlot}`;
+    const lastAttempt = Number(localStorage.getItem(cooldownKey) ?? "0");
+    if (Date.now() - lastAttempt < 15 * 60 * 1000) return;
+
+    localStorage.setItem(cooldownKey, String(Date.now()));
+    void handleGenerateNow(expectedSlot);
+  }, [authenticated, editions, generating, handleGenerateNow]);
 
   const filteredArticles = useMemo(() => {
     if (selectedSection === "all") return articles;
@@ -208,12 +259,11 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
         <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
           {/* Brand */}
           <div className="flex items-center gap-2.5">
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-              style={{ backgroundColor: "var(--accent)", color: "#ffffff" }}
-            >
-              <Newspaper className="w-5 h-5" />
-            </div>
+            <img
+              src="/logo.svg"
+              alt="Logo El Diario Personal"
+              className="w-9 h-9 rounded-xl shrink-0 shadow-sm"
+            />
             <div>
               <h1 className="font-editorial text-lg sm:text-2xl font-bold leading-none tracking-tight">
                 El Diario Personal
@@ -427,7 +477,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
           </div>
 
           <button
-            onClick={handleGenerateNow}
+            onClick={() => handleGenerateNow("manual")}
             disabled={generating}
             className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-white transition disabled:opacity-60 cursor-pointer"
             style={{ backgroundColor: "var(--accent)" }}
@@ -474,7 +524,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
             </p>
             {articles.length === 0 && (
               <button
-                onClick={handleGenerateNow}
+                onClick={() => handleGenerateNow("manual")}
                 disabled={generating}
                 className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white transition disabled:opacity-60 cursor-pointer"
                 style={{ backgroundColor: "var(--accent)" }}
