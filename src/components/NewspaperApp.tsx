@@ -14,12 +14,46 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  Terminal,
 } from "lucide-react";
 import { SECTIONS } from "@/lib/profile";
 import type { Article, Edition, ThemeMode } from "@/lib/types";
 import { ArticleModal, VerificationBadge } from "./ArticleModal";
+import { LogsModal } from "./LogsModal";
 import { PreferencesPanel } from "./PreferencesPanel";
 import { PinGate } from "./PinGate";
+
+function formatEditionDropdownLabel(ed: Edition): string {
+  const slotPrefix =
+    ed.slot === "morning"
+      ? "Edición Mañana"
+      : ed.slot === "evening"
+      ? "Edición Tarde"
+      : "Edición Manual";
+  const ts = Date.parse(ed.createdAt);
+  if (!Number.isFinite(ts)) return ed.title;
+  const formatted = new Intl.DateTimeFormat("es-ES", {
+    timeZone: "Europe/Madrid",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(ts));
+  return `${slotPrefix} · ${formatted}`;
+}
+
+function formatEditionExactHour(ed: Edition): string {
+  const ts = Date.parse(ed.createdAt);
+  if (!Number.isFinite(ts)) return "";
+  return new Intl.DateTimeFormat("es-ES", {
+    timeZone: "Europe/Madrid",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(ts));
+}
 
 interface InitialData {
   authenticated: boolean;
@@ -40,6 +74,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [selectedSection, setSelectedSection] = useState<string>("all");
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [logsOpen, setLogsOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
 
@@ -95,14 +130,24 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slot: "manual" }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { error?: string } = {};
+      try {
+        data = JSON.parse(rawText) as { error?: string };
+      } catch {
+        // Non-JSON response (e.g. 504 gateway timeout HTML/text)
+      }
       if (!res.ok) {
-        setStatusError(data.error || "No se pudo generar la edición.");
+        setStatusError(
+          data.error || `Error del servidor (${res.status}): ${rawText.slice(0, 140) || "Tiempo agotado"}`
+        );
         return;
       }
       await loadEdition();
-    } catch {
-      setStatusError("Error de red al generar la edición.");
+    } catch (err) {
+      setStatusError(
+        `Error de conexión al generar la edición: ${err instanceof Error ? err.message : "red"}`
+      );
     } finally {
       setGenerating(false);
     }
@@ -234,6 +279,20 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
               </button>
             </div>
 
+            {/* Logs Button */}
+            <button
+              onClick={() => setLogsOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+              style={{
+                backgroundColor: "var(--bg-subtle)",
+                borderColor: "var(--border-color)",
+              }}
+              title="Ver logs detallados de cada edición"
+            >
+              <Terminal className="w-3.5 h-3.5" style={{ color: "var(--accent)" }} />
+              <span>Logs</span>
+            </button>
+
             {/* Preferences Button */}
             <button
               onClick={() => setPrefsOpen(true)}
@@ -314,7 +373,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
               >
                 {editions.map((ed) => (
                   <option key={ed.id} value={ed.id}>
-                    {ed.title}
+                    {formatEditionDropdownLabel(ed)}
                   </option>
                 ))}
               </select>
@@ -323,7 +382,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
             )}
             {currentEdition && (
               <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                {articles.length} noticias verificadas
+                Publicada: <strong style={{ color: "var(--text-secondary)" }}>{formatEditionExactHour(currentEdition)}</strong> · {articles.length} noticias verificadas
               </span>
             )}
           </div>
@@ -545,6 +604,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
 
       <ArticleModal article={activeArticle} onClose={() => setActiveArticle(null)} />
       <PreferencesPanel open={prefsOpen} onClose={() => setPrefsOpen(false)} />
+      <LogsModal open={logsOpen} onClose={() => setLogsOpen(false)} />
     </div>
   );
 }

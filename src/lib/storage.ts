@@ -7,6 +7,7 @@ import type {
   Article,
   ArticleSurveyFeedback,
   Edition,
+  EditionLogEntry,
   RepoCheckpoint,
   TopicPreference,
   UserFeedbackEntry,
@@ -19,6 +20,7 @@ interface LocalStore {
   repoCheckpoints: RepoCheckpoint[];
   feedbackLog: UserFeedbackEntry[];
   articleFeedback: ArticleSurveyFeedback[];
+  editionLogs: EditionLogEntry[];
 }
 
 const LOCAL_STORE_PATH = path.join(process.cwd(), "data", "local-store.json");
@@ -44,6 +46,7 @@ function readLocalStore(): LocalStore {
         repoCheckpoints: parsed.repoCheckpoints ?? [],
         feedbackLog: parsed.feedbackLog ?? [],
         articleFeedback: parsed.articleFeedback ?? [],
+        editionLogs: parsed.editionLogs ?? [],
       };
     }
   } catch {
@@ -56,6 +59,7 @@ function readLocalStore(): LocalStore {
     repoCheckpoints: [],
     feedbackLog: [],
     articleFeedback: [],
+    editionLogs: [],
   };
 }
 
@@ -452,14 +456,16 @@ export async function listFeedbackLog(limit = 10): Promise<UserFeedbackEntry[]> 
   const sb = getSupabaseClient();
   if (!sb) {
     return readLocalStore()
-      .feedbackLog.filter((f) => !f.userMessage.startsWith("[SURVEY]"))
+      .feedbackLog.filter(
+        (f) => !f.userMessage.startsWith("[SURVEY]") && !f.userMessage.startsWith("[EDITION_LOG]")
+      )
       .slice(0, limit);
   }
   const { data, error } = await sb
     .from("user_feedback_log")
     .select("*")
     .order("created_at", { ascending: false })
-    .limit(limit * 3);
+    .limit(limit * 4);
   // Silently ignore if the table doesn't exist yet (schema not fully applied)
   if (error) {
     console.warn(`[MiPeriódico] listFeedbackLog warning (non-fatal): ${error.message}`);
@@ -472,7 +478,9 @@ export async function listFeedbackLog(limit = 10): Promise<UserFeedbackEntry[]> 
       appliedChanges: Array.isArray(row.applied_changes) ? row.applied_changes : [],
       createdAt: String(row.created_at),
     }))
-    .filter((f) => !f.userMessage.startsWith("[SURVEY]"))
+    .filter(
+      (f) => !f.userMessage.startsWith("[SURVEY]") && !f.userMessage.startsWith("[EDITION_LOG]")
+    )
     .slice(0, limit);
 }
 
@@ -609,4 +617,106 @@ export async function getArticleFeedbackByArticleId(
   }
   const all = await listArticleFeedback(80);
   return all.find((f) => f.articleId === articleId) ?? null;
+}
+
+const EDITION_LOG_PREFIX = "[EDITION_LOG]";
+
+function mapEditionLogRow(row: Record<string, unknown>): EditionLogEntry {
+  return {
+    id: String(row.id),
+    editionId: row.edition_id ? String(row.edition_id) : null,
+    slot: row.slot as EditionLogEntry["slot"],
+    source: (row.source ? String(row.source) : "web_manual") as EditionLogEntry["source"],
+    status: row.status as EditionLogEntry["status"],
+    startedAt: String(row.started_at),
+    finishedAt: String(row.finished_at),
+    durationMs: Number(row.duration_ms ?? 0),
+    articlesCount: Number(row.articles_count ?? 0),
+    repoUpdates: Number(row.repo_updates ?? 0),
+    webArticles: Number(row.web_articles ?? 0),
+    steps: Array.isArray(row.steps) ? row.steps.map(String) : [],
+    errorMessage: row.error_message ? String(row.error_message) : null,
+  };
+}
+
+export async function saveEditionLog(
+  input: Omit<EditionLogEntry, "id">
+): Promise<EditionLogEntry> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    const entry: EditionLogEntry = { id: crypto.randomUUID(), ...input };
+    store.editionLogs.unshift(entry);
+    store.editionLogs = store.editionLogs.slice(0, 60);
+    writeLocalStore(store);
+    return entry;
+  }
+
+  const { data, error } = await sb
+    .from("edition_logs")
+    .insert({
+      edition_id: input.editionId,
+      slot: input.slot,
+      source: input.source,
+      status: input.status,
+      started_at: input.startedAt,
+      finished_at: input.finishedAt,
+      duration_ms: input.durationMs,
+      articles_count: input.articlesCount,
+      repo_updates: input.repoUpdates,
+      web_articles: input.webArticles,
+      steps: input.steps,
+      error_message: input.errorMessage,
+    })
+    .select("*")
+    .single();
+
+  if (!error && data) {
+    return mapEditionLogRow(data);
+  }
+
+  // Fallback into user_feedback_log if edition_logs table isn't created yet
+  console.warn(`[MiPeriódico] edition_logs fallback (${error?.message})`);
+  const entry: EditionLogEntry = { id: crypto.randomUUID(), ...input };
+  await addFeedbackLog(`${EDITION_LOG_PREFIX}${JSON.stringify(entry)}`, [
+    `${input.slot} (${input.status}) · ${input.articlesCount} noticias`,
+  ]);
+  return entry;
+}
+
+export async function listEditionLogs(limit = 30): Promise<EditionLogEntry[]> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return readLocalStore().editionLogs.slice(0, limit);
+  }
+
+  const { data, error } = await sb
+    .from("edition_logs")
+    .select("*")
+    .order("finished_at", { ascending: false })
+    .limit(limit);
+
+  if (!error && Array.isArray(data)) {
+    return data.map(mapEditionLogRow);
+  }
+
+  // Fallback: read [EDITION_LOG] entries from user_feedback_log
+  const { data: logData, error: logErr } = await sb
+    .from("user_feedback_log")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(120);
+  if (logErr || !logData) return [];
+
+  const logs: EditionLogEntry[] = [];
+  for (const row of logData) {
+    const msg = String(row.user_message ?? "");
+    if (!msg.startsWith(EDITION_LOG_PREFIX)) continue;
+    try {
+      logs.push(JSON.parse(msg.slice(EDITION_LOG_PREFIX.length)) as EditionLogEntry);
+    } catch {
+      // ignore malformed
+    }
+  }
+  return logs.slice(0, limit);
 }

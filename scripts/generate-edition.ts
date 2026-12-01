@@ -44,8 +44,13 @@ async function main() {
     }
   }
 
-  console.log(`[MiPeriódico] Generando edición (${slot})...`);
-  const result = await generateFullEdition(slot, { isQuickManual: false });
+  const isQuick = process.argv.includes("--quick");
+  console.log(`[MiPeriódico] Generando edición (${slot}${isQuick ? ", quick" : ""})...`);
+  const isGithubActions = process.env.GITHUB_ACTIONS === "true";
+  const result = await generateFullEdition(slot, {
+    isQuickManual: isQuick,
+    source: isGithubActions ? "github_actions" : isQuick ? "web_manual" : "cli",
+  });
   console.log(
     `[MiPeriódico] Edición creada: "${result.edition.title}" | Total: ${result.articles.length} | Repos: ${result.stats.repoUpdates} | Noticias web: ${result.stats.webArticles} | AnyPS5: ${
       result.stats.anyps5Percent !== null ? `${result.stats.anyps5Percent}%` : "N/A"

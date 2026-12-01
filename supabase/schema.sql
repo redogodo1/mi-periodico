@@ -82,9 +82,28 @@ create table if not exists article_feedback (
 
 create index if not exists idx_article_feedback_section on article_feedback (section_slug, created_at desc);
 
+create table if not exists edition_logs (
+  id uuid primary key default gen_random_uuid(),
+  edition_id uuid references editions(id) on delete set null,
+  slot text not null check (slot in ('morning', 'evening', 'manual')),
+  source text not null default 'web_manual',
+  status text not null check (status in ('success', 'partial', 'error')),
+  started_at timestamptz not null,
+  finished_at timestamptz not null default now(),
+  duration_ms integer not null default 0,
+  articles_count integer not null default 0,
+  repo_updates integer not null default 0,
+  web_articles integer not null default 0,
+  steps jsonb not null default '[]'::jsonb,
+  error_message text
+);
+
+create index if not exists idx_edition_logs_finished_at on edition_logs (finished_at desc);
+
 alter table editions enable row level security;
 alter table articles enable row level security;
 alter table topic_preferences enable row level security;
 alter table repo_checkpoints enable row level security;
 alter table user_feedback_log enable row level security;
 alter table article_feedback enable row level security;
+alter table edition_logs enable row level security;

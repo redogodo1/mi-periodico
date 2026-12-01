@@ -17,12 +17,14 @@ import {
   listArticleFeedback,
   listEditions,
   listFeedbackLog,
+  saveEditionLog,
   saveEditionWithArticles,
   saveRepoCheckpoint,
 } from "./storage";
 import type {
   Article,
   Edition,
+  EditionLogEntry,
   EditionSlot,
   SectionDefinition,
   TopicPreference,
@@ -331,9 +333,10 @@ async function generateJsonWithGemini<T>(
   ai: GoogleGenAI,
   limiter: GeminiRpmLimiter,
   prompt: string,
-  timeoutMs = 26000
+  timeoutMs = 26000,
+  maxAttempts = 3
 ): Promise<T | null> {
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       await limiter.waitTurn();
       const response = await Promise.race([
@@ -353,10 +356,10 @@ async function generateJsonWithGemini<T>(
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.warn(`[Gemini ${PRIMARY_MODEL} intento ${attempt + 1}] fallo:`, msg.slice(0, 150));
-      if (attempt < 2) {
+      if (attempt < maxAttempts - 1) {
         const isRateOrOverload =
           msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("503");
-        await new Promise((r) => setTimeout(r, isRateOrOverload ? 6000 : 1500));
+        await new Promise((r) => setTimeout(r, isRateOrOverload ? 4500 : 1200));
       }
     }
   }
@@ -586,7 +589,8 @@ async function draftChunkFromSources(
   recentTitles: string[],
   recentFeedback: string[],
   learning: EditorialLearningProfile,
-  todaySpain: string
+  todaySpain: string,
+  quickMode = false
 ): Promise<Array<Omit<Article, "id" | "editionId" | "publishedAt">>> {
   if (!sources.length || targetCount <= 0) return [];
 
@@ -663,7 +667,8 @@ Devuelve SOLO JSON válido:
     ai,
     limiter,
     prompt,
-    28000
+    quickMode ? 18000 : 28000,
+    quickMode ? 2 : 3
   );
   if (!parsed?.articles || !Array.isArray(parsed.articles)) return [];
 
@@ -702,12 +707,18 @@ Devuelve SOLO JSON válido:
 
 async function runWithConcurrency<T>(
   tasks: Array<() => Promise<T>>,
-  concurrency: number
+  concurrency: number,
+  deadlineMs?: number,
+  onDeadline?: () => void
 ): Promise<T[]> {
   const results: T[] = [];
   let idx = 0;
   async function worker() {
     while (idx < tasks.length) {
+      if (deadlineMs && Date.now() > deadlineMs) {
+        onDeadline?.();
+        return;
+      }
       const current = idx++;
       results[current] = await tasks[current]();
     }
@@ -718,349 +729,436 @@ async function runWithConcurrency<T>(
 
 export async function generateFullEdition(
   slot: EditionSlot = "manual",
-  options: { isQuickManual?: boolean } = {}
+  options: { isQuickManual?: boolean; source?: EditionLogEntry["source"] } = {}
 ): Promise<{
   edition: Edition;
   articles: Article[];
   stats: { repoUpdates: number; webArticles: number; anyps5Percent: number | null };
 }> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("Falta GEMINI_API_KEY en las variables de entorno.");
-  }
+  const runStartedMs = Date.now();
+  const startedAtIso = new Date(runStartedMs).toISOString();
+  const logSource: EditionLogEntry["source"] =
+    options.source ?? (options.isQuickManual ? "web_manual" : "cli");
+  const steps: string[] = [];
+  const logStep = (msg: string) => {
+    const elapsed = ((Date.now() - runStartedMs) / 1000).toFixed(1);
+    const line = `[+${elapsed}s] ${msg}`;
+    steps.push(line);
+    console.log(`[MiPeriódico] ${line}`);
+  };
 
-  const ai = new GoogleGenAI({ apiKey });
-  const limiter = new GeminiRpmLimiter(11, 62000);
-  const now = new Date();
-  const spainDate = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Madrid",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-  const spainLabel = new Intl.DateTimeFormat("es-ES", {
-    timeZone: "Europe/Madrid",
-    dateStyle: "full",
-    timeStyle: "short",
-  }).format(now);
-
-  const [prefs, checkpoints, recentEditions, feedbackLog, surveyFeedbacks] = await Promise.all([
-    getTopicPreferences(),
-    getRepoCheckpoints(),
-    listEditions(4),
-    listFeedbackLog(8),
-    listArticleFeedback(80),
-  ]);
-
-  const learning = buildEditorialLearningProfile(surveyFeedbacks);
-  const recentTitles: string[] = [];
-  for (const ed of recentEditions.slice(0, 2)) {
-    const { articles } = await getEditionWithArticles(ed.id);
-    for (const a of articles) recentTitles.push(a.title);
-  }
-  const recentFeedback = feedbackLog.map((f) => `- ${f.userMessage}`);
-
-  console.log("[MiPeriódico] Revisando 6 repositorios vigilados + AnyPS5...");
-  const { reports, anyps5Percent } = await inspectAllTrackedRepos(checkpoints);
-
-  const latestEditionId = recentEditions[0]?.id;
-  const latestEditionRepoKeys = new Set<string>();
-  if (latestEditionId) {
-    const { articles: latestArts } = await getEditionWithArticles(latestEditionId);
-    for (const a of latestArts) {
-      if (a.repoKey) latestEditionRepoKeys.add(a.repoKey);
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      throw new Error("Falta GEMINI_API_KEY en las variables de entorno.");
     }
-  }
 
-  const nowMs = Date.now();
-  const reportsToPublish: RepoUpdateReport[] = [];
-  for (const report of reports) {
-    const latestActivityTs = Date.parse(
-      report.latestRelease?.publishedAt || report.meaningfulCommits[0]?.date || ""
+    const ai = new GoogleGenAI({ apiKey });
+    const limiter = new GeminiRpmLimiter(11, 62000);
+    const softDeadlineMs = options.isQuickManual ? runStartedMs + 43000 : undefined;
+    const now = new Date();
+    const spainDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Madrid",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+    const spainLabel = new Intl.DateTimeFormat("es-ES", {
+      timeZone: "Europe/Madrid",
+      dateStyle: "full",
+      timeStyle: "short",
+    }).format(now);
+
+    logStep(
+      `Inicio generación (${slot}, modo=${options.isQuickManual ? "rápido-web" : "completo"}, origen=${logSource})`
     );
-    const isRecent72h =
-      Number.isFinite(latestActivityTs) && nowMs - latestActivityTs <= 72 * 3600 * 1000;
-    const missingInLatestEdition = !latestEditionRepoKeys.has(report.config.repoKey);
-    if (report.hasMeaningfulUpdate || (isRecent72h && missingInLatestEdition)) {
-      reportsToPublish.push(report);
+
+    const [prefs, checkpoints, recentEditions, feedbackLog, surveyFeedbacks] = await Promise.all([
+      getTopicPreferences(),
+      getRepoCheckpoints(),
+      listEditions(4),
+      listFeedbackLog(8),
+      listArticleFeedback(80),
+    ]);
+
+    const learning = buildEditorialLearningProfile(surveyFeedbacks);
+    const recentTitles: string[] = [];
+    for (const ed of recentEditions.slice(0, 2)) {
+      const { articles } = await getEditionWithArticles(ed.id);
+      for (const a of articles) recentTitles.push(a.title);
     }
-    await saveRepoCheckpoint({
-      repoKey: report.config.repoKey,
-      platform: report.config.platform,
-      owner: report.config.owner,
-      repo: report.config.repo,
-      baseUrl: report.config.baseUrl,
-      lastReleaseTag: report.latestRelease?.tag ?? null,
-      lastCommitSha: report.latestHeadSha,
-      lastCommitTitle: report.latestHeadMessage,
-      anyps5Percent: report.config.repoKey === "boykopovar/AnyPS5" ? anyps5Percent : null,
-      lastCheckedAt: now.toISOString(),
-    });
-  }
+    const recentFeedback = feedbackLog.map((f) => `- ${f.userMessage}`);
 
-  const customActiveBySection = new Map<string, string[]>();
-  for (const p of prefs) {
-    if (p.status === "active" && !p.id.startsWith("seed-")) {
-      const arr = customActiveBySection.get(p.sectionSlug) ?? [];
-      arr.push(p.label);
-      customActiveBySection.set(p.sectionSlug, arr);
+    logStep("Revisando 6 repositorios vigilados + progreso AnyPS5...");
+    const { reports, anyps5Percent } = await inspectAllTrackedRepos(checkpoints);
+
+    const latestEditionId = recentEditions[0]?.id;
+    const latestEditionRepoKeys = new Set<string>();
+    if (latestEditionId) {
+      const { articles: latestArts } = await getEditionWithArticles(latestEditionId);
+      for (const a of latestArts) {
+        if (a.repoKey) latestEditionRepoKeys.add(a.repoKey);
+      }
     }
-  }
 
-  const activeSectionSlugs = new Set(
-    prefs.filter((p) => p.status === "active").map((p) => p.sectionSlug)
-  );
-  const sectionMap = new Map(SECTIONS.map((s) => [s.slug, s]));
-  const plansToRun = SECTION_SEARCH_PLANS.filter((p) => activeSectionSlugs.has(p.sectionSlug));
-
-  console.log(`[MiPeriódico] Recopilando y verificando fuentes frescas en ${plansToRun.length} secciones...`);
-  const gatheredBySection = new Map<
-    string,
-    { plan: SectionSearchPlan; sources: GatheredSource[]; youtubeVideos: GatheredStoryBundle["youtubeVideos"] }
-  >();
-
-  const seenUrls = new Set<string>();
-  const seenTitles: string[] = [...recentTitles];
-
-  await Promise.all(
-    plansToRun.map(async (plan) => {
-      const customLabels = customActiveBySection.get(plan.sectionSlug) ?? [];
-      const queries: SectionSearchPlan["queries"] = [
-        ...plan.queries,
-        ...customLabels.slice(0, 2).map((lbl) => ({
-          q: lbl,
-          mkt: "es-ES" as const,
-          maxAgeDays: 5,
-          maxCandidates: 6,
-        })),
-      ];
-
-      const bundles = await Promise.all(
-        queries.map((qObj) =>
-          gatherVerifiedNewsForQuery(qObj.q, {
-            mkt: qObj.mkt,
-            extraRssUrls: qObj.extraRssUrls,
-            filteredRssFeeds: qObj.filteredRssFeeds,
-            includeYouTube: qObj.includeYouTube,
-            youtubeQuery: qObj.youtubeQuery,
-            maxAgeDays: qObj.maxAgeDays,
-            maxCandidates: qObj.maxCandidates,
-          })
-        )
+    const nowMs = Date.now();
+    const reportsToPublish: RepoUpdateReport[] = [];
+    for (const report of reports) {
+      const latestActivityTs = Date.parse(
+        report.latestRelease?.publishedAt || report.meaningfulCommits[0]?.date || ""
       );
-
-      const distinctSources: GatheredSource[] = [];
-      const ytAll: GatheredStoryBundle["youtubeVideos"] = [];
-
-      for (const b of bundles) {
-        for (const vid of b.youtubeVideos) {
-          if (!ytAll.some((v) => v.videoId === vid.videoId)) ytAll.push(vid);
-        }
-        for (const src of b.sources) {
-          const cleanUrl = src.url.split("#")[0];
-          if (seenUrls.has(cleanUrl)) continue;
-          if (seenTitles.some((t) => areTitlesSimilar(t, src.title))) continue;
-          seenUrls.add(cleanUrl);
-          seenTitles.push(src.title);
-          distinctSources.push(src);
-        }
+      const isRecent72h =
+        Number.isFinite(latestActivityTs) && nowMs - latestActivityTs <= 72 * 3600 * 1000;
+      const missingInLatestEdition = !latestEditionRepoKeys.has(report.config.repoKey);
+      if (report.hasMeaningfulUpdate || (isRecent72h && missingInLatestEdition)) {
+        reportsToPublish.push(report);
       }
-
-      gatheredBySection.set(plan.sectionSlug, {
-        plan,
-        sources: distinctSources,
-        youtubeVideos: ytAll.slice(0, 1),
+      await saveRepoCheckpoint({
+        repoKey: report.config.repoKey,
+        platform: report.config.platform,
+        owner: report.config.owner,
+        repo: report.config.repo,
+        baseUrl: report.config.baseUrl,
+        lastReleaseTag: report.latestRelease?.tag ?? null,
+        lastCommitSha: report.latestHeadSha,
+        lastCommitTitle: report.latestHeadMessage,
+        anyps5Percent: report.config.repoKey === "boykopovar/AnyPS5" ? anyps5Percent : null,
+        lastCheckedAt: now.toISOString(),
       });
-    })
-  );
-
-  // Target article count: strictly between 12 and 50 (smaller cap ~28 for HTTP manual to finish under Vercel 60s)
-  const targetMaxTotal = options.isQuickManual ? 28 : 50;
-  const targetMinTotal = 12;
-
-  // Fallback sweep if total available distinct stories + repos is unusually low (< 16)
-  const totalGatheredCount = Array.from(gatheredBySection.values()).reduce(
-    (sum, g) => sum + g.sources.length,
-    0
-  );
-  if (totalGatheredCount + reportsToPublish.length < targetMinTotal + 4) {
-    const backup = await gatherVerifiedNewsForQuery(
-      "tecnologia hardware videojuegos inteligencia artificial ciencia",
-      { mkt: "es-ES", maxAgeDays: 6, maxCandidates: 12 }
+    }
+    logStep(
+      `Repos comprobados: ${reportsToPublish.length} con novedades (${reportsToPublish.map((r) => r.config.repo).join(", ") || "ninguno"}) · AnyPS5=${anyps5Percent ?? "N/A"}%`
     );
-    const hw = gatheredBySection.get("hardware-pc");
-    if (hw) {
-      for (const src of backup.sources) {
-        if (!seenUrls.has(src.url) && !seenTitles.some((t) => areTitlesSimilar(t, src.title))) {
-          seenUrls.add(src.url);
-          seenTitles.push(src.title);
-          hw.sources.push(src);
-        }
+
+    const customActiveBySection = new Map<string, string[]>();
+    for (const p of prefs) {
+      if (p.status === "active" && !p.id.startsWith("seed-")) {
+        const arr = customActiveBySection.get(p.sectionSlug) ?? [];
+        arr.push(p.label);
+        customActiveBySection.set(p.sectionSlug, arr);
       }
     }
-  }
 
-  // Dynamic quota allocation: unused slots (e.g. when voleibol has 0-1 articles) automatically shift to active sections with rich fresh news
-  const maxWebBudget = Math.max(8, targetMaxTotal - reportsToPublish.length);
-  const quotas = new Map<string, number>();
-
-  for (const [slug, data] of gatheredBySection.entries()) {
-    const available = data.sources.length;
-    if (available === 0) {
-      quotas.set(slug, 0);
-      continue;
-    }
-    const weightMult = learning.bySection[slug]?.weightMultiplier ?? 1;
-    const initial = Math.max(
-      1,
-      Math.round(data.plan.baseWeight * weightMult)
+    const activeSectionSlugs = new Set(
+      prefs.filter((p) => p.status === "active").map((p) => p.sectionSlug)
     );
-    quotas.set(slug, Math.min(available, data.plan.maxCap, initial));
-  }
+    const sectionMap = new Map(SECTIONS.map((s) => [s.slug, s]));
+    const plansToRun = SECTION_SEARCH_PLANS.filter((p) => activeSectionSlugs.has(p.sectionSlug));
 
-  let assignedTotal = Array.from(quotas.values()).reduce((a, b) => a + b, 0);
+    logStep(`Recopilando fuentes frescas en ${plansToRun.length} secciones...`);
+    const gatheredBySection = new Map<
+      string,
+      { plan: SectionSearchPlan; sources: GatheredSource[]; youtubeVideos: GatheredStoryBundle["youtubeVideos"] }
+    >();
 
-  // If over budget, trim lowest-priority sections proportionally (keeping minimum 1 where sources exist)
-  if (assignedTotal > maxWebBudget) {
-    const sortedAsc = Array.from(quotas.entries()).sort((a, b) => {
-      const wa = (gatheredBySection.get(a[0])?.plan.baseWeight ?? 1) * (learning.bySection[a[0]]?.weightMultiplier ?? 1);
-      const wb = (gatheredBySection.get(b[0])?.plan.baseWeight ?? 1) * (learning.bySection[b[0]]?.weightMultiplier ?? 1);
-      return wa - wb;
-    });
-    while (assignedTotal > maxWebBudget) {
-      let reduced = false;
-      for (const [slug] of sortedAsc) {
-        if (assignedTotal <= maxWebBudget) break;
-        const cur = quotas.get(slug) ?? 0;
-        if (cur > 1) {
-          quotas.set(slug, cur - 1);
-          assignedTotal -= 1;
-          reduced = true;
-        }
-      }
-      if (!reduced) break;
-    }
-  }
+    const seenUrls = new Set<string>();
+    const seenTitles: string[] = [...recentTitles];
 
-  // If below budget (or if some sections like voleibol had 0-1 stories), redistribute spare capacity round-robin to sections with surplus sources!
-  if (assignedTotal < maxWebBudget) {
-    const sortedDesc = Array.from(gatheredBySection.keys()).sort((a, b) => {
-      const wa = (gatheredBySection.get(a)?.plan.baseWeight ?? 1) * (learning.bySection[a]?.weightMultiplier ?? 1);
-      const wb = (gatheredBySection.get(b)?.plan.baseWeight ?? 1) * (learning.bySection[b]?.weightMultiplier ?? 1);
-      return wb - wa;
-    });
-    let added = true;
-    while (assignedTotal < maxWebBudget && added) {
-      added = false;
-      for (const slug of sortedDesc) {
-        if (assignedTotal >= maxWebBudget) break;
-        const data = gatheredBySection.get(slug)!;
-        const cur = quotas.get(slug) ?? 0;
-        const hardCap = Math.min(data.sources.length, data.plan.maxCap);
-        if (cur < hardCap) {
-          quotas.set(slug, cur + 1);
-          assignedTotal += 1;
-          added = true;
-        }
-      }
-    }
-  }
+    await Promise.all(
+      plansToRun.map(async (plan) => {
+        const customLabels = customActiveBySection.get(plan.sectionSlug) ?? [];
+        const queries: SectionSearchPlan["queries"] = [
+          ...plan.queries,
+          ...customLabels.slice(0, 2).map((lbl) => ({
+            q: lbl,
+            mkt: "es-ES" as const,
+            maxAgeDays: 5,
+            maxCandidates: 5,
+          })),
+        ];
 
-  // Build chunked Gemini drafting tasks (max 4 articles per Gemini call in Actions, 5 in quick HTTP mode)
-  const articlesPerBatch = options.isQuickManual ? 5 : 4;
-  const maxBatches = options.isQuickManual ? 10 : 18;
-  const draftTasks: Array<() => Promise<Array<Omit<Article, "id" | "editionId" | "publishedAt">>>> = [];
-
-  if (reportsToPublish.length > 0) {
-    const repoLearning = learning.bySection["repos-emulacion"]?.promptDirective;
-    draftTasks.push(() => buildRepoArticlesBatch(ai, limiter, reportsToPublish, repoLearning));
-  }
-
-  // Round-robin across sections (batch 0 of every section first, then batch 1, etc.) so no section is starved
-  const sectionBatches = Array.from(quotas.entries())
-    .map(([slug, quota]) => {
-      if (quota <= 0) return [];
-      const sec = sectionMap.get(slug);
-      const data = gatheredBySection.get(slug);
-      if (!sec || !data || !data.sources.length) return [];
-
-      const numBatches = Math.ceil(quota / articlesPerBatch);
-      const perBatchSources = Math.ceil(data.sources.length / numBatches);
-      const list: Array<() => Promise<Array<Omit<Article, "id" | "editionId" | "publishedAt">>>> = [];
-      for (let b = 0; b < numBatches; b++) {
-        const batchTarget = Math.min(articlesPerBatch, quota - b * articlesPerBatch);
-        const batchSources = data.sources.slice(b * perBatchSources, (b + 1) * perBatchSources);
-        if (batchTarget <= 0 || batchSources.length === 0) continue;
-        list.push(() =>
-          draftChunkFromSources(
-            ai,
-            limiter,
-            sec,
-            batchSources,
-            b === 0 ? data.youtubeVideos : [],
-            batchTarget,
-            prefs,
-            recentTitles,
-            recentFeedback,
-            learning,
-            spainLabel
+        const bundles = await Promise.all(
+          queries.map((qObj) =>
+            gatherVerifiedNewsForQuery(qObj.q, {
+              mkt: qObj.mkt,
+              extraRssUrls: qObj.extraRssUrls,
+              filteredRssFeeds: qObj.filteredRssFeeds,
+              includeYouTube: qObj.includeYouTube,
+              youtubeQuery: qObj.youtubeQuery,
+              maxAgeDays: qObj.maxAgeDays,
+              maxCandidates: options.isQuickManual
+                ? Math.min(qObj.maxCandidates ?? 6, 5)
+                : qObj.maxCandidates,
+            })
           )
         );
+
+        const distinctSources: GatheredSource[] = [];
+        const ytAll: GatheredStoryBundle["youtubeVideos"] = [];
+
+        for (const b of bundles) {
+          for (const vid of b.youtubeVideos) {
+            if (!ytAll.some((v) => v.videoId === vid.videoId)) ytAll.push(vid);
+          }
+          for (const src of b.sources) {
+            const cleanUrl = src.url.split("#")[0];
+            if (seenUrls.has(cleanUrl)) continue;
+            if (seenTitles.some((t) => areTitlesSimilar(t, src.title))) continue;
+            seenUrls.add(cleanUrl);
+            seenTitles.push(src.title);
+            distinctSources.push(src);
+          }
+        }
+
+        gatheredBySection.set(plan.sectionSlug, {
+          plan,
+          sources: distinctSources,
+          youtubeVideos: ytAll.slice(0, 1),
+        });
+      })
+    );
+
+    const targetMaxTotal = options.isQuickManual ? 25 : 50;
+    const targetMinTotal = 12;
+
+    const totalGatheredCount = Array.from(gatheredBySection.values()).reduce(
+      (sum, g) => sum + g.sources.length,
+      0
+    );
+    logStep(`Fuentes únicas verificadas: ${totalGatheredCount}`);
+
+    if (!options.isQuickManual && totalGatheredCount + reportsToPublish.length < targetMinTotal + 4) {
+      const backup = await gatherVerifiedNewsForQuery(
+        "tecnologia hardware videojuegos inteligencia artificial ciencia",
+        { mkt: "es-ES", maxAgeDays: 6, maxCandidates: 12 }
+      );
+      const hw = gatheredBySection.get("hardware-pc");
+      if (hw) {
+        for (const src of backup.sources) {
+          if (!seenUrls.has(src.url) && !seenTitles.some((t) => areTitlesSimilar(t, src.title))) {
+            seenUrls.add(src.url);
+            seenTitles.push(src.title);
+            hw.sources.push(src);
+          }
+        }
       }
-      return list;
-    })
-    .filter((l) => l.length > 0);
-
-  const maxRoundCount = Math.max(0, ...sectionBatches.map((l) => l.length));
-  for (let b = 0; b < maxRoundCount; b++) {
-    for (const secList of sectionBatches) {
-      if (draftTasks.length >= maxBatches) break;
-      if (secList[b]) draftTasks.push(secList[b]);
     }
-    if (draftTasks.length >= maxBatches) break;
-  }
 
-  console.log(
-    `[MiPeriódico] Redactando en ${draftTasks.length} lotes (objetivo web: ${assignedTotal}, repos: ${reportsToPublish.length}, control <=11 RPM)...`
-  );
-  const nestedResults = await runWithConcurrency(draftTasks, 2);
-  const allDrafted = nestedResults.flat();
+    const maxWebBudget = Math.max(8, targetMaxTotal - reportsToPublish.length);
+    const quotas = new Map<string, number>();
 
-  const repoArticles = allDrafted.filter((a) => a.verificationStatus === "repo_update");
-  const webArticles = allDrafted.filter((a) => a.verificationStatus !== "repo_update");
+    for (const [slug, data] of gatheredBySection.entries()) {
+      const available = data.sources.length;
+      if (available === 0) {
+        quotas.set(slug, 0);
+        continue;
+      }
+      const weightMult = learning.bySection[slug]?.weightMultiplier ?? 1;
+      const initial = Math.max(1, Math.round(data.plan.baseWeight * weightMult));
+      quotas.set(slug, Math.min(available, data.plan.maxCap, initial));
+    }
 
-  const allArticles = [...repoArticles, ...webArticles]
-    .sort((a, b) => b.importance - a.importance)
-    .slice(0, 50);
+    let assignedTotal = Array.from(quotas.values()).reduce((a, b) => a + b, 0);
 
-  const slotLabel =
-    slot === "morning"
-      ? "Edición de la Mañana (06:30)"
-      : slot === "evening"
-      ? "Edición de la Tarde (18:40)"
-      : "Edición Actualizada";
+    if (assignedTotal > maxWebBudget) {
+      const sortedAsc = Array.from(quotas.entries()).sort((a, b) => {
+        const wa =
+          (gatheredBySection.get(a[0])?.plan.baseWeight ?? 1) *
+          (learning.bySection[a[0]]?.weightMultiplier ?? 1);
+        const wb =
+          (gatheredBySection.get(b[0])?.plan.baseWeight ?? 1) *
+          (learning.bySection[b[0]]?.weightMultiplier ?? 1);
+        return wa - wb;
+      });
+      while (assignedTotal > maxWebBudget) {
+        let reduced = false;
+        for (const [slug] of sortedAsc) {
+          if (assignedTotal <= maxWebBudget) break;
+          const cur = quotas.get(slug) ?? 0;
+          if (cur > 1) {
+            quotas.set(slug, cur - 1);
+            assignedTotal -= 1;
+            reduced = true;
+          }
+        }
+        if (!reduced) break;
+      }
+    }
 
-  const topHeadline = allArticles[0]?.title ?? "Resumen personalizado del día";
+    if (assignedTotal < maxWebBudget) {
+      const sortedDesc = Array.from(gatheredBySection.keys()).sort((a, b) => {
+        const wa =
+          (gatheredBySection.get(a)?.plan.baseWeight ?? 1) *
+          (learning.bySection[a]?.weightMultiplier ?? 1);
+        const wb =
+          (gatheredBySection.get(b)?.plan.baseWeight ?? 1) *
+          (learning.bySection[b]?.weightMultiplier ?? 1);
+        return wb - wa;
+      });
+      let added = true;
+      while (assignedTotal < maxWebBudget && added) {
+        added = false;
+        for (const slug of sortedDesc) {
+          if (assignedTotal >= maxWebBudget) break;
+          const data = gatheredBySection.get(slug)!;
+          const cur = quotas.get(slug) ?? 0;
+          const hardCap = Math.min(data.sources.length, data.plan.maxCap);
+          if (cur < hardCap) {
+            quotas.set(slug, cur + 1);
+            assignedTotal += 1;
+            added = true;
+          }
+        }
+      }
+    }
 
-  const saved = await saveEditionWithArticles(
-    {
+    const articlesPerBatch = options.isQuickManual ? 5 : 4;
+    const maxBatches = options.isQuickManual ? 7 : 18;
+    const concurrency = options.isQuickManual ? 4 : 2;
+    const draftTasks: Array<() => Promise<Array<Omit<Article, "id" | "editionId" | "publishedAt">>>> = [];
+
+    if (reportsToPublish.length > 0) {
+      const repoLearning = learning.bySection["repos-emulacion"]?.promptDirective;
+      draftTasks.push(() => buildRepoArticlesBatch(ai, limiter, reportsToPublish, repoLearning));
+    }
+
+    const sectionBatches = Array.from(quotas.entries())
+      .map(([slug, quota]) => {
+        if (quota <= 0) return [];
+        const sec = sectionMap.get(slug);
+        const data = gatheredBySection.get(slug);
+        if (!sec || !data || !data.sources.length) return [];
+
+        const numBatches = Math.ceil(quota / articlesPerBatch);
+        const perBatchSources = Math.ceil(data.sources.length / numBatches);
+        const list: Array<() => Promise<Array<Omit<Article, "id" | "editionId" | "publishedAt">>>> = [];
+        for (let b = 0; b < numBatches; b++) {
+          const batchTarget = Math.min(articlesPerBatch, quota - b * articlesPerBatch);
+          const batchSources = data.sources.slice(b * perBatchSources, (b + 1) * perBatchSources);
+          if (batchTarget <= 0 || batchSources.length === 0) continue;
+          list.push(() =>
+            draftChunkFromSources(
+              ai,
+              limiter,
+              sec,
+              batchSources,
+              b === 0 ? data.youtubeVideos : [],
+              batchTarget,
+              prefs,
+              recentTitles,
+              recentFeedback,
+              learning,
+              spainLabel,
+              Boolean(options.isQuickManual)
+            )
+          );
+        }
+        return list;
+      })
+      .filter((l) => l.length > 0);
+
+    const maxRoundCount = Math.max(0, ...sectionBatches.map((l) => l.length));
+    for (let b = 0; b < maxRoundCount; b++) {
+      for (const secList of sectionBatches) {
+        if (draftTasks.length >= maxBatches) break;
+        if (secList[b]) draftTasks.push(secList[b]);
+      }
+      if (draftTasks.length >= maxBatches) break;
+    }
+
+    let hitSoftDeadline = false;
+    logStep(
+      `Redactando en ${draftTasks.length} lotes (objetivo web: ${assignedTotal}, repos: ${reportsToPublish.length}, concurrencia: ${concurrency})...`
+    );
+    const nestedResults = await runWithConcurrency(
+      draftTasks,
+      concurrency,
+      softDeadlineMs,
+      () => {
+        hitSoftDeadline = true;
+      }
+    );
+    if (hitSoftDeadline) {
+      logStep("Aviso: límite preventivo de tiempo (43s) alcanzado en modo web; guardando lotes completados.");
+    }
+
+    const allDrafted = nestedResults.filter(Array.isArray).flat();
+    const repoArticles = allDrafted.filter((a) => a.verificationStatus === "repo_update");
+    const webArticles = allDrafted.filter((a) => a.verificationStatus !== "repo_update");
+
+    const allArticles = [...repoArticles, ...webArticles]
+      .sort((a, b) => b.importance - a.importance)
+      .slice(0, 50);
+
+    const publishedDate = new Date();
+    const actualSpainTime = new Intl.DateTimeFormat("es-ES", {
+      timeZone: "Europe/Madrid",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(publishedDate);
+    const actualSpainDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Madrid",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(publishedDate);
+
+    const slotLabel =
+      slot === "morning"
+        ? "Edición Mañana"
+        : slot === "evening"
+        ? "Edición Tarde"
+        : "Edición Manual";
+
+    const topHeadline = allArticles[0]?.title ?? "Resumen personalizado del día";
+
+    const saved = await saveEditionWithArticles(
+      {
+        slot,
+        editionDate: actualSpainDate,
+        title: `${slotLabel} · ${actualSpainDate} · ${actualSpainTime}`,
+        summary: topHeadline,
+        anyps5Percent,
+        anyps5UpdatedAt: anyps5Percent !== null ? publishedDate.toISOString() : null,
+      },
+      allArticles
+    );
+
+    logStep(
+      `Edición publicada: ${saved.articles.length} artículos (${repoArticles.length} repos, ${webArticles.length} web) a las ${actualSpainTime}`
+    );
+
+    await saveEditionLog({
+      editionId: saved.edition.id,
       slot,
-      editionDate: spainDate,
-      title: `${slotLabel} · ${spainDate}`,
-      summary: topHeadline,
-      anyps5Percent,
-      anyps5UpdatedAt: anyps5Percent !== null ? now.toISOString() : null,
-    },
-    allArticles
-  );
-
-  return {
-    edition: saved.edition,
-    articles: saved.articles,
-    stats: {
+      source: logSource,
+      status: hitSoftDeadline ? "partial" : "success",
+      startedAt: startedAtIso,
+      finishedAt: new Date().toISOString(),
+      durationMs: Date.now() - runStartedMs,
+      articlesCount: saved.articles.length,
       repoUpdates: repoArticles.length,
       webArticles: webArticles.length,
-      anyps5Percent,
-    },
-  };
+      steps,
+      errorMessage: hitSoftDeadline ? "Guardada parcialmente antes del límite de 60s de Vercel" : null,
+    }).catch((logErr) => console.warn("Error guardando log de edición:", logErr));
+
+    return {
+      edition: saved.edition,
+      articles: saved.articles,
+      stats: {
+        repoUpdates: repoArticles.length,
+        webArticles: webArticles.length,
+        anyps5Percent,
+      },
+    };
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    steps.push(`[ERROR] ${errMsg}`);
+    await saveEditionLog({
+      editionId: null,
+      slot,
+      source: logSource,
+      status: "error",
+      startedAt: startedAtIso,
+      finishedAt: new Date().toISOString(),
+      durationMs: Date.now() - runStartedMs,
+      articlesCount: 0,
+      repoUpdates: 0,
+      webArticles: 0,
+      steps,
+      errorMessage: errMsg,
+    }).catch(() => {});
+    throw err;
+  }
 }

@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     body.slot === "morning" || body.slot === "evening" ? body.slot : "manual";
 
   try {
-    const result = await generateFullEdition(slot, { isQuickManual: true });
+    const result = await generateFullEdition(slot, { isQuickManual: true, source: "web_manual" });
     return NextResponse.json({
       ok: true,
       edition: result.edition,

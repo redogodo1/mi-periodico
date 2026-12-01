@@ -96,6 +96,22 @@ export interface ArticleSurveyFeedback {
   createdAt: string;
 }
 
+export interface EditionLogEntry {
+  id: string;
+  editionId: string | null;
+  slot: EditionSlot;
+  source: "github_actions" | "web_manual" | "cli";
+  status: "success" | "partial" | "error";
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number;
+  articlesCount: number;
+  repoUpdates: number;
+  webArticles: number;
+  steps: string[];
+  errorMessage: string | null;
+}
+
 export interface TrackedRepoConfig {
   repoKey: string;
   platform: "github" | "forgejo";

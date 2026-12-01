@@ -2,10 +2,9 @@ name: Ediciones Diarias (06:30 y 18:40 España)
 
 on:
   schedule:
-    # Cubre 06:30 Europe/Madrid (invierno 05:20 UTC, verano 04:20 UTC) + respaldo +1h por si GitHub retrasa la cola
-    - cron: "20 4,5,6 * * *"
-    # Cubre 18:40 Europe/Madrid (invierno 17:30 UTC, verano 16:30 UTC) + respaldo +1h por si GitHub retrasa la cola
-    - cron: "30 16,17,18 * * *"
+    # Minutos impares para evitar atascos de cola en GitHub; cubre invierno/verano y retrasos de horas
+    - cron: "17 4,5,6 * * *"
+    - cron: "37 16,17,18 * * *"
   workflow_dispatch:
     inputs:
       slot:
@@ -33,14 +32,14 @@ jobs:
 
           MADRID_HOUR=$(TZ="Europe/Madrid" date +%H)
           echo "Hora actual en Madrid: $MADRID_HOUR"
-          # Ventana amplia (06-09 y 18-21) para tolerar retrasos habituales de GitHub Actions;
-          # scripts/generate-edition.ts comprueba la BD para no duplicar si ya salió hoy.
+          # Ventana amplia (06-11 mañana, 18-23 tarde) para absorber cualquier retraso de GitHub Actions;
+          # scripts/generate-edition.ts verifica en Supabase que no exista ya ese turno hoy.
           case "$MADRID_HOUR" in
-            06|07|08|09)
+            06|07|08|09|10|11)
               echo "run=true" >> "$GITHUB_OUTPUT"
               echo "slot=morning" >> "$GITHUB_OUTPUT"
               ;;
-            18|19|20|21)
+            18|19|20|21|22|23)
               echo "run=true" >> "$GITHUB_OUTPUT"
               echo "slot=evening" >> "$GITHUB_OUTPUT"
               ;;
