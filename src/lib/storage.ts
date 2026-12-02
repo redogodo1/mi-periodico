@@ -809,6 +809,7 @@ export async function beginAuthAttempt(
       const global = bumpWindow(store.authAttempts.global, now, limits.globalWindowSeconds, 1);
       store.authAttempts.global = global;
       if (global.failures > limits.globalLimit) {
+        store.authAttempts[ipBucket] = bumpWindow(ip, now, limits.ipWindowSeconds, -1);
         result = { allowed: false, retryAfterSeconds: retryAfter(global, now, limits.globalWindowSeconds) };
       }
     }

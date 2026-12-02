@@ -123,7 +123,7 @@ create index if not exists idx_auth_attempts_updated_at
 alter table public.auth_attempts enable row level security;
 
 -- Counts one attempt for the IP bucket and, if the IP is not blocked, for the
--- global bucket. Returns whether the attempt may proceed and, if not, how many
+-- global bucket; a global block gives the IP attempt back. Returns whether the attempt may proceed and, if not, how many
 -- seconds until the blocking window ends. One round trip, atomic per row.
 create or replace function public.auth_attempt_begin(
   p_ip_bucket     text,
@@ -171,6 +171,9 @@ begin
   returning a.failures, a.window_start into v_count, v_start;
 
   if v_count > p_global_limit then
+    update public.auth_attempts
+    set failures = greatest(failures - 1, 0)
+    where bucket = p_ip_bucket;
     return query select false,
       greatest(1, ceil(extract(epoch from (v_start + p_global_window - v_now))))::integer;
     return;
