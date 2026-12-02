@@ -1005,11 +1005,12 @@ export async function generateFullEdition(
     }
 
     const sectionBatches = Array.from(quotas.entries())
+      .sort(([a], [b]) => sectionWeight(b) - sectionWeight(a))
       .map(([slug, quota]) => {
-        if (quota <= 0) return [];
+        if (quota <= 0) return { slug, list: [] };
         const sec = sectionMap.get(slug);
         const data = gatheredBySection.get(slug);
-        if (!sec || !data || !data.sources.length) return [];
+        if (!sec || !data || !data.sources.length) return { slug, list: [] };
 
         const numBatches = Math.ceil(quota / articlesPerBatch);
         const perBatchSources = Math.ceil(data.sources.length / numBatches);
@@ -1035,17 +1036,23 @@ export async function generateFullEdition(
             )
           );
         }
-        return list;
+        return { slug, list };
       })
-      .filter((l) => l.length > 0);
+      .filter((s) => s.list.length > 0);
 
-    const maxRoundCount = Math.max(0, ...sectionBatches.map((l) => l.length));
+    const maxRoundCount = Math.max(0, ...sectionBatches.map((s) => s.list.length));
     for (let b = 0; b < maxRoundCount; b++) {
-      for (const secList of sectionBatches) {
+      for (const { list } of sectionBatches) {
         if (draftTasks.length >= maxBatches) break;
-        if (secList[b]) draftTasks.push(secList[b]);
+        if (list[b]) draftTasks.push(list[b]);
       }
       if (draftTasks.length >= maxBatches) break;
+    }
+    const sectionsWithoutBatch = sectionBatches
+      .filter(({ list }) => !draftTasks.includes(list[0]))
+      .map(({ slug }) => slug);
+    if (sectionsWithoutBatch.length) {
+      logStep(`Secciones sin lote por límite de lotes: ${sectionsWithoutBatch.join(", ")}`);
     }
 
     let hitSoftDeadline = false;
