@@ -22,7 +22,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   if (isAuthMisconfigured()) {
-    return NextResponse.json({ error: "Servidor sin configurar" }, { status: 503 });
+    return NextResponse.json({ error: "El servidor no está configurado (APP_PIN o CRON_SECRET). Revisa Vercel." }, { status: 503 });
   }
   const body = (await req.json().catch(() => ({}))) as { pin?: unknown };
   if (typeof body.pin !== "string" || body.pin.length < 1 || body.pin.length > 256) {
