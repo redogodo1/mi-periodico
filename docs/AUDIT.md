@@ -130,5 +130,5 @@ Recomendación: eliminar antes el almacenamiento local en JSON (unas 190 de las 
 - **Riesgo de tiempos en el login por frase.** No es un problema real con 5 diarios si siempre se prueban todos. Queda como nota de diseño.
 - **"Siempre" en A1.** Qué secciones se caen depende de la red, pero siempre caen 3 de 9 cuando hay novedades en los repos.
 
-## Pendiente de pasar a Issues
-Las tareas del `TODO.md` siguen ahí: retención de 7 días (M9), perfiles (multiusuario) y YouTube (AGENTS.md, playbook B). Cuando estén abiertos los Issues, se puede borrar `TODO.md`.
+## Issues
+Cada hallazgo de prioridad alta y media tiene su Issue (#1 a #16), los de prioridad baja están juntos en #17, y las tareas del antiguo `TODO.md` están en #15 (retención), #18 (multiusuario) y #19 (YouTube).

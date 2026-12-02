@@ -1,3 +1,0 @@
-- eliminar ediciones de 7 dias en adelante de supabase
-- añadir perfiles
-- añadir yt

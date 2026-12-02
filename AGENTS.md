@@ -38,7 +38,7 @@ npm run generate -- manual --quick   # generate one edition
 
 Two maintainers work on this repo. Follow this flow for every change:
 
-1. Open or pick a GitHub Issue for the change. Issues hold bugs, fixes and features. `TODO.md` is being moved to Issues and will be deleted.
+1. Open or pick a GitHub Issue for the change. Issues hold bugs, fixes and features; there is no TODO file.
 2. Create a short branch from `main`: `feat/<tema>`, `fix/<tema>`, `docs/<tema>`, `chore/<tema>`.
 3. Commit small steps. Keep a refactor in its own commit, separate from behaviour changes.
 4. Run `npx tsc --noEmit` and `npm run build` before pushing.
