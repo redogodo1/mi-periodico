@@ -20,6 +20,7 @@ on:
 jobs:
   generate-edition:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Comprobar ventana horaria en España (Europe/Madrid)
         id: check_time

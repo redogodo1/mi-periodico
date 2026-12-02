@@ -1,3 +1,4 @@
+import { readTextCapped, withAbortTimeout } from "./http";
 import type { InlineImage, SourceLink, YouTubeVideo } from "./types";
 
 const BROWSER_UA =
@@ -114,85 +115,84 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
   }
 
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7500);
-    const res = await fetch(parsed.toString(), {
-      method: "GET",
-      redirect: "follow",
-      signal: controller.signal,
-      headers: {
-        "User-Agent": BROWSER_UA,
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
-      },
-    });
-    clearTimeout(timer);
+    return await withAbortTimeout(7500, async (signal) => {
+      const res = await fetch(parsed.toString(), {
+        method: "GET",
+        redirect: "follow",
+        signal,
+        headers: {
+          "User-Agent": BROWSER_UA,
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
+        },
+      });
 
-    if (!res.ok || res.status >= 400) {
-      return {
-        ok: false,
-        finalUrl: res.url || rawUrl,
-        title: null,
-        ogImage: null,
-        publishedTime: null,
-        textExcerpt: "",
-      };
-    }
+      if (!res.ok || res.status >= 400) {
+        return {
+          ok: false,
+          finalUrl: res.url || rawUrl,
+          title: null,
+          ogImage: null,
+          publishedTime: null,
+          textExcerpt: "",
+        };
+      }
 
-    const contentType = res.headers.get("content-type") ?? "";
-    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
+      const contentType = res.headers.get("content-type") ?? "";
+      if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
+        return {
+          ok: true,
+          finalUrl: res.url || rawUrl,
+          title: null,
+          ogImage: null,
+          publishedTime: null,
+          textExcerpt: "",
+        };
+      }
+
+      const html = await readTextCapped(res, 256 * 1024);
+      const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+      const pageTitle = titleMatch?.[1]?.replace(/\s+/g, " ").trim() ?? null;
+
+      if (
+        pageTitle &&
+        /^(404|page not found|not found|error 404|página no encontrada)/i.test(pageTitle)
+      ) {
+        return {
+          ok: false,
+          finalUrl: res.url || rawUrl,
+          title: pageTitle,
+          ogImage: null,
+          publishedTime: null,
+          textExcerpt: "",
+        };
+      }
+
+      let ogImage = extractMetaTag(html, [
+        "og:image",
+        "twitter:image",
+        "twitter:image:src",
+      ]);
+      if (ogImage) {
+        try {
+          ogImage = new URL(ogImage, res.url || parsed.toString()).toString();
+        } catch {
+          ogImage = null;
+        }
+      }
+
+      const publishedTime = extractPublishedTime(html);
+      const textExcerpt = extractReadableExcerpt(html, 3400);
+
       return {
         ok: true,
-        finalUrl: res.url || rawUrl,
-        title: null,
-        ogImage: null,
-        publishedTime: null,
-        textExcerpt: "",
-      };
-    }
-
-    const html = (await res.text()).slice(0, 180_000);
-    const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-    const pageTitle = titleMatch?.[1]?.replace(/\s+/g, " ").trim() ?? null;
-
-    if (
-      pageTitle &&
-      /^(404|page not found|not found|error 404|página no encontrada)/i.test(pageTitle)
-    ) {
-      return {
-        ok: false,
-        finalUrl: res.url || rawUrl,
+        finalUrl: res.url || parsed.toString(),
         title: pageTitle,
-        ogImage: null,
-        publishedTime: null,
-        textExcerpt: "",
+        ogImage,
+        publishedTime,
+        textExcerpt,
       };
-    }
-
-    let ogImage = extractMetaTag(html, [
-      "og:image",
-      "twitter:image",
-      "twitter:image:src",
-    ]);
-    if (ogImage) {
-      try {
-        ogImage = new URL(ogImage, res.url || parsed.toString()).toString();
-      } catch {
-        ogImage = null;
-      }
-    }
-
-    const publishedTime = extractPublishedTime(html);
-    const textExcerpt = extractReadableExcerpt(html, 3400);
-
-    return {
-      ok: true,
-      finalUrl: res.url || parsed.toString(),
-      title: pageTitle,
-      ogImage,
-      publishedTime,
-      textExcerpt,
-    };
+    });
   } catch {
     return { ok: false, finalUrl: rawUrl, title: null, ogImage: null, publishedTime: null, textExcerpt: "" };
   }
@@ -259,15 +259,15 @@ export async function verifyYouTubeVideo(rawUrl: string, fallbackTitle?: string)
   if (!videoId) return null;
   const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(
-      `https://www.youtube.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`,
-      { signal: controller.signal }
-    );
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    const data = (await res.json()) as { title?: string };
+    const data = await withAbortTimeout(5000, async (signal) => {
+      const res = await fetch(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`,
+        { signal }
+      );
+      if (!res.ok) return null;
+      return JSON.parse(await readTextCapped(res, 64 * 1024)) as { title?: string };
+    });
+    if (!data) return null;
     return {
       videoId,
       title: data.title || fallbackTitle || "Vídeo relacionado",

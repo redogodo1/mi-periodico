@@ -1,3 +1,4 @@
+import { readTextCapped, withAbortTimeout } from "./http";
 import { TRACKED_REPOS } from "./profile";
 import type { RepoCheckpoint, TrackedRepoConfig } from "./types";
 
@@ -60,12 +61,11 @@ async function fetchJsonSafe<T>(url: string): Promise<T | null> {
     if (url.includes("api.github.com") && process.env.GITHUB_TOKEN) {
       headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
     }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch(url, { headers, signal: controller.signal, cache: "no-store" });
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    return await withAbortTimeout(8000, async (signal) => {
+      const res = await fetch(url, { headers, signal, cache: "no-store" });
+      if (!res.ok) return null;
+      return JSON.parse(await readTextCapped(res, 2 * 1024 * 1024)) as T;
+    });
   } catch {
     return null;
   }
@@ -73,16 +73,15 @@ async function fetchJsonSafe<T>(url: string): Promise<T | null> {
 
 export async function fetchAnyPS5LibraryPercent(): Promise<number | null> {
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
-    const res = await fetch("https://boykopovar.github.io/AnyPS5/badge-libraries.svg", {
-      headers: { "User-Agent": "MiPeriodico-RepoWatcher/1.0" },
-      signal: controller.signal,
-      cache: "no-store",
+    const svg = await withAbortTimeout(7000, async (signal) => {
+      const res = await fetch("https://boykopovar.github.io/AnyPS5/badge-libraries.svg", {
+        headers: { "User-Agent": "MiPeriodico-RepoWatcher/1.0" },
+        signal,
+        cache: "no-store",
+      });
+      return res.ok ? readTextCapped(res, 256 * 1024) : null;
     });
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    const svg = await res.text();
+    if (!svg) return null;
     const match = svg.match(/(\d+(?:\.\d+)?)%/);
     if (!match) return null;
     const value = Number.parseFloat(match[1]);

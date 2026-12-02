@@ -1,3 +1,4 @@
+import { readTextCapped } from "./http";
 import { verifyImageUrl, verifyWebPage, verifyYouTubeVideo } from "./link-verifier";
 import type { InlineImage, SourceLink, YouTubeVideo } from "./types";
 
@@ -147,7 +148,7 @@ async function fetchRssFeed(url: string, fallbackSource: string): Promise<RawNew
       cache: "no-store",
     });
     if (!res.ok) return [];
-    const xml = await res.text();
+    const xml = await readTextCapped(res, 1024 * 1024);
     return parseRssItems(xml, fallbackSource);
   } catch {
     return [];
@@ -182,7 +183,7 @@ export async function searchYouTubeVideos(query: string, limit = 1): Promise<You
       }
     );
     if (!res.ok) return [];
-    const html = await res.text();
+    const html = await readTextCapped(res, 2 * 1024 * 1024);
     const ids = Array.from(
       new Set(
         Array.from(html.matchAll(/"videoId":"([a-zA-Z0-9_-]{11})"/g)).map((m) => m[1])
