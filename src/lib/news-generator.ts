@@ -1005,7 +1005,7 @@ export async function generateFullEdition(
     }
 
     const sectionBatches = Array.from(quotas.entries())
-      .sort(([a], [b]) => sectionWeight(b) - sectionWeight(a))
+      .sort(([a], [b]) => sectionWeight(b) - sectionWeight(a) || a.localeCompare(b))
       .map(([slug, quota]) => {
         if (quota <= 0) return { slug, list: [] };
         const sec = sectionMap.get(slug);
