@@ -1,2 +1,4 @@
 - eliminar ediciones de 7 dias en adelante de supabase
 - anadir agents.md y actualizar con version tato
+- añadir perfiles
+- añadir yt
