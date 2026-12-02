@@ -234,7 +234,7 @@ En tu repo de GitHub → **Settings → Secrets and variables → Actions → Ne
    - `GEMINI_API_KEY`
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
-   - `APP_PIN` *(obligatoria en producción, 12 caracteres o más: candado al entrar con cookie HMAC de 30 días)*
+   - `APP_PIN` *(obligatoria en producción, 6 caracteres o más, mejor letras y cifras: candado al entrar con cookie HMAC de 30 días)*
    - `CRON_SECRET` *(obligatoria en producción, 32 bytes o más: firma cookies y protege `/api/cron`)*
 3. Pulsa **Save** y haz **Deploy** (o **Deployments → ... → Redeploy** si añades variables después).
 

@@ -4,6 +4,7 @@
 1. Entra en [supabase.com](https://supabase.com/) y abre tu proyecto (o pulsa **New Project**, ponle nombre `mi-periodico`, elige región **West EU (Ireland)** o **Central EU (Frankfurt)**, y dale a crear).
 2. En el menú de la izquierda ve a **SQL Editor** → **New query**.
 3. Abre el archivo `supabase/schema.sql` de este proyecto, copia todo su contenido, pégalo en Supabase y pulsa **Run**.
+   - Si la base de datos ya existía, ejecuta también cada archivo de `supabase/migrations/` (por ejemplo `001_auth_attempts.sql`, el límite de intentos de login) **antes** de desplegar el código que lo usa. Son idempotentes: repetirlos no hace daño.
 4. Ve a **Project Settings** (rueda abajo a la izquierda) → **API Keys** (o **API**):
    - Copia **Project URL** (`https://xxxx.supabase.co`) → esto es `SUPABASE_URL`.
    - Copia **service_role** (clave secreta) → esto es `SUPABASE_SERVICE_ROLE_KEY`.
@@ -24,7 +25,7 @@
    - `GEMINI_API_KEY` = tu clave de IA
    - `SUPABASE_URL` = tu URL de Supabase
    - `SUPABASE_SERVICE_ROLE_KEY` = tu clave `service_role` de Supabase
-   - `APP_PIN` = una frase de acceso de 12 caracteres o más (ej. `cafe-lento-azul-9271`) para que solo tú puedas entrar
+   - `APP_PIN` = una frase de acceso de 6 caracteres o más (ej. `k7m2qa`) para que solo tú puedas entrar. Mezcla letras y cifras: 6 cifras solas son 1 millón de combinaciones, y 6 letras y cifras, más de 2000 millones
    - `CRON_SECRET` = una cadena aleatoria de 32 bytes o más (`openssl rand -hex 32`). Firma la cookie de sesión y protege `/api/cron`. Sin ella, la web no deja entrar a nadie
 4. Pulsa **Deploy**. En ~1 minuto tendrás tu enlace `https://mi-periodico-xxx.vercel.app`.
 5. En tu móvil, abre ese enlace y dale a **"Añadir a pantalla de inicio"** para usarlo como una app.

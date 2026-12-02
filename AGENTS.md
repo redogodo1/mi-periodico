@@ -95,8 +95,9 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/lib/repo-monitor.ts` | GitHub/Forgejo releases and commits, trivial-commit filter, 72 h recency, header metrics (`fetchAnyPS5LibraryPercent`, `fetchPortWatchVIProgress`). |
 | `src/lib/learning.ts` | Turns 1–5 ratings into section weight multipliers (0.55–1.45) and prompt directives. |
 | `src/lib/preference-updater.ts` | Turns "Mis Gustos" free text into `topic_preferences` changes via Gemini. |
-| `src/lib/storage.ts` | All persistence. Supabase when both env vars exist, otherwise `data/local-store.json`. Every function has both branches. |
-| `src/lib/auth.ts` | Passphrase gate, required in production (fails closed): HMAC cookie `mp_session`, 30 days. |
+| `src/lib/storage.ts` | All persistence. Supabase when both env vars exist, otherwise `data/local-store.json`. Every function has both branches. Includes the login throttle (`beginAuthAttempt`, `refundAuthAttempt`). |
+| `src/lib/auth.ts` | Passphrase gate, required in production (fails closed): HMAC cookie `mp_session`, 30 days. `getClientIpBucket()` builds the hashed per-IP bucket for the login throttle. |
+| `supabase/migrations/` | Numbered idempotent SQL migrations (`001_auth_attempts.sql`: login throttle table and functions), applied by hand. |
 | `src/lib/types.ts` | Domain types (`Article`, `Edition`, `TopicPreference`, `RepoCheckpoint`, `ArticleSurveyFeedback`, `EditionLogEntry`). |
 | `src/app/page.tsx` | Dynamic server page; passes initial data to `NewspaperApp`. |
 | `src/app/api/generate/route.ts` | Web refresh and auto-catch-up (quick mode, `maxDuration = 60`). |
@@ -142,7 +143,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 
 ### Security and data access
 17. There is no `middleware.ts`. Each route under `src/app/api/` must call `isSessionAuthenticated()` itself; a new route without it is public.
-18. Auth fails closed in production: `getAuthConfig()` in `src/lib/auth.ts` denies every session-cookie login and check unless `APP_PIN` (12+ characters) and `CRON_SECRET` are both set; `POST /api/auth` then answers 503. The `CRON_SECRET` bearer on `/api/cron` and `/api/generate` and the public counter routes keep working. Outside production, an unset `APP_PIN` leaves every route open and the cookie uses a dev salt. Set both in Vercel, in Production and Preview.
+18. Auth fails closed in production: `getAuthConfig()` in `src/lib/auth.ts` denies every session-cookie login and check unless `APP_PIN` (6+ characters; the throttle below is what makes 6 enough) and `CRON_SECRET` are both set; `POST /api/auth` then answers 503. Login attempts are throttled per IP (5 per 15 min) and globally (30 per hour) through `auth_attempts` in Supabase (local JSON without it): the route answers 429 with `Retry-After` when blocked, and 503 ("No se puede comprobar el acceso ahora") when the throttle store fails, so the login fails closed. A correct passphrase refunds its attempt. The `CRON_SECRET` bearer on `/api/cron` and `/api/generate` and the public counter routes keep working. Outside production, an unset `APP_PIN` leaves every route open and the cookie uses a dev salt. Set both in Vercel, in Production and Preview.
 19. Don't put quota-spending or mutating work behind GET with cookie auth. The cookie is `SameSite=Lax`, so cross-site top-level GETs carry it. `/api/cron` breaks this rule today (GET with cookie auth and `?force=1`); see `docs/AUDIT.md` M10.
 20. The service-role key bypasses RLS. RLS is enabled with no policies on every table, which only blocks the `anon`/`authenticated` roles. Isolation between future journals must be enforced in `storage.ts` queries.
 21. Enable RLS on every new table in the same migration. Otherwise the table is readable through the Supabase Data API.
@@ -152,7 +153,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 ## 6. Database changes
 
 - Before writing SQL, read `.agents/skills/supabase-postgres-best-practices/SKILL.md` and the matching files in its `references/` folder.
-- Put each schema change in `supabase/migrations/NNN_<descripcion>.sql` (create the folder with the first migration). Make it idempotent (`if not exists`, `add column if not exists`, constraints in `DO` blocks). Also update `supabase/schema.sql` so a fresh install matches.
+- Put each schema change in `supabase/migrations/NNN_<descripcion>.sql` (the folder exists since `001_auth_attempts.sql`; use the next free number). Make it idempotent (`if not exists`, `add column if not exists`, constraints in `DO` blocks). Also update `supabase/schema.sql` so a fresh install matches.
 - Migrations are applied by hand in the Supabase SQL editor. The PR description must say which file to run, and whether to run it before or after merging.
 - Index every new foreign key column. Prefer `insert ... on conflict` over select-then-insert.
 - `article_feedback.article_id` is `text` with no foreign key, so ratings survive when old articles are deleted. Keep it that way when adding retention.
@@ -173,7 +174,7 @@ Agreed direction:
 - Per-journal `sections` and `tracked_repos` tables are seeded from today's constants.
 - `journal_id` goes on every table, with composite unique keys.
 - A partial unique index on `(journal_id, edition_date, slot)` covers `morning`/`evening`.
-- Login attempts are throttled in a Supabase table. In-memory counters don't work on serverless.
+- Login throttling is built (`auth_attempts` table, per-IP and global buckets, no `journal_id` because the passphrase picks the journal). Keep it in front of the journal lookup.
 - A separate required `SESSION_SECRET` signs the cookie.
 - Scheduled generation loops over journals sequentially in one Actions process, with one shared limiter.
 - Existing data migrates to the first journal.
