@@ -51,17 +51,30 @@ Never push directly to `main`: each push deploys to production. Never force-push
 
 ### Roles and sessions
 
-Context size is what spends quota, so give each Issue its own session and `/clear` between Issues. Hand work over through GitHub, not through a long chat.
+Context size is what spends quota. Keep the main session short: it dispatches subagents and waits for a whole batch in one turn. Start a new session per batch, and hand work over through GitHub, not through a long chat.
 
 | Role | Who | Output |
 | :--- | :--- | :--- |
-| Plan | Opus in plan mode, for Issues touching auth, the schema, Gemini call counts or multi-user. Sonnet or no plan for small bugs. | A comment on the Issue: files to change, steps, risks, how to check it. |
-| Implement | Sonnet in the main session (edits stay visible). | Commits on the branch and a PR with `Fixes #<n>`. |
-| Review | A different model from the implementer: `/code-review` with Opus, or Gemini in Antigravity. | PR comments. Fix what is confirmed in new commits. |
+| Plan | Opus, only for Issues touching auth, the schema, Gemini call counts or multi-user. No plan when the Issue or `docs/AUDIT.md` already states the fix. | A comment on the Issue: files to change, steps, risks, how to check it. |
+| Implement | The main session for small or unplanned edits. For planned Issues, a Sonnet subagent at `medium` effort in its own worktree, in parallel when files don't overlap. | Commits on the branch. |
+| Review | Once per branch, before pushing, by a different model from the implementer. `/code-review low` for small diffs; `/code-review high` with Opus for auth, the schema, Gemini call counts or multi-user. Gemini in Antigravity also works. | Findings. Fix what is confirmed in new commits. |
 | Look up, run checks | Haiku subagents. | Search results, log summaries, `tsc`/`build` output. |
 | Gate | CI on the PR, not a model. | Typecheck and build status. |
 
 When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and stop. When asked to implement an Issue, read the Issue and its plan comment first, and follow the plan; if it turns out wrong, say so in the Issue before changing course.
+
+### Implementer subagents
+
+The main session sets up each worktree and passes these rules in the subagent's prompt.
+
+1. If the Issue has a plan step, start the implementer only after the plan comment is posted.
+2. Create the worktree with `git worktree add .claude/worktrees/<branch> -b <branch> main`, then run `npm ci` inside it. Don't link `node_modules` from the main checkout: Turbopack can't resolve `next` through it and `npm run build` fails.
+3. The subagent reads this file and `gh issue view <n> --comments`, follows the plan, and reports deviations instead of commenting on GitHub.
+4. The subagent never runs `npm run generate`, never pushes, and never comments on Issues or PRs.
+5. It commits small steps in Spanish and runs `npx tsc --noEmit` and `npm run build` in the worktree.
+6. It reports in at most 6 lines: branch, commits, both exit codes, deviations from the plan, and any migration file.
+7. The main session reruns both checks, reviews the branch, pushes, and opens the PR with `Fixes #<n>`.
+8. After the merge, remove the worktree with `git worktree remove .claude/worktrees/<branch>`.
 
 ### Dependencies between Issues
 
