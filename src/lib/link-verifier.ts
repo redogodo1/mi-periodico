@@ -1,3 +1,4 @@
+import { readTextCapped, withAbortTimeout } from "./http";
 import type { InlineImage, SourceLink, YouTubeVideo } from "./types";
 
 const BROWSER_UA =
@@ -114,19 +115,17 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
   }
 
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7500);
+    return await withAbortTimeout(7500, async (signal) => {
     const res = await fetch(parsed.toString(), {
       method: "GET",
       redirect: "follow",
-      signal: controller.signal,
+      signal,
       headers: {
         "User-Agent": BROWSER_UA,
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
       },
     });
-    clearTimeout(timer);
 
     if (!res.ok || res.status >= 400) {
       return {
@@ -151,7 +150,7 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
       };
     }
 
-    const html = (await res.text()).slice(0, 180_000);
+    const html = await readTextCapped(res, 256 * 1024);
     const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
     const pageTitle = titleMatch?.[1]?.replace(/\s+/g, " ").trim() ?? null;
 
@@ -193,6 +192,7 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
       publishedTime,
       textExcerpt,
     };
+    });
   } catch {
     return { ok: false, finalUrl: rawUrl, title: null, ogImage: null, publishedTime: null, textExcerpt: "" };
   }
@@ -259,15 +259,15 @@ export async function verifyYouTubeVideo(rawUrl: string, fallbackTitle?: string)
   if (!videoId) return null;
   const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(
-      `https://www.youtube.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`,
-      { signal: controller.signal }
-    );
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    const data = (await res.json()) as { title?: string };
+    const data = await withAbortTimeout(5000, async (signal) => {
+      const res = await fetch(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`,
+        { signal }
+      );
+      if (!res.ok) return null;
+      return JSON.parse(await readTextCapped(res, 64 * 1024)) as { title?: string };
+    });
+    if (!data) return null;
     return {
       videoId,
       title: data.title || fallbackTitle || "Vídeo relacionado",
