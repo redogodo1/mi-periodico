@@ -47,7 +47,12 @@ const LOCAL_STORE_PATH = path.join(process.cwd(), "data", "local-store.json");
 function getSupabaseClient(): SupabaseClient | null {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
+  if (!url || !key) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en producción");
+    }
+    return null;
+  }
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
@@ -482,11 +487,7 @@ export async function addFeedbackLog(
     .insert({ user_message: userMessage, applied_changes: appliedChanges })
     .select("*")
     .single();
-  // Silently ignore if the table doesn't exist yet
-  if (error || !data) {
-    console.warn(`[MiPeriódico] addFeedbackLog warning (non-fatal): ${error?.message}`);
-    return { id: crypto.randomUUID(), userMessage, appliedChanges, createdAt: now };
-  }
+  if (error || !data) throw new Error(`addFeedbackLog: ${error?.message ?? "sin datos"}`);
   return {
     id: String(data.id),
     userMessage: String(data.user_message),
@@ -509,11 +510,7 @@ export async function listFeedbackLog(limit = 10): Promise<UserFeedbackEntry[]> 
     .select("*")
     .order("created_at", { ascending: false })
     .limit(limit * 4);
-  // Silently ignore if the table doesn't exist yet (schema not fully applied)
-  if (error) {
-    console.warn(`[MiPeriódico] listFeedbackLog warning (non-fatal): ${error.message}`);
-    return [];
-  }
+  if (error) throw new Error(`listFeedbackLog: ${error.message}`);
   return (data ?? [])
     .map((row) => ({
       id: String(row.id),
@@ -526,8 +523,6 @@ export async function listFeedbackLog(limit = 10): Promise<UserFeedbackEntry[]> 
     )
     .slice(0, limit);
 }
-
-const SURVEY_PREFIX = "[SURVEY]";
 
 function mapArticleFeedbackRow(row: Record<string, unknown>): ArticleSurveyFeedback {
   return {
@@ -586,21 +581,8 @@ export async function saveArticleFeedback(
     .select("*")
     .single();
 
-  if (!error && data) {
-    return mapArticleFeedbackRow(data);
-  }
-
-  // Fallback to user_feedback_log if article_feedback table has not been created in Supabase yet
-  console.warn(`[MiPeriódico] article_feedback fallback (${error?.message})`);
-  const entry: ArticleSurveyFeedback = {
-    id: crypto.randomUUID(),
-    ...input,
-    createdAt: now,
-  };
-  await addFeedbackLog(`${SURVEY_PREFIX}${JSON.stringify(entry)}`, [
-    `Encuesta ${input.sectionSlug}: I=${input.interestScore} G=${input.likedScore} P=${input.depthScore} N=${input.noveltyScore}`,
-  ]);
-  return entry;
+  if (error || !data) throw new Error(`saveArticleFeedback: ${error?.message ?? "sin datos"}`);
+  return mapArticleFeedbackRow(data);
 }
 
 export async function listArticleFeedback(limit = 80): Promise<ArticleSurveyFeedback[]> {
@@ -615,32 +597,8 @@ export async function listArticleFeedback(limit = 80): Promise<ArticleSurveyFeed
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  if (!error && Array.isArray(data)) {
-    return data.map(mapArticleFeedbackRow);
-  }
-
-  // Fallback: read [SURVEY] entries from user_feedback_log
-  const { data: logData, error: logErr } = await sb
-    .from("user_feedback_log")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(120);
-  if (logErr || !logData) return [];
-
-  const byArticle = new Map<string, ArticleSurveyFeedback>();
-  for (const row of logData) {
-    const msg = String(row.user_message ?? "");
-    if (!msg.startsWith(SURVEY_PREFIX)) continue;
-    try {
-      const parsed = JSON.parse(msg.slice(SURVEY_PREFIX.length)) as ArticleSurveyFeedback;
-      if (parsed.articleId && !byArticle.has(parsed.articleId)) {
-        byArticle.set(parsed.articleId, parsed);
-      }
-    } catch {
-      // ignore malformed
-    }
-  }
-  return Array.from(byArticle.values()).slice(0, limit);
+  if (error || !Array.isArray(data)) throw new Error(`listArticleFeedback: ${error?.message}`);
+  return data.map(mapArticleFeedbackRow);
 }
 
 export async function getArticleFeedbackByArticleId(
@@ -655,14 +613,9 @@ export async function getArticleFeedbackByArticleId(
     .select("*")
     .eq("article_id", articleId)
     .maybeSingle();
-  if (!error && data) {
-    return mapArticleFeedbackRow(data);
-  }
-  const all = await listArticleFeedback(80);
-  return all.find((f) => f.articleId === articleId) ?? null;
+  if (error) throw new Error(`getArticleFeedbackByArticleId: ${error.message}`);
+  return data ? mapArticleFeedbackRow(data) : null;
 }
-
-const EDITION_LOG_PREFIX = "[EDITION_LOG]";
 
 function mapEditionLogRow(row: Record<string, unknown>): EditionLogEntry {
   return {
@@ -714,17 +667,8 @@ export async function saveEditionLog(
     .select("*")
     .single();
 
-  if (!error && data) {
-    return mapEditionLogRow(data);
-  }
-
-  // Fallback into user_feedback_log if edition_logs table isn't created yet
-  console.warn(`[MiPeriódico] edition_logs fallback (${error?.message})`);
-  const entry: EditionLogEntry = { id: crypto.randomUUID(), ...input };
-  await addFeedbackLog(`${EDITION_LOG_PREFIX}${JSON.stringify(entry)}`, [
-    `${input.slot} (${input.status}) · ${input.articlesCount} noticias`,
-  ]);
-  return entry;
+  if (error || !data) throw new Error(`saveEditionLog: ${error?.message ?? "sin datos"}`);
+  return mapEditionLogRow(data);
 }
 
 export async function listEditionLogs(limit = 30): Promise<EditionLogEntry[]> {
@@ -739,29 +683,8 @@ export async function listEditionLogs(limit = 30): Promise<EditionLogEntry[]> {
     .order("finished_at", { ascending: false })
     .limit(limit);
 
-  if (!error && Array.isArray(data)) {
-    return data.map(mapEditionLogRow);
-  }
-
-  // Fallback: read [EDITION_LOG] entries from user_feedback_log
-  const { data: logData, error: logErr } = await sb
-    .from("user_feedback_log")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(120);
-  if (logErr || !logData) return [];
-
-  const logs: EditionLogEntry[] = [];
-  for (const row of logData) {
-    const msg = String(row.user_message ?? "");
-    if (!msg.startsWith(EDITION_LOG_PREFIX)) continue;
-    try {
-      logs.push(JSON.parse(msg.slice(EDITION_LOG_PREFIX.length)) as EditionLogEntry);
-    } catch {
-      // ignore malformed
-    }
-  }
-  return logs.slice(0, limit);
+  if (error || !Array.isArray(data)) throw new Error(`listEditionLogs: ${error?.message}`);
+  return data.map(mapEditionLogRow);
 }
 
 const AUTH_ATTEMPT_RETENTION_MS = 24 * 60 * 60 * 1000;
