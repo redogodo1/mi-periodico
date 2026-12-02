@@ -79,6 +79,7 @@ When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and sto
 | `src/lib/news-generator.ts` | Edition orchestrator: `SECTION_SEARCH_PLANS`, `getSectionDepthRules()`, `GeminiRpmLimiter`, quota per section, batched Gemini calls, quick/full modes, `edition_logs` writes. |
 | `src/lib/web-search.ts` | Bing News RSS, Google News RSS, plain and keyword-filtered feeds, weekly YouTube search, image isolation per source, `looksOfficialUrl`. |
 | `src/lib/link-verifier.ts` | Fetches each candidate page: HTTP status, text, `og:image`, published date, YouTube oEmbed. Holds `isSafeExternalUrl`. |
+| `src/lib/http.ts` | `withAbortTimeout` (timer lives until the body is read) and `readTextCapped` (byte cap). Use them for every third-party fetch. |
 | `src/lib/repo-monitor.ts` | GitHub/Forgejo releases and commits, trivial-commit filter, 72 h recency, header metrics (`fetchAnyPS5LibraryPercent`, `fetchPortWatchVIProgress`). |
 | `src/lib/learning.ts` | Turns 1–5 ratings into section weight multipliers (0.55–1.45) and prompt directives. |
 | `src/lib/preference-updater.ts` | Turns "Mis Gustos" free text into `topic_preferences` changes via Gemini. |
@@ -133,7 +134,7 @@ When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and sto
 20. The service-role key bypasses RLS. RLS is enabled with no policies on every table, which only blocks the `anon`/`authenticated` roles. Isolation between future journals must be enforced in `storage.ts` queries.
 21. Enable RLS on every new table in the same migration. Otherwise the table is readable through the Supabase Data API.
 22. `isSafeExternalUrl` and `fetchRssFeed` are not a complete SSRF guard (no DNS check, IPv6 gaps, redirects not re-checked). `fetchJsonSafe` attaches `GITHUB_TOKEN` by URL substring. Never pass user-supplied URLs to them before hardening them.
-23. Any fetch helper must keep its abort timer running until the body is read, and cap the bytes it reads.
+23. Any fetch helper must keep its abort timer running until the body is read, and cap the bytes it reads. Use `withAbortTimeout` and `readTextCapped` from `src/lib/http.ts`; do not call `res.text()` or `res.json()` on a third-party response directly.
 
 ## 6. Database changes
 
