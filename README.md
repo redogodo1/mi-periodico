@@ -74,16 +74,30 @@ En la barra superior aparecen dos indicadores en tiempo real:
 
 ## Cómo funciona por dentro (arquitectura y por qué es fiable)
 
+> **Si vas a pedirle a un agente de IA que modifique o personalice el proyecto:** [`AGENTS.md`](./AGENTS.md) recoge la arquitectura técnica, las invariantes que no se deben romper y guías paso a paso para los cambios habituales.
+
 ```mermaid
-flowchart LR
-    T["Triggers: GitHub Actions / /api/cron / Auto-Catchup Web"] --> G["news-generator.ts"]
-    G --> R["repo-monitor.ts<br/>GitHub + Forgejo + AnyPS5"]
-    G --> W["web-search.ts<br/>RSS especializados + Bing + Google News + YouTube"]
-    W --> V["link-verifier.ts<br/>HTTP 200 + texto + OG image por fuente"]
-    G --> L["learning.ts<br/>Encuestas 1-5 + Mis Gustos"]
-    R & V & L --> AI["Gemini 3.5 Flash Lite<br/>Lotes + Limitador <= 11 RPM"]
-    AI --> DB[("Supabase PostgreSQL<br/>editions · articles · feedback · logs")]
-    DB --> UI["Next.js 16 + Tailwind v4<br/>Claro · Cálido · Oscuro · PIN · Logs"]
+flowchart TB
+    subgraph Triggers ["Disparadores (con deduplicación por turno)"]
+      CJ["cron-job.org (06:28 / 18:38) -> GitHub API POST"]
+      GA["GitHub Actions (.github/workflows/daily-editions.yml)"]
+      CRON["/api/cron o Auto-catchup en portada"]
+    end
+
+    subgraph Pipeline ["Motor de Generación (src/lib/)"]
+      NG["news-generator.ts<br/>Cuotas dinámicas 12–50 + control <= 11 RPM"]
+      WS["web-search.ts<br/>RSS especializados + Bing + Google News + YouTube semanal"]
+      LV["link-verifier.ts<br/>HTTP GET real + texto + og:image aislada + fecha"]
+      RM["repo-monitor.ts<br/>GitHub + Forgejo + AnyPS5 + PortWatch VI"]
+      LR["learning.ts<br/>Encuestas 1-5 + Mis Gustos"]
+    end
+
+    Triggers --> NG
+    NG --> RM & WS & LR
+    WS --> LV
+    NG --> GEM["Gemini 3.5 Flash Lite<br/>JSON estructurado por lotes"]
+    GEM --> ST[("storage.ts<br/>Supabase Postgres (o data/local-store.json)<br/>editions · articles · feedback · logs")]
+    ST --> UI["Next.js 16 + Tailwind v4<br/>Claro · Cálido · Oscuro · PIN · Logs · Contadores"]
 ```
 
 ### Decisiones técnicas clave (lo que se resolvió durante el desarrollo)
@@ -109,12 +123,16 @@ flowchart LR
    - Al final de cada artículo puedes puntuar interés, gusto general, necesidad de mayor profundidad técnica y novedad (para detectar temas que ya dominabas). `learning.ts` recalcula pesos por sección e inyecta instrucciones de calibración en los siguientes prompts.
    - Cada edición (correcta, parcial o fallida) registra su traza completa en `edition_logs`, consultable desde el botón **Logs** de la cabecera con la **hora real exacta de publicación**.
 
+7. **Doble backend transparente (`storage.ts`):**  
+   Con `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` guarda en PostgreSQL; sin ellas (pruebas locales), guarda automáticamente en `data/local-store.json`.
+
 ---
 
 ## Estructura del proyecto
 
 ```text
 mi-periodico/
+├── AGENTS.md                    # Guía técnica e invariantes para agentes de IA
 ├── public/
 │   ├── logo.svg                 # Logotipo editorial
 │   └── banner.svg               # Cabecera visual del proyecto
@@ -135,21 +153,145 @@ mi-periodico/
 
 ---
 
-## Puesta en marcha rápida
+## Requisitos previos (100% gratuitos)
 
-1. Instala dependencias y crea `.env.local` a partir de `.env.example`:
-   ```bash
-   npm install
-   cp .env.example .env.local
-   ```
-2. Ejecuta [`supabase/schema.sql`](./supabase/schema.sql) en el **SQL Editor** de Supabase (botón verde **Run**).
-3. Configura en Vercel y GitHub Actions Secrets:
+1. **Node.js 22+** y `npm`
+2. **Cuenta de GitHub** (repositorio privado recomendado)
+3. **Proyecto en [Supabase](https://supabase.com/)** (capa gratuita)
+4. **API Key gratuita de [Google AI Studio](https://aistudio.google.com/)** (`gemini-3.5-flash-lite`)
+5. **Cuenta en [Vercel](https://vercel.com/)** conectada a tu GitHub
+6. *(Opcional, muy recomendado para puntualidad exacta)* Cuenta gratuita en **[cron-job.org](https://cron-job.org/)**
+
+---
+
+## Guía paso a paso de instalación y despliegue
+
+> Versión resumida para quien no programa: [`GUIA_DESPLIEGUE.md`](./GUIA_DESPLIEGUE.md).
+
+### Paso 1: Instalar y probar en local
+
+```bash
+cd mi-periodico
+npm install
+cp .env.example .env.local
+```
+
+Edita `.env.local`:
+
+```env
+GEMINI_API_KEY=tu_clave_de_google_ai_studio
+SUPABASE_URL=https://tuproyecto.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=tu_service_role_key_de_supabase
+APP_PIN=1234
+CRON_SECRET=una_cadena_larga_aleatoria
+```
+
+> **Cuidado con `SUPABASE_URL`:** pon solo la raíz `https://tuproyecto.supabase.co` (**sin** `/rest/v1/`).  
+> **Cuidado con `SUPABASE_SERVICE_ROLE_KEY`:** es secreta; nunca la expongas con `NEXT_PUBLIC_`.
+
+Arranca la web y genera una edición de prueba:
+
+```bash
+npm run dev
+# En otra terminal:
+npm run generate -- manual --quick
+```
+
+---
+
+### Paso 2: Crear las tablas en Supabase
+
+1. Entra en **Supabase → SQL Editor → New Query**.
+2. Pega todo el contenido de [`supabase/schema.sql`](./supabase/schema.sql).
+3. Pulsa el botón verde **`Run` (`Ctrl + Enter`)** hasta que abajo ponga `Success. No rows returned`.
+
+Tablas incluidas: `editions`, `articles`, `topic_preferences`, `repo_checkpoints`, `user_feedback_log`, `article_feedback` y `edition_logs`.
+
+---
+
+### Paso 3: Subir a GitHub y configurar Secretos
+
+```bash
+git init
+git add .
+git commit -m "Initial commit: Diario Personal"  # solo si partes de una copia sin git
+git branch -M main
+git remote add origin https://github.com/TU_USUARIO/TU_REPO.git
+git push -u origin main
+```
+
+En tu repo de GitHub → **Settings → Secrets and variables → Actions → New repository secret**, añade:
+- `GEMINI_API_KEY`
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+---
+
+### Paso 4: Desplegar en Vercel
+
+1. En **Vercel → Add New Project**, importa tu repositorio de GitHub.
+2. Ve a **Settings → Environment Variables → Add New** y añade:
    - `GEMINI_API_KEY`
-   - `SUPABASE_URL` *(solo raíz `https://xxxx.supabase.co`, sin `/rest/v1/`)*
+   - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
-   - Opcionales en Vercel: `APP_PIN` (candado de acceso) y `CRON_SECRET` (para `/api/cron`).
-4. Arranca en local o genera una edición manual:
-   ```bash
-   npm run dev
-   npm run generate -- manual --quick
-   ```
+   - `APP_PIN` *(opcional: candado al entrar con cookie HMAC de 30 días)*
+   - `CRON_SECRET` *(recomendado: firma cookies y protege `/api/cron`)*
+3. Pulsa **Save** y haz **Deploy** (o **Deployments → ... → Redeploy** si añades variables después).
+
+---
+
+### Paso 5: Publicación puntual a la hora exacta en modo completo (hasta 50 noticias)
+
+Los `schedule` gratuitos de GitHub Actions suelen tener retrasos de 1 a 3 horas. Para que salga **puntual al minuto y en modo completo (hasta 50 noticias)**, la mejor combinación es usar **`cron-job.org` llamando directamente al `workflow_dispatch` de GitHub Actions**:
+
+#### 5.1. Crear un Fine-grained Token en GitHub
+1. GitHub → **Avatar (arriba derecha) → `Settings` → `Developer settings` → `Personal access tokens` → `Fine-grained tokens` → `Generate new token`**.
+2. **Expiration:** elige **`Custom`** a 1 año (o el máximo disponible).
+3. **Repository access:** **`Only select repositories`** → selecciona tu repo.
+4. **Permissions → Repository permissions:** busca **`Actions`** y pon **`Read and write`**.
+5. Pulsa **`Generate token`** y copia el token (`github_pat_...`).
+
+#### 5.2. Crear las 2 tareas en `cron-job.org`
+Crea dos tareas (**`06:28`** para que termine sobre las `06:30`, y **`18:38`** para las `18:40`):
+
+1. Pestaña **`COMÚN`**:
+   - **URL:** `https://api.github.com/repos/TU_USUARIO/TU_REPO/actions/workflows/daily-editions.yml/dispatches`
+   - **Programación:** **`Todos los días`** (`06:28` para mañana, `18:38` para tarde).
+2. Pestaña **`AVANZADO`**:
+   - **Requiere autenticación HTTP:** desactivado.
+   - **Encabezados** (`+ AÑADIR` 3 veces):
+     - `Authorization` → `Bearer TU_TOKEN_DE_GITHUB`
+     - `Accept` → `application/vnd.github+json`
+     - `Content-Type` → `application/json`
+   - **Zona horaria:** `Europe/Madrid` (o la tuya).
+   - **Método de solicitud:** **`POST`**.
+   - **Cuerpo de la solicitud:**
+     - Mañana: `{"ref":"main","inputs":{"slot":"morning"}}`
+     - Tarde: `{"ref":"main","inputs":{"slot":"evening"}}`
+3. Pulsa **`EJECUCIÓN DE PRUEBA`** (debe responder **`204 No Content`** en <1s) y **`GUARDAR`**.
+
+> Como respaldo adicional, el proyecto ya incluye deduplicación por turno en `scripts/generate-edition.ts`, `/api/cron`, `/api/generate` y auto-catchup al abrir la portada, así que nunca habrá ediciones automáticas duplicadas en el mismo turno.
+
+---
+
+## Personalización rápida (para tu propia copia)
+
+- **Secciones y gustos base:** edita `SECTIONS` y `getDefaultTopicPreferences()` en [`src/lib/profile.ts`](./src/lib/profile.ts) y empareja cada `slug` en `SECTION_SEARCH_PLANS` dentro de [`src/lib/news-generator.ts`](./src/lib/news-generator.ts).
+- **Repositorios vigilados:** añade objetos a `TRACKED_REPOS` en [`src/lib/profile.ts`](./src/lib/profile.ts) (soporta GitHub y Forgejo).
+- **Canales de YouTube favoritos:** es 100% posible añadir seguimiento de canales de YouTube mediante su RSS oficial gratuito (`https://www.youtube.com/feeds/videos.xml?channel_id=...`) + extracción de transcripciones o análisis directo en Gemini; tienes los detalles técnicos y el patrón en [`AGENTS.md`](./AGENTS.md).
+- **Contadores en vivo y logs:** añade burbujas en cabecera siguiendo el patrón de `src/app/api/anyps5` y `src/app/api/portwatch` (helper en `repo-monitor.ts` + ruta API + fetch en `NewspaperApp.tsx`), y consulta cualquier fallo desde el botón **`Logs`** de la app.
+
+---
+
+## Prompt listo para pedirle a Gemini que lo adapte a ti
+
+Si haces una copia del proyecto para otra persona, ábrela en tu editor o agente con Gemini y pídele:
+
+```text
+Lee AGENTS.md y README.md. Quiero personalizar este periódico digital para mí:
+1. Cambia SECTIONS, getDefaultTopicPreferences y SECTION_SEARCH_PLANS para cubrir estos temas: [tus temas, idiomas, RSS favoritos y nivel técnico].
+2. Añade estos repositorios a TRACKED_REPOS: [owner/repo o ninguno].
+3. Añade seguimiento de mis canales de YouTube favoritos mediante su RSS + transcripción (con fallback a descripción si YouTube bloquea la IP): [URLs o channel_id].
+4. Ajusta mis horarios a [HH:MM] y [HH:MM] en zona [Europe/Madrid].
+5. Verifica que `npx tsc --noEmit` y `npm run build` pasen sin errores.
+```
