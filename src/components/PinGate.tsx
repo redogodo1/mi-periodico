@@ -19,7 +19,7 @@ export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
         body: JSON.stringify({ pin }),
       });
       if (!res.ok) {
-        setError("PIN incorrecto. Inténtalo de nuevo.");
+        setError("Frase incorrecta. Inténtalo de nuevo.");
         return;
       }
       onUnlocked();
@@ -48,7 +48,7 @@ export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
         <div className="space-y-1">
           <h1 className="font-editorial text-2xl font-bold">El Diario Personal</h1>
           <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-            Introduce tu PIN privado para abrir tu edición.
+            Introduce tu frase de acceso para abrir tu edición.
           </p>
         </div>
         <div className="relative">
@@ -58,10 +58,10 @@ export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
           />
           <input
             type="password"
-            inputMode="numeric"
+            inputMode="text"
             value={pin}
             onChange={(e) => setPin(e.target.value)}
-            placeholder="PIN de acceso"
+            placeholder="Frase de acceso"
             className="w-full rounded-xl border pl-10 pr-4 py-3 text-sm outline-none"
             style={{
               backgroundColor: "var(--bg-page)",

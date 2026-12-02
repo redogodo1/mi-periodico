@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { pin?: string };
   const ok = await setAuthCookie(body.pin ?? "");
   if (!ok) {
-    return NextResponse.json({ error: "PIN incorrecto" }, { status: 401 });
+    return NextResponse.json({ error: "Frase incorrecta" }, { status: 401 });
   }
   return NextResponse.json({ ok: true });
 }
