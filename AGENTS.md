@@ -29,8 +29,7 @@ npm run dev                 # local server on :3000
 npm run generate -- manual --quick   # generate one edition
 ```
 
-- `npm run lint` is broken: `next lint` no longer exists in Next 16 and ESLint is not installed. Don't rely on it until it is fixed.
-- There is no test suite. Typecheck plus build is the only automated check.
+- There is no test suite or linter. Typecheck plus build is the only automated check; `.github/workflows/ci.yml` runs both on every PR into `main`.
 - `npm run generate` spends real Gemini quota. If `.env.local` has the Supabase vars, it also **writes to the production database**. Without them it writes to `data/local-store.json`. Don't run it to "test" a change unless the user asks.
 - For read-only production checks, use a SELECT-only database role (`auditor`), never the service-role key.
 
@@ -96,6 +95,7 @@ When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and sto
 | `src/components/MarkdownRenderer.tsx` | Hand-written Markdown → React elements. No raw HTML. |
 | `src/components/{PreferencesPanel,LogsModal,PinGate}.tsx` | "Mis Gustos" drawer, logs viewer, passphrase form. |
 | `scripts/generate-edition.ts` | CLI and Actions entry point (full mode). |
+| `.github/workflows/ci.yml` | `npm ci`, `tsc --noEmit` and `build` on every PR into `main`. No secrets: the build doesn't need env vars. |
 | `.github/workflows/daily-editions.yml` | Schedule + `workflow_dispatch` (`morning`, `evening`, `manual`). |
 | `supabase/schema.sql` | Full idempotent schema, pasted by hand into the Supabase SQL editor. |
 | `.agents/skills/` | Project skills (`supabase-postgres-best-practices`). `.claude/skills/` symlinks to them. |
