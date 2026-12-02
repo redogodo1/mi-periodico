@@ -49,6 +49,28 @@ Write commit messages, PRs and Issues in Spanish. Write code identifiers, code c
 
 Never push directly to `main`: each push deploys to production. Never force-push `main`.
 
+### Roles and sessions
+
+Context size is what spends quota, so give each Issue its own session and `/clear` between Issues. Hand work over through GitHub, not through a long chat.
+
+| Role | Who | Output |
+| :--- | :--- | :--- |
+| Plan | Opus in plan mode, for Issues touching auth, the schema, Gemini call counts or multi-user. Sonnet or no plan for small bugs. | A comment on the Issue: files to change, steps, risks, how to check it. |
+| Implement | Sonnet in the main session (edits stay visible). | Commits on the branch and a PR with `Fixes #<n>`. |
+| Review | A different model from the implementer: `/code-review` with Opus, or Gemini in Antigravity. | PR comments. Fix what is confirmed in new commits. |
+| Look up, run checks | Haiku subagents. | Search results, log summaries, `tsc`/`build` output. |
+| Gate | CI on the PR, not a model. | Typecheck and build status. |
+
+When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and stop. When asked to implement an Issue, read the Issue and its plan comment first, and follow the plan; if it turns out wrong, say so in the Issue before changing course.
+
+### Dependencies between Issues
+
+- Use GitHub's native relationships, not text in the body. Mark "blocked by" in the Issue's **Relationships** panel or with `gh issue edit <n> --add-blocked-by <m>`. Group the parts of a large feature as sub-issues of one parent (`gh issue create --parent <n>`).
+- Before starting an Issue, check `gh issue view <n> --json blockedBy`. Don't start it while a blocker is open; pick another one.
+- Find ready work with the search `is:open is:issue -is:blocked`.
+- When a PR merges, `Fixes #<n>` closes the Issue, which unblocks the Issues that depended on it.
+- If two Issues touch the same files, mark one as blocked by the other even when there is no logical dependency. That avoids merge conflicts between the two of you.
+
 ## 4. Repository map
 
 | Path | Responsibility |
