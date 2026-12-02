@@ -882,6 +882,7 @@ export async function generateFullEdition(
               maxCandidates: options.isQuickManual
                 ? Math.min(qObj.maxCandidates ?? 6, 5)
                 : qObj.maxCandidates,
+              skipUrls: seenUrls,
             })
           )
         );
@@ -923,7 +924,7 @@ export async function generateFullEdition(
     if (!options.isQuickManual && totalGatheredCount + reportsToPublish.length < targetMinTotal + 4) {
       const backup = await gatherVerifiedNewsForQuery(
         "tecnologia hardware videojuegos inteligencia artificial ciencia",
-        { mkt: "es-ES", maxAgeDays: 6, maxCandidates: 12 }
+        { mkt: "es-ES", maxAgeDays: 6, maxCandidates: 12, skipUrls: seenUrls }
       );
       const hw = gatheredBySection.get("hardware-pc");
       if (hw) {

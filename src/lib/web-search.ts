@@ -236,6 +236,7 @@ export async function gatherVerifiedNewsForQuery(
     youtubeQuery?: string;
     maxAgeDays?: number;
     maxCandidates?: number;
+    skipUrls?: ReadonlySet<string>;
   } = {}
 ): Promise<GatheredStoryBundle> {
   const mkt = options.mkt ?? "es-ES";
@@ -276,7 +277,9 @@ export async function gatherVerifiedNewsForQuery(
   candidates.sort((a, b) => (Date.parse(b.pubDate || "0") || 0) - (Date.parse(a.pubDate || "0") || 0));
   const uniqueByUrl = Array.from(
     new Map(candidates.map((c) => [c.url, c])).values()
-  ).slice(0, maxCandidates);
+  )
+    .filter((c) => !options.skipUrls?.has(normalizeSourceUrl(c.url)))
+    .slice(0, maxCandidates);
 
   const verifiedPages = await Promise.all(
     uniqueByUrl.map(async (item) => {
