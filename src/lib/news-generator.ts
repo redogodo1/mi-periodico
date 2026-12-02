@@ -934,6 +934,10 @@ export async function generateFullEdition(
       }
     }
 
+    const sectionWeight = (slug: string) =>
+      (gatheredBySection.get(slug)?.plan.baseWeight ?? 1) *
+      (learning.bySection[slug]?.weightMultiplier ?? 1);
+
     const maxWebBudget = Math.max(8, targetMaxTotal - reportsToPublish.length);
     const quotas = new Map<string, number>();
 
@@ -951,15 +955,9 @@ export async function generateFullEdition(
     let assignedTotal = Array.from(quotas.values()).reduce((a, b) => a + b, 0);
 
     if (assignedTotal > maxWebBudget) {
-      const sortedAsc = Array.from(quotas.entries()).sort((a, b) => {
-        const wa =
-          (gatheredBySection.get(a[0])?.plan.baseWeight ?? 1) *
-          (learning.bySection[a[0]]?.weightMultiplier ?? 1);
-        const wb =
-          (gatheredBySection.get(b[0])?.plan.baseWeight ?? 1) *
-          (learning.bySection[b[0]]?.weightMultiplier ?? 1);
-        return wa - wb;
-      });
+      const sortedAsc = Array.from(quotas.entries()).sort(
+        ([a], [b]) => sectionWeight(a) - sectionWeight(b)
+      );
       while (assignedTotal > maxWebBudget) {
         let reduced = false;
         for (const [slug] of sortedAsc) {
@@ -976,15 +974,9 @@ export async function generateFullEdition(
     }
 
     if (assignedTotal < maxWebBudget) {
-      const sortedDesc = Array.from(gatheredBySection.keys()).sort((a, b) => {
-        const wa =
-          (gatheredBySection.get(a)?.plan.baseWeight ?? 1) *
-          (learning.bySection[a]?.weightMultiplier ?? 1);
-        const wb =
-          (gatheredBySection.get(b)?.plan.baseWeight ?? 1) *
-          (learning.bySection[b]?.weightMultiplier ?? 1);
-        return wb - wa;
-      });
+      const sortedDesc = Array.from(gatheredBySection.keys()).sort(
+        (a, b) => sectionWeight(b) - sectionWeight(a)
+      );
       let added = true;
       while (assignedTotal < maxWebBudget && added) {
         added = false;
