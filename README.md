@@ -182,7 +182,7 @@ Edita `.env.local`:
 GEMINI_API_KEY=tu_clave_de_google_ai_studio
 SUPABASE_URL=https://tuproyecto.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=tu_service_role_key_de_supabase
-APP_PIN=1234
+APP_PIN=una_frase_de_al_menos_12_caracteres
 CRON_SECRET=una_cadena_larga_aleatoria
 ```
 
@@ -234,8 +234,8 @@ En tu repo de GitHub → **Settings → Secrets and variables → Actions → Ne
    - `GEMINI_API_KEY`
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
-   - `APP_PIN` *(opcional: candado al entrar con cookie HMAC de 30 días)*
-   - `CRON_SECRET` *(recomendado: firma cookies y protege `/api/cron`)*
+   - `APP_PIN` *(obligatoria en producción, 12 caracteres o más: candado al entrar con cookie HMAC de 30 días)*
+   - `CRON_SECRET` *(obligatoria en producción, 32 bytes o más: firma cookies y protege `/api/cron`)*
 3. Pulsa **Save** y haz **Deploy** (o **Deployments → ... → Redeploy** si añades variables después).
 
 ---
