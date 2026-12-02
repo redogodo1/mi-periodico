@@ -116,82 +116,82 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
 
   try {
     return await withAbortTimeout(7500, async (signal) => {
-    const res = await fetch(parsed.toString(), {
-      method: "GET",
-      redirect: "follow",
-      signal,
-      headers: {
-        "User-Agent": BROWSER_UA,
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
-      },
-    });
+      const res = await fetch(parsed.toString(), {
+        method: "GET",
+        redirect: "follow",
+        signal,
+        headers: {
+          "User-Agent": BROWSER_UA,
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
+        },
+      });
 
-    if (!res.ok || res.status >= 400) {
-      return {
-        ok: false,
-        finalUrl: res.url || rawUrl,
-        title: null,
-        ogImage: null,
-        publishedTime: null,
-        textExcerpt: "",
-      };
-    }
+      if (!res.ok || res.status >= 400) {
+        return {
+          ok: false,
+          finalUrl: res.url || rawUrl,
+          title: null,
+          ogImage: null,
+          publishedTime: null,
+          textExcerpt: "",
+        };
+      }
 
-    const contentType = res.headers.get("content-type") ?? "";
-    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
+      const contentType = res.headers.get("content-type") ?? "";
+      if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
+        return {
+          ok: true,
+          finalUrl: res.url || rawUrl,
+          title: null,
+          ogImage: null,
+          publishedTime: null,
+          textExcerpt: "",
+        };
+      }
+
+      const html = await readTextCapped(res, 256 * 1024);
+      const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+      const pageTitle = titleMatch?.[1]?.replace(/\s+/g, " ").trim() ?? null;
+
+      if (
+        pageTitle &&
+        /^(404|page not found|not found|error 404|página no encontrada)/i.test(pageTitle)
+      ) {
+        return {
+          ok: false,
+          finalUrl: res.url || rawUrl,
+          title: pageTitle,
+          ogImage: null,
+          publishedTime: null,
+          textExcerpt: "",
+        };
+      }
+
+      let ogImage = extractMetaTag(html, [
+        "og:image",
+        "twitter:image",
+        "twitter:image:src",
+      ]);
+      if (ogImage) {
+        try {
+          ogImage = new URL(ogImage, res.url || parsed.toString()).toString();
+        } catch {
+          ogImage = null;
+        }
+      }
+
+      const publishedTime = extractPublishedTime(html);
+      const textExcerpt = extractReadableExcerpt(html, 3400);
+
       return {
         ok: true,
-        finalUrl: res.url || rawUrl,
-        title: null,
-        ogImage: null,
-        publishedTime: null,
-        textExcerpt: "",
-      };
-    }
-
-    const html = await readTextCapped(res, 256 * 1024);
-    const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-    const pageTitle = titleMatch?.[1]?.replace(/\s+/g, " ").trim() ?? null;
-
-    if (
-      pageTitle &&
-      /^(404|page not found|not found|error 404|página no encontrada)/i.test(pageTitle)
-    ) {
-      return {
-        ok: false,
-        finalUrl: res.url || rawUrl,
+        finalUrl: res.url || parsed.toString(),
         title: pageTitle,
-        ogImage: null,
-        publishedTime: null,
-        textExcerpt: "",
+        ogImage,
+        publishedTime,
+        textExcerpt,
       };
-    }
-
-    let ogImage = extractMetaTag(html, [
-      "og:image",
-      "twitter:image",
-      "twitter:image:src",
-    ]);
-    if (ogImage) {
-      try {
-        ogImage = new URL(ogImage, res.url || parsed.toString()).toString();
-      } catch {
-        ogImage = null;
-      }
-    }
-
-    const publishedTime = extractPublishedTime(html);
-    const textExcerpt = extractReadableExcerpt(html, 3400);
-
-    return {
-      ok: true,
-      finalUrl: res.url || parsed.toString(),
-      title: pageTitle,
-      ogImage,
-      publishedTime,
-      textExcerpt,
-    };
     });
   } catch {
     return { ok: false, finalUrl: rawUrl, title: null, ogImage: null, publishedTime: null, textExcerpt: "" };
