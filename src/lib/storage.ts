@@ -156,6 +156,28 @@ export async function listEditions(limit = 14): Promise<Edition[]> {
   return (data ?? []).map(mapEditionRow);
 }
 
+export async function listRecentSourceUrls(editionLimit: number): Promise<string[]> {
+  const editions = await listEditions(editionLimit);
+  if (!editions.length) return [];
+  const ids = new Set(editions.map((e) => e.id));
+
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return readLocalStore()
+      .articles.filter((a) => ids.has(a.editionId))
+      .flatMap((a) => a.sourceLinks.map((l) => l.url));
+  }
+
+  const { data, error } = await sb
+    .from("articles")
+    .select("source_links")
+    .in("edition_id", [...ids]);
+  if (error) throw new Error(`Supabase listRecentSourceUrls error: ${error.message}`);
+  return (data ?? []).flatMap((row) =>
+    Array.isArray(row.source_links) ? row.source_links.map((l: { url: string }) => l.url) : []
+  );
+}
+
 export async function getEditionWithArticles(editionId?: string): Promise<{
   edition: Edition | null;
   articles: Article[];
