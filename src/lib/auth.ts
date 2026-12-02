@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 
 const COOKIE_NAME = "mp_session";
 
-const MIN_PIN_LENGTH = 12;
+const MIN_PIN_LENGTH = 6;
 const DEV_SECRET = "mi-periodico-dev-salt";
 
 export const AUTH_IP_LIMIT = 5;
