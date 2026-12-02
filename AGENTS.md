@@ -98,7 +98,7 @@ When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and sto
 | `scripts/generate-edition.ts` | CLI and Actions entry point (full mode). |
 | `.github/workflows/daily-editions.yml` | Schedule + `workflow_dispatch` (`morning`, `evening`, `manual`). |
 | `supabase/schema.sql` | Full idempotent schema, pasted by hand into the Supabase SQL editor. |
-| `.agents/skills/` | Project skills (`supabase-postgres-best-practices`). `.claude/skills/` symlinks to them. |
+| `.agents/skills/` | Project skills (`supabase-postgres-best-practices`). |
 | `docs/AUDIT.md` | Audit of known problems (Spanish), with evidence and proposed fixes. |
 
 ## 5. Invariants (do not break these)
@@ -138,7 +138,7 @@ When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and sto
 
 ## 6. Database changes
 
-- Before writing SQL, load the `supabase-postgres-best-practices` skill and read the matching files in `.agents/skills/supabase-postgres-best-practices/references/`.
+- Before writing SQL, read `.agents/skills/supabase-postgres-best-practices/SKILL.md` and the matching files in its `references/` folder.
 - Put each schema change in `supabase/migrations/NNN_<descripcion>.sql` (create the folder with the first migration). Make it idempotent (`if not exists`, `add column if not exists`, constraints in `DO` blocks). Also update `supabase/schema.sql` so a fresh install matches.
 - Migrations are applied by hand in the Supabase SQL editor. The PR description must say which file to run, and whether to run it before or after merging.
 - Index every new foreign key column. Prefer `insert ... on conflict` over select-then-insert.
