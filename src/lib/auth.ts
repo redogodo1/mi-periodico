@@ -33,6 +33,10 @@ function signToken(pin: string, secret: string): string {
   return crypto.createHmac("sha256", `${pin}:${secret}`).update("authorized").digest("hex");
 }
 
+export function isAuthMisconfigured(): boolean {
+  return getAuthConfig().status === "misconfigured";
+}
+
 export function isPinEnabled(): boolean {
   return getAuthConfig().status !== "open";
 }

@@ -83,7 +83,7 @@ When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and sto
 | `src/lib/learning.ts` | Turns 1–5 ratings into section weight multipliers (0.55–1.45) and prompt directives. |
 | `src/lib/preference-updater.ts` | Turns "Mis Gustos" free text into `topic_preferences` changes via Gemini. |
 | `src/lib/storage.ts` | All persistence. Supabase when both env vars exist, otherwise `data/local-store.json`. Every function has both branches. |
-| `src/lib/auth.ts` | Optional PIN gate: HMAC cookie `mp_session`, 30 days. |
+| `src/lib/auth.ts` | Passphrase gate, required in production (fails closed): HMAC cookie `mp_session`, 30 days. |
 | `src/lib/types.ts` | Domain types (`Article`, `Edition`, `TopicPreference`, `RepoCheckpoint`, `ArticleSurveyFeedback`, `EditionLogEntry`). |
 | `src/app/page.tsx` | Dynamic server page; passes initial data to `NewspaperApp`. |
 | `src/app/api/generate/route.ts` | Web refresh and auto-catch-up (quick mode, `maxDuration = 60`). |
@@ -93,7 +93,7 @@ When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and sto
 | `src/components/NewspaperApp.tsx` | Main UI (≈700 lines): themes, tabs, edition picker, auto-catch-up, grid, header counters. |
 | `src/components/ArticleModal.tsx` | Article reader, sources, YouTube embeds, 1–5 survey. |
 | `src/components/MarkdownRenderer.tsx` | Hand-written Markdown → React elements. No raw HTML. |
-| `src/components/{PreferencesPanel,LogsModal,PinGate}.tsx` | "Mis Gustos" drawer, logs viewer, PIN form. |
+| `src/components/{PreferencesPanel,LogsModal,PinGate}.tsx` | "Mis Gustos" drawer, logs viewer, passphrase form. |
 | `scripts/generate-edition.ts` | CLI and Actions entry point (full mode). |
 | `.github/workflows/daily-editions.yml` | Schedule + `workflow_dispatch` (`morning`, `evening`, `manual`). |
 | `supabase/schema.sql` | Full idempotent schema, pasted by hand into the Supabase SQL editor. |
@@ -128,7 +128,7 @@ When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and sto
 
 ### Security and data access
 17. There is no `middleware.ts`. Each route under `src/app/api/` must call `isSessionAuthenticated()` itself; a new route without it is public.
-18. Auth fails closed in production: `getAuthConfig()` in `src/lib/auth.ts` denies every route unless `APP_PIN` (12+ characters) and `CRON_SECRET` are both set. Outside production, an unset `APP_PIN` leaves every route open and the cookie uses a dev salt. Set both in Vercel, in Production and Preview.
+18. Auth fails closed in production: `getAuthConfig()` in `src/lib/auth.ts` denies every session-cookie login and check unless `APP_PIN` (12+ characters) and `CRON_SECRET` are both set; `POST /api/auth` then answers 503. The `CRON_SECRET` bearer on `/api/cron` and `/api/generate` and the public counter routes keep working. Outside production, an unset `APP_PIN` leaves every route open and the cookie uses a dev salt. Set both in Vercel, in Production and Preview.
 19. Don't put quota-spending or mutating work behind GET with cookie auth. The cookie is `SameSite=Lax`, so cross-site top-level GETs carry it. `/api/cron` breaks this rule today (GET with cookie auth and `?force=1`); see `docs/AUDIT.md` M10.
 20. The service-role key bypasses RLS. RLS is enabled with no policies on every table, which only blocks the `anon`/`authenticated` roles. Isolation between future journals must be enforced in `storage.ts` queries.
 21. Enable RLS on every new table in the same migration. Otherwise the table is readable through the Supabase Data API.

@@ -19,7 +19,11 @@ export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
         body: JSON.stringify({ pin }),
       });
       if (!res.ok) {
-        setError("Frase incorrecta. Inténtalo de nuevo.");
+        setError(
+          res.status === 503
+            ? "El servidor no está configurado (APP_PIN o CRON_SECRET). Revisa Vercel."
+            : "Frase incorrecta. Inténtalo de nuevo."
+        );
         return;
       }
       onUnlocked();
