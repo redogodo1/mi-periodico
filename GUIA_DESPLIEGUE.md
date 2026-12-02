@@ -24,6 +24,7 @@
    - `GEMINI_API_KEY` = tu clave de IA
    - `SUPABASE_URL` = tu URL de Supabase
    - `SUPABASE_SERVICE_ROLE_KEY` = tu clave `service_role` de Supabase
-   - `APP_PIN` = un PIN numérico (ej. `4829`) para que solo tú puedas entrar
+   - `APP_PIN` = una frase de acceso de 12 caracteres o más (ej. `cafe-lento-azul-9271`) para que solo tú puedas entrar
+   - `CRON_SECRET` = una cadena aleatoria de 32 bytes o más (`openssl rand -hex 32`). Firma la cookie de sesión y protege `/api/cron`. Sin ella, la web no deja entrar a nadie
 4. Pulsa **Deploy**. En ~1 minuto tendrás tu enlace `https://mi-periodico-xxx.vercel.app`.
 5. En tu móvil, abre ese enlace y dale a **"Añadir a pantalla de inicio"** para usarlo como una app.

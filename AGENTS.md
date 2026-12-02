@@ -128,7 +128,7 @@ When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and sto
 
 ### Security and data access
 17. There is no `middleware.ts`. Each route under `src/app/api/` must call `isSessionAuthenticated()` itself; a new route without it is public.
-18. Auth fails open: with `APP_PIN` unset, every route is public. Without `CRON_SECRET`, the cookie is signed with a salt that is public in this repo. Production must set both.
+18. Auth fails closed in production: `getAuthConfig()` in `src/lib/auth.ts` denies every route unless `APP_PIN` (12+ characters) and `CRON_SECRET` are both set. Outside production, an unset `APP_PIN` leaves every route open and the cookie uses a dev salt. Set both in Vercel, in Production and Preview.
 19. Don't put quota-spending or mutating work behind GET with cookie auth. The cookie is `SameSite=Lax`, so cross-site top-level GETs carry it. `/api/cron` breaks this rule today (GET with cookie auth and `?force=1`); see `docs/AUDIT.md` M10.
 20. The service-role key bypasses RLS. RLS is enabled with no policies on every table, which only blocks the `anon`/`authenticated` roles. Isolation between future journals must be enforced in `storage.ts` queries.
 21. Enable RLS on every new table in the same migration. Otherwise the table is readable through the Supabase Data API.
