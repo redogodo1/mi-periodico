@@ -1,0 +1,205 @@
+# AGENTS.md
+
+Guide for AI coding agents (Claude Code, Antigravity/Gemini) working on **El Diario Personal**. Read it fully before changing code. The README describes the product; this file covers how to change it without breaking production.
+
+## 1. What this is
+
+A Next.js 16 (App Router, TypeScript, Tailwind v4) app that writes a personal newspaper twice a day. It gathers news from RSS, Bing News and Google News, verifies each link, watches GitHub/Forgejo repos, and asks Google Gemini to write the articles. Readers rate articles 1–5 and the next editions adapt.
+
+| Piece | Where it runs | Notes |
+| :--- | :--- | :--- |
+| Web app and API routes | Vercel Hobby | Auto-deploys every push to `main` to production. Builds a preview for each branch and PR. |
+| Database | Supabase Postgres, free tier | Accessed only from the server with `SUPABASE_SERVICE_ROLE_KEY`. |
+| Scheduled editions | GitHub Actions (`.github/workflows/daily-editions.yml`) | Triggered on time by two external cron-job.org jobs that call `workflow_dispatch`. |
+| LLM | Gemini free tier, `gemini-3.5-flash-lite` (`GEMINI_MODEL` overrides it) | Free-tier quota is per Google Cloud project, shared by Actions, Vercel and local runs. |
+
+Everything must stay on free tiers. If a change needs a paid plan, say what it costs and ask before doing it.
+
+The GitHub repo is **public**. Never commit `.env*` files, keys, connection strings or personal data. Secrets live only in Vercel env vars, GitHub Actions secrets and the git-ignored `.env.local`.
+
+**Next goal: multi-user.** A passphrase will select a journal, and each journal will have its own sections, tracked repos, preferences and ratings (up to 5 journals). Today the code is single-user. Section 7 and `docs/AUDIT.md` describe the target model. Do not add new single-user assumptions.
+
+## 2. Commands
+
+```bash
+npm ci                      # install exactly what package-lock.json pins
+npx tsc --noEmit            # typecheck (must exit 0)
+npm run build               # production build (must exit 0)
+npm run dev                 # local server on :3000
+npm run generate -- manual --quick   # generate one edition
+```
+
+- `npm run lint` is broken: `next lint` no longer exists in Next 16 and ESLint is not installed. Don't rely on it until it is fixed.
+- There is no test suite. Typecheck plus build is the only automated check.
+- `npm run generate` spends real Gemini quota. If `.env.local` has the Supabase vars, it also **writes to the production database**. Without them it writes to `data/local-store.json`. Don't run it to "test" a change unless the user asks.
+- For read-only production checks, use a SELECT-only database role (`auditor`), never the service-role key.
+
+## 3. How we work (git, PRs, issues)
+
+Two maintainers work on this repo. Follow this flow for every change:
+
+1. Open or pick a GitHub Issue for the change. Issues hold bugs, fixes and features; there is no TODO file.
+2. Create a short branch from `main`: `feat/<tema>`, `fix/<tema>`, `docs/<tema>`, `chore/<tema>`.
+3. Commit small steps. Keep a refactor in its own commit, separate from behaviour changes.
+4. Run `npx tsc --noEmit` and `npm run build` before pushing.
+5. Open a PR into `main` with `Fixes #<n>` in the description. Vercel posts a preview URL on the PR; check the change there.
+6. Squash-merge once the checks are green. Small PRs can be self-merged. Ask the other maintainer to review any PR that touches auth, the database schema, or the number of Gemini calls.
+
+Write commit messages, PRs and Issues in Spanish. Write code identifiers, code comments and this file in English. The UI text is Spanish.
+
+Never push directly to `main`: each push deploys to production. Never force-push `main`.
+
+### Roles and sessions
+
+Context size is what spends quota, so give each Issue its own session and `/clear` between Issues. Hand work over through GitHub, not through a long chat.
+
+| Role | Who | Output |
+| :--- | :--- | :--- |
+| Plan | Opus in plan mode, for Issues touching auth, the schema, Gemini call counts or multi-user. Sonnet or no plan for small bugs. | A comment on the Issue: files to change, steps, risks, how to check it. |
+| Implement | Sonnet in the main session (edits stay visible). | Commits on the branch and a PR with `Fixes #<n>`. |
+| Review | A different model from the implementer: `/code-review` with Opus, or Gemini in Antigravity. | PR comments. Fix what is confirmed in new commits. |
+| Look up, run checks | Haiku subagents. | Search results, log summaries, `tsc`/`build` output. |
+| Gate | CI on the PR, not a model. | Typecheck and build status. |
+
+When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and stop. When asked to implement an Issue, read the Issue and its plan comment first, and follow the plan; if it turns out wrong, say so in the Issue before changing course.
+
+### Dependencies between Issues
+
+- Use GitHub's native relationships, not text in the body. Mark "blocked by" in the Issue's **Relationships** panel or with `gh issue edit <n> --add-blocked-by <m>`. Group the parts of a large feature as sub-issues of one parent (`gh issue create --parent <n>`).
+- Before starting an Issue, check `gh issue view <n> --json blockedBy`. Don't start it while a blocker is open; pick another one.
+- Find ready work with the search `is:open is:issue -is:blocked`.
+- When a PR merges, `Fixes #<n>` closes the Issue, which unblocks the Issues that depended on it.
+- If two Issues touch the same files, mark one as blocked by the other even when there is no logical dependency. That avoids merge conflicts between the two of you.
+
+## 4. Repository map
+
+| Path | Responsibility |
+| :--- | :--- |
+| `src/lib/profile.ts` | Single-user config: `SECTIONS`, `TRACKED_REPOS`, `getDefaultTopicPreferences()`. **Imported by client components, so it ships to the browser. Never put secrets here.** |
+| `src/lib/news-generator.ts` | Edition orchestrator: `SECTION_SEARCH_PLANS`, `getSectionDepthRules()`, `GeminiRpmLimiter`, quota per section, batched Gemini calls, quick/full modes, `edition_logs` writes. |
+| `src/lib/web-search.ts` | Bing News RSS, Google News RSS, plain and keyword-filtered feeds, weekly YouTube search, image isolation per source, `looksOfficialUrl`. |
+| `src/lib/link-verifier.ts` | Fetches each candidate page: HTTP status, text, `og:image`, published date, YouTube oEmbed. Holds `isSafeExternalUrl`. |
+| `src/lib/repo-monitor.ts` | GitHub/Forgejo releases and commits, trivial-commit filter, 72 h recency, header metrics (`fetchAnyPS5LibraryPercent`, `fetchPortWatchVIProgress`). |
+| `src/lib/learning.ts` | Turns 1–5 ratings into section weight multipliers (0.55–1.45) and prompt directives. |
+| `src/lib/preference-updater.ts` | Turns "Mis Gustos" free text into `topic_preferences` changes via Gemini. |
+| `src/lib/storage.ts` | All persistence. Supabase when both env vars exist, otherwise `data/local-store.json`. Every function has both branches. |
+| `src/lib/auth.ts` | Optional PIN gate: HMAC cookie `mp_session`, 30 days. |
+| `src/lib/types.ts` | Domain types (`Article`, `Edition`, `TopicPreference`, `RepoCheckpoint`, `ArticleSurveyFeedback`, `EditionLogEntry`). |
+| `src/app/page.tsx` | Dynamic server page; passes initial data to `NewspaperApp`. |
+| `src/app/api/generate/route.ts` | Web refresh and auto-catch-up (quick mode, `maxDuration = 60`). |
+| `src/app/api/cron/route.ts` | External trigger (GET/POST, `CRON_SECRET` or session cookie; quick mode). |
+| `src/app/api/{edition,article-feedback,logs,preferences,auth}/route.ts` | Read editions, save ratings, read logs, edit preferences, log in/out. |
+| `src/app/api/{anyps5,portwatch}/route.ts` | Live header counters. Public: they have no session check. |
+| `src/components/NewspaperApp.tsx` | Main UI (≈700 lines): themes, tabs, edition picker, auto-catch-up, grid, header counters. |
+| `src/components/ArticleModal.tsx` | Article reader, sources, YouTube embeds, 1–5 survey. |
+| `src/components/MarkdownRenderer.tsx` | Hand-written Markdown → React elements. No raw HTML. |
+| `src/components/{PreferencesPanel,LogsModal,PinGate}.tsx` | "Mis Gustos" drawer, logs viewer, PIN form. |
+| `scripts/generate-edition.ts` | CLI and Actions entry point (full mode). |
+| `.github/workflows/daily-editions.yml` | Schedule + `workflow_dispatch` (`morning`, `evening`, `manual`). |
+| `supabase/schema.sql` | Full idempotent schema, pasted by hand into the Supabase SQL editor. |
+| `.agents/skills/` | Project skills (`supabase-postgres-best-practices`). `.claude/skills/` symlinks to them. |
+| `docs/AUDIT.md` | Audit of known problems (Spanish), with evidence and proposed fixes. |
+
+## 5. Invariants (do not break these)
+
+### Gemini quota
+1. Send every Gemini call through `GeminiRpmLimiter` (11 calls per 62 s). `preference-updater.ts` doesn't use it yet.
+2. The limiter lives in memory, one per `generateFullEdition` call. Two runs at the same time (Actions plus a web refresh, or two lambdas) each get their own window against one shared project quota. Don't add new parallel generation paths.
+3. Call counts: a full edition makes 14–19 calls (repo calls `ceil(repos/3)` plus one per section batch). A quick edition makes 7–8. Section batches get 3 attempts in full mode and 2 in quick mode; the repo batch always gets 3. `edition_logs.steps` ("Redactando en N lotes") counts tasks, not attempts, and retries are not logged.
+4. Unverified: the free-tier limits for `gemini-3.5-flash-lite`. Google's rate-limit page no longer lists them; read the real numbers in the AI Studio dashboard. Limits are per project, and the daily quota resets at midnight Pacific time.
+5. Don't switch models or enable the `googleSearch` grounding tool without checking the quota first. Grounding returns 429 on the free tier.
+
+### Time limits
+6. `/api/generate` and `/api/cron` set `maxDuration = 60` and run quick mode: `targetMaxTotal 25`, `articlesPerBatch 5`, `maxBatches 7`, `concurrency 4`, Gemini timeout 18 s for section batches, soft deadline 43 s. The repo batch (`buildRepoArticlesBatch`) ignores quick mode (26 s, 3 attempts) and can overrun 60 s on its own. The soft deadline is checked only between tasks, and `edition_logs` is written only at the end, so a timeout leaves no log.
+7. The 60 s is a code choice. Vercel Hobby with fluid compute allows up to 300 s (vercel.com/docs/functions/configuring-functions/duration); whether fluid compute is on for this project is unverified. Raise the limit only together with the quick-mode caps, and update this section.
+8. Full mode (`scripts/generate-edition.ts` without `--quick`): `targetMaxTotal 50`, `maxBatches 18`, `concurrency 2`, Gemini timeout 28 s. Real runs take 82–89 s and publish 25–29 articles.
+
+### Editions and slots
+9. Slots are `morning` (06:30 Madrid), `evening` (18:40) and `manual` (any number per day). `edition_date` is the Europe/Madrid calendar date as a Postgres `date`.
+10. `(edition_date, slot)` dedup for `morning`/`evening` is check-then-insert in three places: `scripts/generate-edition.ts`, `src/app/api/cron/route.ts` and `src/app/api/generate/route.ts`. Change the three together. The client auto-catch-up in `NewspaperApp.tsx` only POSTs to `/api/generate` and relies on its check. `/api/cron?force=1` skips the check. No unique index backs it (see `docs/AUDIT.md`).
+11. The schedule (06:30/18:40, Europe/Madrid) is repeated in `daily-editions.yml` (UTC crons plus the `MADRID_HOUR` windows), `NewspaperApp.tsx` (catch-up cut-offs at 06:35/18:45 and header text), `src/app/api/cron/route.ts` (picks the slot from the Madrid hour when `?slot=` is missing) and the two cron-job.org jobs. Section 8C lists the steps.
+
+### Sections and content
+12. Each `slug` in `SECTIONS` needs a matching `sectionSlug` in `SECTION_SEARCH_PLANS`. A section without a plan is skipped silently. Add domain-specific rules to `getSectionDepthRules()`.
+13. `getTopicPreferences()` seeds defaults only when `topic_preferences` is empty. Changing the defaults does not change an existing database.
+14. Keep images isolated per source: `buildArticleMediaFromBundle` must use only `usedSourceIndices`.
+15. Article bodies render through `MarkdownRenderer.tsx` as React text. Never add `dangerouslySetInnerHTML` or a Markdown library that outputs raw HTML without a sanitizer; the text comes from an LLM fed with third-party pages.
+16. `verificationStatus` and `sourceLinks[].isOfficial` are heuristics: the first is free text from the model, the second a substring match. Don't use them for trust or access decisions.
+
+### Security and data access
+17. There is no `middleware.ts`. Each route under `src/app/api/` must call `isSessionAuthenticated()` itself; a new route without it is public.
+18. Auth fails open: with `APP_PIN` unset, every route is public. Without `CRON_SECRET`, the cookie is signed with a salt that is public in this repo. Production must set both.
+19. Don't put quota-spending or mutating work behind GET with cookie auth. The cookie is `SameSite=Lax`, so cross-site top-level GETs carry it. `/api/cron` breaks this rule today (GET with cookie auth and `?force=1`); see `docs/AUDIT.md` M10.
+20. The service-role key bypasses RLS. RLS is enabled with no policies on every table, which only blocks the `anon`/`authenticated` roles. Isolation between future journals must be enforced in `storage.ts` queries.
+21. Enable RLS on every new table in the same migration. Otherwise the table is readable through the Supabase Data API.
+22. `isSafeExternalUrl` and `fetchRssFeed` are not a complete SSRF guard (no DNS check, IPv6 gaps, redirects not re-checked). `fetchJsonSafe` attaches `GITHUB_TOKEN` by URL substring. Never pass user-supplied URLs to them before hardening them.
+23. Any fetch helper must keep its abort timer running until the body is read, and cap the bytes it reads.
+
+## 6. Database changes
+
+- Before writing SQL, load the `supabase-postgres-best-practices` skill and read the matching files in `.agents/skills/supabase-postgres-best-practices/references/`.
+- Put each schema change in `supabase/migrations/NNN_<descripcion>.sql` (create the folder with the first migration). Make it idempotent (`if not exists`, `add column if not exists`, constraints in `DO` blocks). Also update `supabase/schema.sql` so a fresh install matches.
+- Migrations are applied by hand in the Supabase SQL editor. The PR description must say which file to run, and whether to run it before or after merging.
+- Index every new foreign key column. Prefer `insert ... on conflict` over select-then-insert.
+- `article_feedback.article_id` is `text` with no foreign key, so ratings survive when old articles are deleted. Keep it that way when adding retention.
+- Every function in `storage.ts` has a Supabase branch and a local-JSON branch; change both or remove the local one deliberately.
+
+## 7. Multi-user target (not built yet)
+
+Code that blocks multi-user today:
+- No table has an owner column. `topic_preferences.label`, `repo_checkpoints.repo_key` and `article_feedback.article_id` are globally unique.
+- No function in `storage.ts` takes a journal id.
+- `auth.ts` returns a boolean, and the cookie is the same token for every visitor.
+- Sections, search plans, depth rules and tracked repos are code constants, and the client imports them.
+- Learning weights, title dedup and slot dedup read every user's data.
+- One process generates one edition.
+
+Agreed direction:
+- A `journals` table holds name, scrypt salt and hash from `node:crypto`, and `session_version`.
+- Per-journal `sections` and `tracked_repos` tables are seeded from today's constants.
+- `journal_id` goes on every table, with composite unique keys.
+- A partial unique index on `(journal_id, edition_date, slot)` covers `morning`/`evening`.
+- Login attempts are throttled in a Supabase table. In-memory counters don't work on serverless.
+- A separate required `SESSION_SECRET` signs the cookie.
+- Scheduled generation loops over journals sequentially in one Actions process, with one shared limiter.
+- Existing data migrates to the first journal.
+
+`docs/AUDIT.md` has the full proposal and the migration order. Get it confirmed before implementing.
+
+## 8. Playbooks
+
+### A. Change sections, topics or feeds
+1. Edit `SECTIONS`, `TRACKED_REPOS` and `getDefaultTopicPreferences()` in `src/lib/profile.ts`.
+2. Update `SECTION_SEARCH_PLANS` and `getSectionDepthRules()` in `src/lib/news-generator.ts`.
+3. Test each new feed URL for HTTP 200 first; some sites block cloud IPs.
+4. For broad feeds that cover many topics, use `filteredRssFeeds: [{ url, keywords, sourceLabel }]` instead of `extraRssUrls`.
+5. Tell the user to refresh `topic_preferences` in Supabase if the defaults changed (invariant 13).
+
+### B. Add YouTube channel summaries
+1. Read the channel's Atom feed at `https://www.youtube.com/feeds/videos.xml?channel_id=<ID>`. `parseRssItems` only matches `<item>`, so add `<entry>` parsing or a `fetchYouTubeChannelRss` helper.
+2. Fetch transcripts only inside GitHub Actions; YouTube often blocks datacenter IPs. Always fall back to `<media:description>`.
+3. Optionally pass the video URL to Gemini as `fileData`. Count those calls against the quota (section 5).
+4. Attach `{ videoId, title, url }` to `article.youtubeVideos`. `ArticleModal.tsx` embeds it.
+
+### C. Change the publication schedule
+1. In `.github/workflows/daily-editions.yml`, change the UTC cron hours (CET = UTC+1, CEST = UTC+2) and the `MADRID_HOUR` windows.
+2. In `src/components/NewspaperApp.tsx`, change the catch-up cut-offs (`slotStartMins`), the header subtitle and the footer.
+3. In `src/app/api/cron/route.ts`, change the hour-to-slot mapping (`spainHour`).
+4. Tell the user to move both cron-job.org jobs; they fire `workflow_dispatch` 2 minutes before the target time.
+5. GitHub disables `schedule` triggers after 60 days without activity in a public repo. The cron-job.org dispatch is the real trigger.
+
+### D. Add a live header badge
+Follow AnyPS5 and PortWatch:
+1. Add a fetch helper in `repo-monitor.ts` with a timeout of 7 s or less.
+2. Add a route in `src/app/api/<metric>/route.ts`.
+3. Render the badge in `NewspaperApp.tsx`.
+
+Give the route a cache (`revalidate`) or a session check; the two existing ones fetch a third-party site on every request.
+
+## 9. Before you say you're done
+
+1. Run `npx tsc --noEmit` and `npm run build`, and show both exit codes.
+2. If you changed generation, say how many Gemini calls per edition the change adds or removes.
+3. If you changed the schema, include the migration file and say when to run it.
+4. If you added a route, say whether it checks the session.
+5. Update this file when you change something it describes.
