@@ -21,6 +21,25 @@ interface LocalStore {
   feedbackLog: UserFeedbackEntry[];
   articleFeedback: ArticleSurveyFeedback[];
   editionLogs: EditionLogEntry[];
+  authAttempts: Record<string, AuthAttemptEntry>;
+}
+
+interface AuthAttemptEntry {
+  windowStart: string;
+  failures: number;
+  updatedAt: string;
+}
+
+export interface AuthAttemptResult {
+  allowed: boolean;
+  retryAfterSeconds: number;
+}
+
+export interface AuthAttemptLimits {
+  ipLimit: number;
+  ipWindowSeconds: number;
+  globalLimit: number;
+  globalWindowSeconds: number;
 }
 
 const LOCAL_STORE_PATH = path.join(process.cwd(), "data", "local-store.json");
@@ -47,6 +66,7 @@ function readLocalStore(): LocalStore {
         feedbackLog: parsed.feedbackLog ?? [],
         articleFeedback: parsed.articleFeedback ?? [],
         editionLogs: parsed.editionLogs ?? [],
+        authAttempts: parsed.authAttempts ?? {},
       };
     }
   } catch {
@@ -60,6 +80,7 @@ function readLocalStore(): LocalStore {
     feedbackLog: [],
     articleFeedback: [],
     editionLogs: [],
+    authAttempts: {},
   };
 }
 
@@ -741,4 +762,87 @@ export async function listEditionLogs(limit = 30): Promise<EditionLogEntry[]> {
     }
   }
   return logs.slice(0, limit);
+}
+
+const AUTH_ATTEMPT_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+function bumpWindow(
+  entry: AuthAttemptEntry | undefined,
+  now: number,
+  windowSeconds: number,
+  delta: 1 | -1,
+): AuthAttemptEntry {
+  const expired = !entry || Date.parse(entry.windowStart) <= now - windowSeconds * 1000;
+  const iso = new Date(now).toISOString();
+  if (delta === -1) {
+    return { windowStart: entry?.windowStart ?? iso, failures: Math.max((entry?.failures ?? 0) - 1, 0), updatedAt: iso };
+  }
+  return {
+    windowStart: expired ? iso : entry.windowStart,
+    failures: expired ? 1 : entry.failures + 1,
+    updatedAt: iso,
+  };
+}
+
+function retryAfter(entry: AuthAttemptEntry, now: number, windowSeconds: number): number {
+  return Math.max(1, Math.ceil((Date.parse(entry.windowStart) + windowSeconds * 1000 - now) / 1000));
+}
+
+/** Counts a login attempt for the IP bucket and the global bucket. Throws when the store fails. */
+export async function beginAuthAttempt(
+  ipBucket: string,
+  limits: AuthAttemptLimits,
+): Promise<AuthAttemptResult> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    const now = Date.now();
+    for (const [bucket, entry] of Object.entries(store.authAttempts)) {
+      if (Date.parse(entry.updatedAt) < now - AUTH_ATTEMPT_RETENTION_MS) delete store.authAttempts[bucket];
+    }
+    const ip = bumpWindow(store.authAttempts[ipBucket], now, limits.ipWindowSeconds, 1);
+    store.authAttempts[ipBucket] = ip;
+    let result: AuthAttemptResult = { allowed: true, retryAfterSeconds: 0 };
+    if (ip.failures > limits.ipLimit) {
+      result = { allowed: false, retryAfterSeconds: retryAfter(ip, now, limits.ipWindowSeconds) };
+    } else {
+      const global = bumpWindow(store.authAttempts.global, now, limits.globalWindowSeconds, 1);
+      store.authAttempts.global = global;
+      if (global.failures > limits.globalLimit) {
+        result = { allowed: false, retryAfterSeconds: retryAfter(global, now, limits.globalWindowSeconds) };
+      }
+    }
+    writeLocalStore(store);
+    return result;
+  }
+
+  const { data, error } = await sb.rpc("auth_attempt_begin", {
+    p_ip_bucket: ipBucket,
+    p_ip_limit: limits.ipLimit,
+    p_ip_window: `${limits.ipWindowSeconds} seconds`,
+    p_global_limit: limits.globalLimit,
+    p_global_window: `${limits.globalWindowSeconds} seconds`,
+  });
+  if (error) throw new Error(error.message);
+  const row = (data as { allowed: boolean; retry_after_seconds: number }[] | null)?.[0];
+  if (!row) throw new Error("auth_attempt_begin returned no rows");
+  return { allowed: row.allowed, retryAfterSeconds: row.retry_after_seconds };
+}
+
+/** Gives back the attempt of a successful login. Never resets the counters to zero. */
+export async function refundAuthAttempt(ipBucket: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    const now = Date.now();
+    for (const bucket of [ipBucket, "global"]) {
+      if (store.authAttempts[bucket]) {
+        store.authAttempts[bucket] = bumpWindow(store.authAttempts[bucket], now, 0, -1);
+      }
+    }
+    writeLocalStore(store);
+    return;
+  }
+  const { error } = await sb.rpc("auth_attempt_refund", { p_ip_bucket: ipBucket });
+  if (error) throw new Error(error.message);
 }

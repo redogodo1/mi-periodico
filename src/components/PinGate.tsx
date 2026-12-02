@@ -1,12 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Lock, Newspaper } from "lucide-react";
 
 export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [lockedUntil, setLockedUntil] = useState(0);
+
+  useEffect(() => {
+    if (!lockedUntil) return;
+    const timer = setTimeout(() => setLockedUntil(0), Math.max(lockedUntil - Date.now(), 0));
+    return () => clearTimeout(timer);
+  }, [lockedUntil]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -19,11 +26,21 @@ export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
         body: JSON.stringify({ pin }),
       });
       if (!res.ok) {
-        setError(
-          res.status === 503
-            ? "El servidor no está configurado (APP_PIN o CRON_SECRET). Revisa Vercel."
-            : "Frase incorrecta. Inténtalo de nuevo."
-        );
+        const body = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          retryAfterSeconds?: number;
+        };
+        if (res.status === 429) {
+          const seconds = body.retryAfterSeconds ?? (Number(res.headers.get("Retry-After")) || 60);
+          setLockedUntil(Date.now() + seconds * 1000);
+          setError(`Demasiados intentos. Vuelve a probar en ${Math.ceil(seconds / 60)} min.`);
+        } else if (res.status === 503) {
+          setError(
+            body.error ?? "El servidor no está configurado (APP_PIN o CRON_SECRET). Revisa Vercel."
+          );
+        } else {
+          setError("Frase incorrecta. Inténtalo de nuevo.");
+        }
         return;
       }
       onUnlocked();
@@ -78,7 +95,7 @@ export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
         {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
         <button
           type="submit"
-          disabled={loading || !pin.trim()}
+          disabled={loading || !pin.trim() || lockedUntil > 0}
           className="w-full rounded-xl py-3 text-sm font-semibold text-white transition disabled:opacity-50 cursor-pointer"
           style={{ backgroundColor: "var(--accent)" }}
         >
