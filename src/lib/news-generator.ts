@@ -7,6 +7,7 @@ import {
   buildArticleMediaFromBundle,
   formatSpainShortDate,
   gatherVerifiedNewsForQuery,
+  normalizeSourceUrl,
   type GatheredSource,
   type GatheredStoryBundle,
 } from "./web-search";
@@ -16,6 +17,7 @@ import {
   getTopicPreferences,
   listArticleFeedback,
   listEditions,
+  listRecentSourceUrls,
   listFeedbackLog,
   saveEditionLog,
   saveEditionWithArticles,
@@ -773,12 +775,13 @@ export async function generateFullEdition(
       `Inicio generación (${slot}, modo=${options.isQuickManual ? "rápido-web" : "completo"}, origen=${logSource})`
     );
 
-    const [prefs, checkpoints, recentEditions, feedbackLog, surveyFeedbacks] = await Promise.all([
+    const [prefs, checkpoints, recentEditions, feedbackLog, surveyFeedbacks, recentUrls] = await Promise.all([
       getTopicPreferences(),
       getRepoCheckpoints(),
       listEditions(4),
       listFeedbackLog(8),
       listArticleFeedback(80),
+      listRecentSourceUrls(8),
     ]);
 
     const learning = buildEditorialLearningProfile(surveyFeedbacks);
@@ -851,7 +854,7 @@ export async function generateFullEdition(
       { plan: SectionSearchPlan; sources: GatheredSource[]; youtubeVideos: GatheredStoryBundle["youtubeVideos"] }
     >();
 
-    const seenUrls = new Set<string>();
+    const seenUrls = new Set<string>(recentUrls.map(normalizeSourceUrl));
     const seenTitles: string[] = [...recentTitles];
 
     await Promise.all(
@@ -891,7 +894,7 @@ export async function generateFullEdition(
             if (!ytAll.some((v) => v.videoId === vid.videoId)) ytAll.push(vid);
           }
           for (const src of b.sources) {
-            const cleanUrl = src.url.split("#")[0];
+            const cleanUrl = normalizeSourceUrl(src.url);
             if (seenUrls.has(cleanUrl)) continue;
             if (seenTitles.some((t) => areTitlesSimilar(t, src.title))) continue;
             seenUrls.add(cleanUrl);
@@ -925,8 +928,9 @@ export async function generateFullEdition(
       const hw = gatheredBySection.get("hardware-pc");
       if (hw) {
         for (const src of backup.sources) {
-          if (!seenUrls.has(src.url) && !seenTitles.some((t) => areTitlesSimilar(t, src.title))) {
-            seenUrls.add(src.url);
+          const cleanUrl = normalizeSourceUrl(src.url);
+          if (!seenUrls.has(cleanUrl) && !seenTitles.some((t) => areTitlesSimilar(t, src.title))) {
+            seenUrls.add(cleanUrl);
             seenTitles.push(src.title);
             hw.sources.push(src);
           }

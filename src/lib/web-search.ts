@@ -56,6 +56,19 @@ function unwrapBingNewsUrl(rawLink: string): string {
   return rawLink;
 }
 
+export function normalizeSourceUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    u.hash = "";
+    for (const key of Array.from(u.searchParams.keys())) {
+      if (key.toLowerCase().startsWith("utm_")) u.searchParams.delete(key);
+    }
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 export function isDateFresh(rawDate: string | null | undefined, maxAgeDays: number): boolean {
   if (!rawDate) return false;
   const ts = Date.parse(rawDate);
