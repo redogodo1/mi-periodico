@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Clock,
   ExternalLink,
@@ -17,12 +17,20 @@ import {
   Terminal,
 } from "lucide-react";
 import { SECTIONS } from "@/lib/profile";
-import type { Article, Edition, ThemeMode } from "@/lib/types";
+import type { Article } from "@/lib/types";
 import { ArticleModal, VerificationBadge } from "./ArticleModal";
 import { LogsModal } from "./LogsModal";
 import { PreferencesPanel } from "./PreferencesPanel";
 import { PinGate } from "./PinGate";
-import { apiFetch, UNAUTHORIZED_EVENT } from "@/lib/client-fetch";
+import { UNAUTHORIZED_EVENT } from "@/lib/client-fetch";
+import type { Edition } from "@/lib/types";
+import type { InitialData } from "./newspaper/types";
+import { useTheme } from "./newspaper/useTheme";
+import { useEditions } from "./newspaper/useEditions";
+import { useArticleLikes } from "./newspaper/useArticleLikes";
+import { useHeaderMetrics } from "./newspaper/useHeaderMetrics";
+import { useGenerateNow } from "./newspaper/useGenerateNow";
+import { useAutoCatchUp } from "./newspaper/useAutoCatchUp";
 
 function formatEditionDropdownLabel(ed: Edition): string {
   const slotPrefix =
@@ -56,15 +64,6 @@ function formatEditionExactHour(ed: Edition): string {
   }).format(new Date(ts));
 }
 
-interface InitialData {
-  authenticated: boolean;
-  editions: Edition[];
-  edition: Edition | null;
-  articles: Article[];
-  anyps5Percent: number | null;
-  portwatchPercent?: number | null;
-  portwatchLeader?: string | null;
-}
 
 function LikeButton({ liked, onToggle }: { liked: boolean; onToggle: () => void }) {
   return (
@@ -86,119 +85,20 @@ function LikeButton({ liked, onToggle }: { liked: boolean; onToggle: () => void 
 
 export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [authenticated, setAuthenticated] = useState(initial.authenticated);
-  const [editions, setEditions] = useState<Edition[]>(initial.editions);
-  const [currentEdition, setCurrentEdition] = useState<Edition | null>(initial.edition);
-  const [articles, setArticles] = useState<Article[]>(initial.articles);
   const [anyps5Percent, setAnyps5Percent] = useState<number | null>(initial.anyps5Percent);
-  const [portwatchPercent, setPortwatchPercent] = useState<number | null>(
-    initial.portwatchPercent ?? null
-  );
-  const [portwatchLeader, setPortwatchLeader] = useState<string | null>(
-    initial.portwatchLeader ?? null
-  );
-
-  const [theme, setTheme] = useState<ThemeMode>("warm");
   const [selectedSection, setSelectedSection] = useState<string>("all");
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
-  const [generating, setGenerating] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
-  const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
-  const pendingLikesRef = useRef<Set<string>>(new Set());
-  const touchedLikesRef = useRef<Set<string>>(new Set());
 
-  // Restore saved theme on mount
-  useEffect(() => {
-    const saved = localStorage.getItem("mp_theme") as ThemeMode | null;
-    const chosen: ThemeMode =
-      saved === "light" || saved === "warm" || saved === "dark" ? saved : "warm";
-    setTheme(chosen);
-    document.documentElement.dataset.theme = chosen;
-  }, []);
-
-  const changeTheme = (next: ThemeMode) => {
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem("mp_theme", next);
-  };
-
-  const loadEdition = useCallback(async (editionId?: string) => {
-    const url = editionId ? `/api/edition?editionId=${encodeURIComponent(editionId)}` : "/api/edition";
-    const res = await apiFetch<{
-      editions?: Edition[];
-      edition?: Edition | null;
-      articles?: Article[];
-      anyps5?: { percent?: number | null };
-    }>(url);
-    if (!res.ok) {
-      if (res.status !== 401) setStatusError(`No se pudo cargar la edición. ${res.error}`);
-      return;
-    }
-    const data = res.data;
-    setEditions(data.editions ?? []);
-    setCurrentEdition(data.edition ?? null);
-    setArticles(data.articles ?? []);
-    if (data.anyps5?.percent !== null && data.anyps5?.percent !== undefined) {
-      setAnyps5Percent(data.anyps5.percent);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!authenticated || articles.length === 0) return;
-    let cancelled = false;
-    // hearts tapped while this GET is in flight keep their on-screen state
-    touchedLikesRef.current = new Set();
-    const ids = articles.map((a) => a.id).join(",");
-    apiFetch<{ liked?: string[] }>(`/api/article-like?ids=${encodeURIComponent(ids)}`).then((res) => {
-      if (cancelled || !res.ok) return;
-      setLikedIds((prev) => {
-        const next = new Set(res.data.liked ?? []);
-        for (const id of touchedLikesRef.current) {
-          if (prev.has(id)) next.add(id);
-          else next.delete(id);
-        }
-        return next;
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [authenticated, articles]);
-
-  const toggleLike = useCallback(
-    async (art: Article) => {
-      // one request per heart at a time, so two quick taps can't reach the server out of order
-      if (pendingLikesRef.current.has(art.id)) return;
-      pendingLikesRef.current.add(art.id);
-      touchedLikesRef.current.add(art.id);
-      const liked = !likedIds.has(art.id);
-      const apply = (value: boolean) =>
-        setLikedIds((prev) => {
-          const next = new Set(prev);
-          if (value) next.add(art.id);
-          else next.delete(art.id);
-          return next;
-        });
-      apply(liked);
-      const res = await apiFetch<{ ok: boolean }>("/api/article-like", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          articleId: art.id,
-          sectionSlug: art.sectionSlug,
-          articleTitle: art.title,
-          liked,
-        }),
-      });
-      pendingLikesRef.current.delete(art.id);
-      if (!res.ok) {
-        apply(!liked);
-        if (res.status !== 401) setStatusError(`No se pudo guardar el me gusta. ${res.error}`);
-      }
-    },
-    [likedIds]
+  const { theme, changeTheme } = useTheme();
+  const { editions, currentEdition, articles, loadEdition } = useEditions(
+    initial,
+    setAnyps5Percent,
+    setStatusError
   );
+  const { likedIds, toggleLike } = useArticleLikes(authenticated, articles, setStatusError);
 
   useEffect(() => {
     const onUnauthorized = () => setAuthenticated(false);
@@ -206,95 +106,13 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, []);
 
-  // Fetch live AnyPS5 and PortWatch VI percentages in background on mount
-  useEffect(() => {
-    if (!authenticated) return;
-    fetch("/api/anyps5")
-      .then((r) => r.json())
-      .then((data) => {
-        if (typeof data.percent === "number") setAnyps5Percent(data.percent);
-      })
-      .catch(() => {});
-    fetch("/api/portwatch")
-      .then((r) => r.json())
-      .then((data) => {
-        if (typeof data.percent === "number") setPortwatchPercent(data.percent);
-        if (typeof data.leader === "string") setPortwatchLeader(data.leader);
-      })
-      .catch(() => {});
-  }, [authenticated]);
-
-  const handleGenerateNow = useCallback(async (slot: "manual" | "morning" | "evening" = "manual") => {
-    if (generating) return;
-    setGenerating(true);
-    setStatusError(null);
-    try {
-      const res = await apiFetch<unknown>("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slot }),
-      });
-      if (!res.ok) {
-        if (res.status !== 401) setStatusError(res.error);
-        return;
-      }
-      await loadEdition();
-    } finally {
-      setGenerating(false);
-    }
-  }, [generating, loadEdition]);
-
-  // Auto-catchup: if user opens the app after 06:35 or 18:45 and today's scheduled slot wasn't published yet
-  // (e.g. GitHub Actions queue delay), automatically generate it once in ~19s (60-min cooldown, so an empty or failed run doesn't burn Gemini quota on every open tab).
-  useEffect(() => {
-    if (!authenticated || generating) return;
-    const now = new Date();
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Europe/Madrid",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).formatToParts(now);
-    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
-    const today = `${get("year")}-${get("month")}-${get("day")}`;
-    const mins = Number(get("hour")) * 60 + Number(get("minute"));
-
-    let expectedSlot: "morning" | "evening" | null = null;
-    let slotStartMins = 0;
-    if (mins >= 6 * 60 + 35 && mins < 18 * 60 + 40) {
-      expectedSlot = "morning";
-      slotStartMins = 6 * 60 + 30;
-    } else if (mins >= 18 * 60 + 45) {
-      expectedSlot = "evening";
-      slotStartMins = 18 * 60 + 40;
-    }
-    if (!expectedSlot) return;
-
-    const alreadyHasSlotToday = editions.some((e) => {
-      if (e.editionDate !== today) return false;
-      if (e.slot === expectedSlot) return true;
-      const eParts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Europe/Madrid",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      }).formatToParts(new Date(e.createdAt));
-      const eh = Number(eParts.find((p) => p.type === "hour")?.value ?? "0");
-      const em = Number(eParts.find((p) => p.type === "minute")?.value ?? "0");
-      return eh * 60 + em >= slotStartMins;
-    });
-    if (alreadyHasSlotToday) return;
-
-    const cooldownKey = `mp_autocatchup_${today}_${expectedSlot}`;
-    const lastAttempt = Number(localStorage.getItem(cooldownKey) ?? "0");
-    if (Date.now() - lastAttempt < 60 * 60 * 1000) return;
-
-    localStorage.setItem(cooldownKey, String(Date.now()));
-    void handleGenerateNow(expectedSlot);
-  }, [authenticated, editions, generating, handleGenerateNow]);
+  const { portwatchPercent, portwatchLeader } = useHeaderMetrics(
+    initial,
+    authenticated,
+    setAnyps5Percent
+  );
+  const { generating, handleGenerateNow } = useGenerateNow(loadEdition, setStatusError);
+  useAutoCatchUp(authenticated, editions, generating, handleGenerateNow);
 
   const filteredArticles = useMemo(() => {
     if (selectedSection === "all") return articles;
