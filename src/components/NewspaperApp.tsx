@@ -167,7 +167,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   }, [generating, loadEdition]);
 
   // Auto-catchup: if user opens the app after 06:35 or 18:45 and today's scheduled slot wasn't published yet
-  // (e.g. GitHub Actions queue delay), automatically generate it once in ~19s (15-min cooldown).
+  // (e.g. GitHub Actions queue delay), automatically generate it once in ~19s (60-min cooldown, so an empty or failed run doesn't burn Gemini quota on every open tab).
   useEffect(() => {
     if (!authenticated || generating) return;
     const now = new Date();
@@ -212,7 +212,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
 
     const cooldownKey = `mp_autocatchup_${today}_${expectedSlot}`;
     const lastAttempt = Number(localStorage.getItem(cooldownKey) ?? "0");
-    if (Date.now() - lastAttempt < 15 * 60 * 1000) return;
+    if (Date.now() - lastAttempt < 60 * 60 * 1000) return;
 
     localStorage.setItem(cooldownKey, String(Date.now()));
     void handleGenerateNow(expectedSlot);
