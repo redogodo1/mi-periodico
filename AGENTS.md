@@ -91,6 +91,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/lib/news-generator.ts` | Edition orchestrator: `SECTION_SEARCH_PLANS`, `getSectionDepthRules()`, `GeminiRpmLimiter`, quota per section, batched Gemini calls, quick/full modes, `edition_logs` writes. |
 | `src/lib/web-search.ts` | Bing News RSS, Google News RSS, plain and keyword-filtered feeds, weekly YouTube search, image isolation per source, `looksOfficialUrl`. |
 | `src/lib/link-verifier.ts` | Fetches each candidate page: HTTP status, text, `og:image`, published date, YouTube oEmbed. Holds `isSafeExternalUrl`. |
+| `src/lib/html-entities.ts` | `decodeHtmlEntities`: named and numeric entities to plain text. Used by `web-search.ts` and `link-verifier.ts`. |
 | `src/lib/http.ts` | `withAbortTimeout` (timer lives until the body is read) and `readTextCapped` (byte cap). Use them for every third-party fetch that reads a body. |
 | `src/lib/repo-monitor.ts` | GitHub/Forgejo releases and commits, trivial-commit filter, 72 h recency, header metrics (`fetchAnyPS5LibraryPercent`, `fetchPortWatchVIProgress`). |
 | `src/lib/learning.ts` | Turns 1–5 ratings into section weight multipliers (0.55–1.45) and prompt directives. |

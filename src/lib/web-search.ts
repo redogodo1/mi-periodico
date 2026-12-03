@@ -1,3 +1,4 @@
+import { decodeHtmlEntities } from "./html-entities";
 import { readTextCapped } from "./http";
 import { verifyImageUrl, verifyWebPage, verifyYouTubeVideo } from "./link-verifier";
 import type { InlineImage, SourceLink, YouTubeVideo } from "./types";
@@ -32,13 +33,9 @@ const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 function decodeXmlEntities(str: string): string {
-  return str
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+  const unwrapped = str.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  // RSS feeds escape HTML text inside XML ("&amp;#243;"), which needs two passes.
+  return decodeHtmlEntities(decodeHtmlEntities(unwrapped))
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
