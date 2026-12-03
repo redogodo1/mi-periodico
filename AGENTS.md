@@ -68,13 +68,13 @@ When asked to plan, write the plan to the Issue (`gh issue comment <n>`) and sto
 The main session sets up each worktree and passes these rules in the subagent's prompt.
 
 1. If the Issue has a plan step, start the implementer only after the plan comment is posted.
-2. Create the worktree with `git worktree add .claude/worktrees/<branch> -b <branch> main`, then run `npm ci` inside it. Don't link `node_modules` from the main checkout: Turbopack can't resolve `next` through it and `npm run build` fails.
+2. Create the worktree with `git worktree add .claude/worktrees/<branch> -b <branch> origin/main`. If another worktree has the same `package-lock.json`, copy its `node_modules` as hardlinks with `cp -al <other>/node_modules .claude/worktrees/<branch>/` (about 3 s); otherwise run `npm ci` (15–75 s). Don't symlink `node_modules`: Turbopack can't resolve `next` through a symlink and `npm run build` fails. Hardlinked files are shared, so never edit files inside `node_modules` by hand.
 3. The subagent reads this file and `gh issue view <n> --comments`, follows the plan, and reports deviations instead of commenting on GitHub.
 4. The subagent never runs `npm run generate`, never pushes, and never comments on Issues or PRs.
-5. It commits small steps in Spanish and runs `npx tsc --noEmit` and `npm run build` in the worktree.
-6. It reports in at most 6 lines: branch, commits, both exit codes, deviations from the plan, and any migration file.
-7. The main session reruns both checks, reviews the branch, pushes, and opens the PR with `Fixes #<n>`.
-8. After the merge, remove the worktree with `git worktree remove .claude/worktrees/<branch>`.
+5. It commits small steps in Spanish and runs `npx tsc --noEmit` in the worktree. It skips `npm run build`, which CI runs on the PR, unless the change touches `next.config.ts`, route segment config (`revalidate`, `dynamic`, `maxDuration`) or `src/app/` pages.
+6. It reports in at most 6 lines: branch, commits, the exit codes of the checks it ran, deviations from the plan, and any migration file.
+7. The main session reviews the branch, pushes, and opens the PR with `Fixes #<n>`. It doesn't rerun the checks; CI is the gate, and a red CI gets a fix commit.
+8. After the merge, reuse the worktree for the next branch (`git -C <worktree> switch -c <new-branch> origin/main`, then `npm ci` only if `package-lock.json` changed), or remove it with `git worktree remove .claude/worktrees/<branch>`.
 
 ### Dependencies between Issues
 
@@ -216,7 +216,7 @@ Give the route a cache (`export const revalidate = 300`) or a session check, as 
 
 ## 9. Before you say you're done
 
-1. Run `npx tsc --noEmit` and `npm run build`, and show both exit codes.
+1. Run `npx tsc --noEmit` and show its exit code. Run `npm run build` too when step 5 of the implementer rules asks for it; otherwise CI's build on the PR is the check.
 2. If you changed generation, say how many Gemini calls per edition the change adds or removes.
 3. If you changed the schema, include the migration file and say when to run it.
 4. If you added a route, say whether it checks the session.
