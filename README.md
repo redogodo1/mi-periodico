@@ -158,7 +158,7 @@ mi-periodico/
 
 ## Requisitos previos (100% gratuitos)
 
-1. **Node.js 22** (`.nvmrc`; lo usan CI y el workflow de ediciones) y `npm`
+1. **Node.js 26** (`.nvmrc` y `engines`; es la versión de Vercel, CI y el workflow de ediciones) y `npm`
 2. **Cuenta de GitHub**. Este repositorio es público, así que nunca subas `.env*`, claves ni datos personales; tu copia puede ser pública o privada
 3. **Proyecto en [Supabase](https://supabase.com/)** (capa gratuita)
 4. **API Key gratuita de [Google AI Studio](https://aistudio.google.com/)** (`gemini-3.5-flash-lite`)
