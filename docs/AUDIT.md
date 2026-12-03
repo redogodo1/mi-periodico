@@ -58,7 +58,7 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 
 ## Prioridad media
 
-- **M1. Ediciones duplicadas en el mismo turno.** La comprobación de turno es "leer y luego insertar" en tres sitios, y no hay índice único. El workflow tampoco tiene grupo `concurrency`. Ya existen dos ediciones `evening` del 2026-12-01; se crearon antes del commit 08e9b4d, pero la carrera entre Actions y el auto-catch-up sigue siendo posible durante los 80–90 s que tarda una generación.
+- **M1. (Resuelto en #7) Ediciones duplicadas en el mismo turno.** La comprobación de turno es "leer y luego insertar" en tres sitios, y no hay índice único. El workflow tampoco tiene grupo `concurrency`. Ya existen dos ediciones `evening` del 2026-12-01; se crearon antes del commit 08e9b4d, pero la carrera entre Actions y el auto-catch-up sigue siendo posible durante los 80–90 s que tarda una generación.
   - Arreglo: borrar el duplicado y crear `unique index ... on editions (edition_date, slot) where slot in ('morning','evening')`. Tratar el error 23505 como "ya publicada" y añadir `concurrency` al workflow.
 - **M2. No hay CI ni protección de `main`, y `npm run lint` está roto.** `next lint` ya no existe en Next 16 y ESLint no está instalado. Cada push a `main` va directo a producción.
   - Arreglo: un `ci.yml` en `pull_request` que ejecute `npm ci`, `tsc --noEmit` y `build`. Después, un ruleset en `main` que exija PR y ese check; es gratis en repos públicos. Instalar ESLint con `eslint-config-next`, o quitar el script.

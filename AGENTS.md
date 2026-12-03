@@ -98,7 +98,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/lib/preference-updater.ts` | Turns "Mis Gustos" free text into `topic_preferences` changes via Gemini. |
 | `src/lib/storage.ts` | All persistence. Supabase when both env vars exist, otherwise `data/local-store.json`. In production, missing env vars throw instead of using the local file. Supabase errors throw; there are no fallbacks to `user_feedback_log`. Every function has both branches. Includes the login throttle (`beginAuthAttempt`, `refundAuthAttempt`). |
 | `src/lib/auth.ts` | Passphrase gate, required in production (fails closed): HMAC cookie `mp_session`, 30 days. `getClientIpBucket()` builds the hashed per-IP bucket for the login throttle. |
-| `supabase/migrations/` | Numbered idempotent SQL migrations (`001_auth_attempts.sql`: login throttle table and functions), applied by hand. |
+| `supabase/migrations/` | Numbered idempotent SQL migrations (`001_auth_attempts.sql`: login throttle table and functions; `002_editions_slot_unique.sql`: unique index on morning/evening slots), applied by hand. |
 | `src/lib/types.ts` | Domain types (`Article`, `Edition`, `TopicPreference`, `RepoCheckpoint`, `ArticleSurveyFeedback`, `EditionLogEntry`). |
 | `src/app/page.tsx` | Dynamic server page; passes initial data to `NewspaperApp`. |
 | `src/app/api/generate/route.ts` | Web refresh, auto-catch-up and external triggers with `Authorization: Bearer <CRON_SECRET>` (quick mode, `maxDuration = 60`). |
@@ -130,8 +130,8 @@ The main session sets up each worktree and passes these rules in the subagent's 
 8. Full mode (`scripts/generate-edition.ts` without `--quick`): `targetMaxTotal 50`, `maxBatches 18`, `concurrency 2`, Gemini timeout 28 s. Real runs take 82–89 s and publish 25–29 articles.
 
 ### Editions and slots
-9. Slots are `morning` (06:30 Madrid), `evening` (18:40) and `manual` (any number per day). `edition_date` is the Europe/Madrid calendar date as a Postgres `date`.
-10. `(edition_date, slot)` dedup for `morning`/`evening` is check-then-insert in two places: `scripts/generate-edition.ts` and `src/app/api/generate/route.ts`. Change both together. The client auto-catch-up in `NewspaperApp.tsx` only POSTs to `/api/generate` and relies on its check. No unique index backs it (see `docs/AUDIT.md`).
+9. Slots are `morning` (06:30 Madrid), `evening` (18:40) and `manual` (any number per day). `edition_date` is the Europe/Madrid calendar date as a Postgres `date`. For `morning`/`evening` it is the date when the run started, so a run that crosses midnight keeps the date it was launched for; `manual` uses the date when it finished.
+10. `(edition_date, slot)` dedup for `morning`/`evening` is a check before generating in two places, `scripts/generate-edition.ts` and `src/app/api/generate/route.ts`, backed by the partial unique index `uq_editions_scheduled_slot` (`002_editions_slot_unique.sql`). `saveEditionWithArticles` turns Postgres 23505 (and the same case in the local JSON) into `EditionSlotTakenError`; both places treat it as "already published" (the script exits 0, the route answers 200 with `skipped: true`). Change both together. The client auto-catch-up in `NewspaperApp.tsx` only POSTs to `/api/generate` and relies on its check. A losing run still spends its Gemini calls. `daily-editions.yml` has a `concurrency` group so Actions runs go one after another.
 11. The schedule (06:30/18:40, Europe/Madrid) is repeated in `daily-editions.yml` (UTC crons plus the `MADRID_HOUR` windows), `NewspaperApp.tsx` (catch-up cut-offs at 06:35/18:45 and header text) and the two cron-job.org jobs. Section 8C lists the steps.
 
 ### Sections and content
