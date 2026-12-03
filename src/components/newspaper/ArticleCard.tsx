@@ -13,8 +13,17 @@ interface ArticleCardProps {
 export function ArticleCard({ article, liked, onOpen, onToggleLike }: ArticleCardProps) {
   return (
     <article
+      role="button"
+      tabIndex={0}
       onClick={onOpen}
-      className="group cursor-pointer flex flex-col overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md"
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      className="group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] flex flex-col overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md"
       style={{
         backgroundColor: "var(--bg-surface)",
         borderColor: "var(--border-color)",

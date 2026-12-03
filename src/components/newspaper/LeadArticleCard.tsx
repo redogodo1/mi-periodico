@@ -13,8 +13,17 @@ interface LeadArticleCardProps {
 export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadArticleCardProps) {
   return (
     <article
+      role="button"
+      tabIndex={0}
       onClick={onOpen}
-      className="group cursor-pointer overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md grid md:grid-cols-12"
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      className="group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md grid md:grid-cols-12"
       style={{
         backgroundColor: "var(--bg-surface)",
         borderColor: "var(--border-color)",
