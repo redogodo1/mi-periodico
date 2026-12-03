@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Check, GitBranch, Loader2, Plus, Send, SlidersHorizontal, VolumeX, X } from "lucide-react";
 import { SECTIONS, TRACKED_REPOS } from "@/lib/profile";
 import { apiFetch } from "@/lib/client-fetch";
+import { useDialog } from "./useDialog";
 import type { TopicPreference, UserFeedbackEntry } from "@/lib/types";
 
 interface PreferencesResponse {
@@ -32,6 +33,8 @@ export function PreferencesPanel({
   const [submitting, setSubmitting] = useState(false);
   const [replyBanner, setReplyBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  const dialogRef = useDialog<HTMLDivElement>(open, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -111,6 +114,11 @@ export function PreferencesPanel({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="prefs-panel-title"
+        tabIndex={-1}
         className="w-full max-w-2xl h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto sm:rounded-2xl border shadow-2xl p-4 sm:p-6 space-y-6"
         style={{
           backgroundColor: "var(--bg-surface)",
@@ -122,7 +130,7 @@ export function PreferencesPanel({
         <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: "var(--border-color)" }}>
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="w-5 h-5" style={{ color: "var(--accent)" }} />
-            <h2 className="font-editorial text-xl font-bold">Tus gustos y temas</h2>
+            <h2 id="prefs-panel-title" className="font-editorial text-xl font-bold">Tus gustos y temas</h2>
           </div>
           <button
             onClick={onClose}

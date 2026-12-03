@@ -17,6 +17,7 @@ import {
 import { apiFetch } from "@/lib/client-fetch";
 import type { Article, ArticleSurveyFeedback, VerificationStatus } from "@/lib/types";
 import { ArticleBodyWithImages } from "./MarkdownRenderer";
+import { useDialog } from "./useDialog";
 
 export function VerificationBadge({ status }: { status: VerificationStatus }) {
   const styles: Record<
@@ -78,18 +79,7 @@ export function ArticleModal({
   const [surveyStatusMsg, setSurveyStatusMsg] = useState<string | null>(null);
   const surveyRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!article) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [article, onClose]);
+  const dialogRef = useDialog<HTMLElement>(article !== null, onClose);
 
   useEffect(() => {
     if (!article) return;
@@ -181,6 +171,11 @@ export function ArticleModal({
       onClick={onClose}
     >
       <article
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="article-modal-title"
+        tabIndex={-1}
         className="relative w-full max-w-3xl min-h-screen sm:min-h-0 sm:rounded-2xl border shadow-2xl overflow-hidden"
         style={{
           backgroundColor: "var(--bg-surface)",
@@ -219,7 +214,7 @@ export function ArticleModal({
         <div className="p-4 sm:p-8 space-y-6">
           {/* Header */}
           <header className="space-y-3">
-            <h1 className="font-editorial text-2xl sm:text-4xl font-bold leading-tight tracking-tight">
+            <h1 id="article-modal-title" className="font-editorial text-2xl sm:text-4xl font-bold leading-tight tracking-tight">
               {article.title}
             </h1>
             <p

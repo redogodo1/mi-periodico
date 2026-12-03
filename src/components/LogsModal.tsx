@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { apiFetch } from "@/lib/client-fetch";
+import { useDialog } from "./useDialog";
 import type { EditionLogEntry } from "@/lib/types";
 
 function formatSpainStamp(iso: string): string {
@@ -51,6 +52,8 @@ export function LogsModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const dialogRef = useDialog<HTMLDivElement>(open, onClose);
+
   const fetchLogs = () => {
     setLoading(true);
     setError(null);
@@ -78,6 +81,11 @@ export function LogsModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="logs-modal-title"
+        tabIndex={-1}
         className="w-full max-w-3xl h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto sm:rounded-2xl border shadow-2xl p-4 sm:p-6 space-y-5"
         style={{
           backgroundColor: "var(--bg-surface)",
@@ -93,7 +101,7 @@ export function LogsModal({
           <div className="flex items-center gap-2">
             <Terminal className="w-5 h-5" style={{ color: "var(--accent)" }} />
             <div>
-              <h2 className="font-editorial text-xl font-bold">Logs de ediciones</h2>
+              <h2 id="logs-modal-title" className="font-editorial text-xl font-bold">Logs de ediciones</h2>
               <p className="text-xs" style={{ color: "var(--text-muted)" }}>
                 Registro real de cada generación (hora exacta de publicación, duración, lotes y errores)
               </p>
