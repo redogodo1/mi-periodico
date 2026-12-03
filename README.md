@@ -111,8 +111,8 @@ flowchart TB
 3. **Cupo dinámico de hasta 50 noticias con redistribución automática:**  
    Las ediciones completas (GitHub Actions) reparten dinámicamente el cupo, con un tope de **50 noticias** (las ediciones reales salen con unas **25–29**): si una sección como Voleibol tiene 0–1 noticias ese día, su espacio se reasigna automáticamente a las secciones con más actualidad técnica contrastada y mejor puntuación en encuestas.
 
-4. **Modo rápido `< 45s` para no chocar con el timeout de 60s de Vercel:**  
-   Al pulsar *«Actualizar edición ahora»* desde la web, se ejecuta un modo optimizado (`maxCandidates: 5`, hasta `7` lotes con concurrencia `4` y límite preventivo a los `43s`), completando una edición en ~19–30s para no sufrir cortes `504` de Vercel.
+4. **Modo rápido con límites de tiempo por debajo del `maxDuration` de 300s de Vercel:**  
+   Al pulsar *«Actualizar edición ahora»* desde la web, se ejecuta un modo optimizado (`maxCandidates: 5`, hasta `7` lotes con concurrencia `4` y límite preventivo a los `255s`; los lotes dejan de llamar a Gemini a los `240s`), completando una edición en ~19–30s sin sufrir cortes `504` de Vercel.
 
 5. **Triple red de seguridad para publicaciones periódicas (06:30 y 18:40 España):**  
    - **GitHub Actions** ([`.github/workflows/daily-editions.yml`](./.github/workflows/daily-editions.yml)): ventanas amplias (`06–11` mañana y `18–23` tarde en `Europe/Madrid`) + minutos impares para absorber retrasos habituales de la cola gratuita de GitHub, con deduplicación en base de datos para no repetir turno.

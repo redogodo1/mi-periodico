@@ -344,6 +344,11 @@ function parseJsonLoose<T>(rawText: string | null | undefined): T | null {
 
 const MIN_GEMINI_WINDOW_MS = 6000;
 
+// Quick mode runs under maxDuration 300 (src/app/api/generate/route.ts). The Gemini deadline leaves
+// room for the ~13 s repo link verification plus the save; the soft deadline stops new batches.
+const QUICK_GEMINI_DEADLINE_MS = 240_000;
+const QUICK_SOFT_DEADLINE_MS = 255_000;
+
 async function generateJsonWithGemini<T>(
   ai: GoogleGenAI,
   limiter: GeminiRpmLimiter,
@@ -649,7 +654,9 @@ async function draftChunkFromSources(
   recentFeedback: string[],
   learning: EditorialLearningProfile,
   todaySpain: string,
-  quickMode = false
+  quickMode = false,
+  deadlineMs?: number,
+  onDeadline?: () => void
 ): Promise<Array<Omit<Article, "id" | "editionId" | "publishedAt">>> {
   if (!sources.length || targetCount <= 0) return [];
 
@@ -722,13 +729,17 @@ Devuelve SOLO JSON válido:
   ]
 }`;
 
+  const deadlineState = { deadlineHit: false };
   const parsed = await generateJsonWithGemini<{ articles: DraftFromChunk[] }>(
     ai,
     limiter,
     prompt,
     quickMode ? 18000 : 28000,
-    quickMode ? 2 : 3
+    quickMode ? 2 : 3,
+    deadlineMs,
+    deadlineState
   );
+  if (deadlineState.deadlineHit) onDeadline?.();
   if (!parsed?.articles || !Array.isArray(parsed.articles)) return [];
 
   const out: Array<Omit<Article, "id" | "editionId" | "publishedAt">> = [];
@@ -817,8 +828,8 @@ export async function generateFullEdition(
 
     const ai = new GoogleGenAI({ apiKey });
     const limiter = new GeminiRpmLimiter(11, 62000);
-    const softDeadlineMs = options.isQuickManual ? runStartedMs + 43000 : undefined;
-    const geminiDeadlineMs = options.isQuickManual ? runStartedMs + 38000 : undefined;
+    const softDeadlineMs = options.isQuickManual ? runStartedMs + QUICK_SOFT_DEADLINE_MS : undefined;
+    const geminiDeadlineMs = options.isQuickManual ? runStartedMs + QUICK_GEMINI_DEADLINE_MS : undefined;
     const now = new Date();
     const spainDate = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Europe/Madrid",
@@ -1063,6 +1074,7 @@ export async function generateFullEdition(
 
     let hitSoftDeadline = false;
     let hitRepoDeadline = false;
+    let hitSectionDeadline = false;
     const articlesPerBatch = options.isQuickManual ? 5 : 4;
     const maxBatches = options.isQuickManual ? 7 : 18;
     const concurrency = options.isQuickManual ? 4 : 2;
@@ -1076,7 +1088,7 @@ export async function generateFullEdition(
           deadlineMs: geminiDeadlineMs,
           onDeadline: (skippedChunks) => {
             hitRepoDeadline = true;
-            logStep(`Aviso: ${skippedChunks} trozo(s) de repos sin redactar por límite de tiempo (38s).`);
+            logStep(`Aviso: ${skippedChunks} trozo(s) de repos sin redactar por límite de tiempo (${QUICK_GEMINI_DEADLINE_MS / 1000}s).`);
           },
         })
       );
@@ -1110,7 +1122,11 @@ export async function generateFullEdition(
               recentFeedback,
               learning,
               spainLabel,
-              Boolean(options.isQuickManual)
+              Boolean(options.isQuickManual),
+              geminiDeadlineMs,
+              () => {
+                hitSectionDeadline = true;
+              }
             )
           );
         }
@@ -1145,7 +1161,7 @@ export async function generateFullEdition(
       }
     );
     if (hitSoftDeadline) {
-      logStep("Aviso: límite preventivo de tiempo (43s) alcanzado en modo web; guardando lotes completados.");
+      logStep(`Aviso: límite preventivo de tiempo (${QUICK_SOFT_DEADLINE_MS / 1000}s) alcanzado en modo web; guardando lotes completados.`);
     }
 
     const allDrafted = nestedResults.filter(Array.isArray).flat();
@@ -1210,7 +1226,7 @@ export async function generateFullEdition(
       editionId: saved.edition.id,
       slot,
       source: logSource,
-      status: hitSoftDeadline || hitRepoDeadline ? "partial" : "success",
+      status: hitSoftDeadline || hitRepoDeadline || hitSectionDeadline ? "partial" : "success",
       startedAt: startedAtIso,
       finishedAt: new Date().toISOString(),
       durationMs: Date.now() - runStartedMs,
@@ -1218,7 +1234,8 @@ export async function generateFullEdition(
       repoUpdates: repoArticles.length,
       webArticles: webArticles.length,
       steps,
-      errorMessage: hitSoftDeadline || hitRepoDeadline ? "Guardada parcialmente antes del límite de 60s de Vercel" : null,
+      errorMessage: hitSoftDeadline || hitRepoDeadline || hitSectionDeadline
+        ? "Guardada parcialmente antes del límite de tiempo del modo rápido" : null,
     }).catch((logErr) => console.warn("Error guardando log de edición:", logErr));
 
     return {
