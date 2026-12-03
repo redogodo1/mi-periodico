@@ -796,3 +796,145 @@ export async function refundAuthAttempt(ipBucket: string): Promise<void> {
   const { error } = await sb.rpc("auth_attempt_refund", { p_ip_bucket: ipBucket });
   if (error) throw new Error(error.message);
 }
+
+const EDITION_LOG_RETENTION_DAYS = 30;
+const PRUNE_CHUNK_SIZE = 100;
+
+function madridDateMinusDays(days: number): string {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const [y, m, d] = today.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d - days)).toISOString().slice(0, 10);
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+export interface PruneResult {
+  cutoffDate: string;
+  editions: Array<{ id: string; editionDate: string; slot: string }>;
+  articlesDeleted: number;
+  editionLogsDeleted: number;
+  dryRun: boolean;
+}
+
+/**
+ * Deletes editions (and their articles) older than `keepDays` Madrid days, today included,
+ * and edition logs older than 30 days. The `keepLatest` newest editions are never deleted.
+ * Leaves article_feedback and every other table untouched.
+ */
+export async function pruneOldEditions({
+  keepDays = 14,
+  keepLatest = 14,
+  dryRun = true,
+}: { keepDays?: number; keepLatest?: number; dryRun?: boolean } = {}): Promise<PruneResult> {
+  const cutoffDate = madridDateMinusDays(keepDays - 1);
+  const logCutoff = new Date(
+    Date.now() - EDITION_LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000
+  ).toISOString();
+  const protectedIds = new Set((await listEditions(keepLatest)).map((e) => e.id));
+  const sb = getSupabaseClient();
+
+  if (!sb) {
+    const store = readLocalStore();
+    const doomed = store.editions.filter(
+      (e) => e.editionDate < cutoffDate && !protectedIds.has(e.id)
+    );
+    const doomedIds = new Set(doomed.map((e) => e.id));
+    const doomedArticles = store.articles.filter((a) => doomedIds.has(a.editionId));
+    const doomedLogs = store.editionLogs.filter((l) => l.finishedAt < logCutoff);
+    if (!dryRun) {
+      store.editions = store.editions.filter((e) => !doomedIds.has(e.id));
+      store.articles = store.articles.filter((a) => !doomedIds.has(a.editionId));
+      store.editionLogs = store.editionLogs
+        .filter((l) => l.finishedAt >= logCutoff)
+        .map((l) => (l.editionId && doomedIds.has(l.editionId) ? { ...l, editionId: null } : l));
+      writeLocalStore(store);
+    }
+    return {
+      cutoffDate,
+      editions: doomed.map((e) => ({ id: e.id, editionDate: e.editionDate, slot: e.slot })),
+      articlesDeleted: doomedArticles.length,
+      editionLogsDeleted: doomedLogs.length,
+      dryRun,
+    };
+  }
+
+  const { data: oldRows, error: oldError } = await sb
+    .from("editions")
+    .select("id, edition_date, slot")
+    .lt("edition_date", cutoffDate);
+  if (oldError) throw new Error(`Supabase pruneOldEditions error: ${oldError.message}`);
+  const editions = (oldRows ?? [])
+    .filter((r) => !protectedIds.has(String(r.id)))
+    .map((r) => ({
+      id: String(r.id),
+      editionDate: String(r.edition_date),
+      slot: String(r.slot),
+    }));
+
+  let articlesDeleted = 0;
+  for (const ids of chunk(
+    editions.map((e) => e.id),
+    PRUNE_CHUNK_SIZE
+  )) {
+    if (dryRun) {
+      const { count, error } = await sb
+        .from("articles")
+        .select("id", { count: "exact", head: true })
+        .in("edition_id", ids);
+      if (error) throw new Error(`Supabase pruneOldEditions error: ${error.message}`);
+      articlesDeleted += count ?? 0;
+      continue;
+    }
+    const { error: logError } = await sb
+      .from("edition_logs")
+      .update({ edition_id: null })
+      .in("edition_id", ids);
+    if (logError) throw new Error(`Supabase pruneOldEditions error: ${logError.message}`);
+    const { count, error: articleError } = await sb
+      .from("articles")
+      .delete({ count: "exact" })
+      .in("edition_id", ids);
+    if (articleError) throw new Error(`Supabase pruneOldEditions error: ${articleError.message}`);
+    articlesDeleted += count ?? 0;
+    const { error: editionError } = await sb.from("editions").delete().in("id", ids);
+    if (editionError) throw new Error(`Supabase pruneOldEditions error: ${editionError.message}`);
+  }
+
+  let editionLogsDeleted = 0;
+  if (dryRun) {
+    const { count, error } = await sb
+      .from("edition_logs")
+      .select("id", { count: "exact", head: true })
+      .lt("finished_at", logCutoff);
+    if (error) throw new Error(`Supabase pruneOldEditions error: ${error.message}`);
+    editionLogsDeleted = count ?? 0;
+  } else {
+    const { count, error } = await sb
+      .from("edition_logs")
+      .delete({ count: "exact" })
+      .lt("finished_at", logCutoff);
+    if (error) throw new Error(`Supabase pruneOldEditions error: ${error.message}`);
+    editionLogsDeleted = count ?? 0;
+  }
+
+  return { cutoffDate, editions, articlesDeleted, editionLogsDeleted, dryRun };
+}
+
+export async function countArticleFeedback(): Promise<number> {
+  const sb = getSupabaseClient();
+  if (!sb) return readLocalStore().articleFeedback.length;
+  const { count, error } = await sb
+    .from("article_feedback")
+    .select("article_id", { count: "exact", head: true });
+  if (error) throw new Error(`Supabase countArticleFeedback error: ${error.message}`);
+  return count ?? 0;
+}

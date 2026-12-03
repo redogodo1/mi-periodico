@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "generate": "tsx scripts/generate-edition.ts"
+    "generate": "tsx scripts/generate-edition.ts",
+    "prune": "tsx scripts/prune-editions.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
