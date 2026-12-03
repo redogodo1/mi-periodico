@@ -251,6 +251,7 @@ export async function saveEditionWithArticles(
   editionInput: Omit<Edition, "id" | "createdAt">,
   articlesInput: Array<Omit<Article, "id" | "editionId" | "publishedAt">>
 ): Promise<{ edition: Edition; articles: Article[] }> {
+  if (!articlesInput.length) throw new Error("saveEditionWithArticles: refusing to save an edition without articles");
   const now = new Date().toISOString();
   const sb = getSupabaseClient();
 
@@ -306,7 +307,6 @@ export async function saveEditionWithArticles(
   }
 
   const edition = mapEditionRow(edRow);
-  if (!articlesInput.length) return { edition, articles: [] };
 
   const rowsToInsert = articlesInput.map((a) => ({
     edition_id: edition.id,
@@ -330,7 +330,11 @@ export async function saveEditionWithArticles(
     .from("articles")
     .insert(rowsToInsert)
     .select("*");
-  if (artError) throw new Error(`Supabase saveArticles error: ${artError.message}`);
+  if (artError) {
+    // Deleting by the id we just inserted can't remove an edition another process saved.
+    await sb.from("editions").delete().eq("id", edition.id);
+    throw new Error(`Supabase saveArticles error: ${artError.message}`);
+  }
   return { edition, articles: (artRows ?? []).map(mapArticleRow) };
 }
 

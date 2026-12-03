@@ -29,6 +29,7 @@ import type {
   Edition,
   EditionLogEntry,
   EditionSlot,
+  RepoCheckpoint,
   SectionDefinition,
   TopicPreference,
   VerificationStatus,
@@ -865,6 +866,7 @@ export async function generateFullEdition(
 
     const nowMs = Date.now();
     const reportsToPublish: RepoUpdateReport[] = [];
+    const checkpointsToSave: RepoCheckpoint[] = [];
     for (const report of reports) {
       const latestActivityTs = Date.parse(
         report.latestRelease?.publishedAt || report.meaningfulCommits[0]?.date || ""
@@ -875,7 +877,7 @@ export async function generateFullEdition(
       if (report.hasMeaningfulUpdate || (isRecent72h && missingInLatestEdition)) {
         reportsToPublish.push(report);
       }
-      await saveRepoCheckpoint({
+      checkpointsToSave.push({
         repoKey: report.config.repoKey,
         platform: report.config.platform,
         owner: report.config.owner,
@@ -1173,6 +1175,10 @@ export async function generateFullEdition(
         ? "Edición Tarde"
         : "Edición Manual";
 
+    if (!allArticles.length) {
+      throw new Error("Gemini no devolvió ningún artículo; no se guarda una edición vacía");
+    }
+
     const topHeadline = allArticles[0]?.title ?? "Resumen personalizado del día";
 
     const saved = await saveEditionWithArticles(
@@ -1188,6 +1194,12 @@ export async function generateFullEdition(
       },
       allArticles
     );
+
+    for (const checkpoint of checkpointsToSave) {
+      await saveRepoCheckpoint(checkpoint).catch((cpErr) =>
+        console.warn("Error guardando checkpoint de repo:", cpErr)
+      );
+    }
 
     logStep(
       `Edición publicada: ${saved.articles.length} artículos (${repoArticles.length} repos, ${webArticles.length} web) a las ${actualSpainTime}`
