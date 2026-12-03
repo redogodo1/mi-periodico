@@ -91,7 +91,7 @@ export function EditionBar({
       <button
         onClick={() => onGenerate()}
         disabled={generating}
-        className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-white transition disabled:opacity-60 cursor-pointer"
+        className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-[var(--on-accent)] transition disabled:opacity-60 cursor-pointer"
         style={{ backgroundColor: "var(--accent)" }}
       >
         {generating ? (

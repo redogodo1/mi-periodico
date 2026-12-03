@@ -96,7 +96,7 @@ export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
         <button
           type="submit"
           disabled={loading || !pin.trim() || lockedUntil > 0}
-          className="w-full rounded-xl py-3 text-sm font-semibold text-white transition disabled:opacity-50 cursor-pointer"
+          className="w-full rounded-xl py-3 text-sm font-semibold text-[var(--on-accent)] transition disabled:opacity-50 cursor-pointer"
           style={{ backgroundColor: "var(--accent)" }}
         >
           {loading ? "Comprobando..." : "Entrar al periódico"}

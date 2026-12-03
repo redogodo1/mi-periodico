@@ -51,7 +51,16 @@ export function ArticleCard({ article, liked, onOpen, onToggleLike }: ArticleCar
             <VerificationBadge status={article.verificationStatus} />
           </div>
           <h3 className="font-editorial text-lg sm:text-xl font-bold leading-snug group-hover:underline">
-            {article.title}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen();
+              }}
+              className="m-0 border-0 bg-transparent p-0 text-left font-[inherit] text-inherit cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            >
+              {article.title}
+            </button>
           </h3>
           <p className="text-sm line-clamp-3 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             {article.subtitle}

@@ -10,6 +10,7 @@
   --text-muted: #64748b;
   --border-color: #e2e8f0;
   --accent: #b91c1c;
+  --on-accent: #ffffff;
   --accent-soft: #fee2e2;
   --accent-text: #991b1b;
   --bubble-bg: #0f172a;
@@ -25,6 +26,7 @@
   --text-muted: #786754;
   --border-color: #dfd1b8;
   --accent: #9a3412;
+  --on-accent: #ffffff;
   --accent-soft: #f5dec9;
   --accent-text: #7c2d12;
   --bubble-bg: #2c2218;
@@ -40,6 +42,7 @@
   --text-muted: #76879b;
   --border-color: #263244;
   --accent: #f59e0b;
+  --on-accent: #131a24; /* 8.14:1 on --accent */
   --accent-soft: rgba(245, 158, 11, 0.16);
   --accent-text: #fbbf24;
   --bubble-bg: #1e293b;
