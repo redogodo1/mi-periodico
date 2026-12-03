@@ -13,17 +13,8 @@ interface LeadArticleCardProps {
 export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadArticleCardProps) {
   return (
     <article
-      role="button"
-      tabIndex={0}
       onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      className="group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md grid md:grid-cols-12"
+      className="group cursor-pointer overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md grid md:grid-cols-12"
       style={{
         backgroundColor: "var(--bg-surface)",
         borderColor: "var(--border-color)",
@@ -72,7 +63,16 @@ export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadAr
             )}
           </div>
           <h2 className="font-editorial text-2xl sm:text-3xl font-bold leading-tight group-hover:underline">
-            {article.title}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen();
+              }}
+              className="m-0 border-0 bg-transparent p-0 text-left font-[inherit] text-inherit cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            >
+              {article.title}
+            </button>
           </h2>
           <p className="text-sm sm:text-base leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             {article.subtitle}
