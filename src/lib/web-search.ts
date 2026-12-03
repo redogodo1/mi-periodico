@@ -34,6 +34,7 @@ const BROWSER_UA =
 
 function decodeXmlEntities(str: string): string {
   const unwrapped = str.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  // RSS feeds escape HTML text inside XML ("&amp;#243;"), which needs two passes.
   return decodeHtmlEntities(decodeHtmlEntities(unwrapped))
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
