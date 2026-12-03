@@ -39,7 +39,8 @@
   --text-secondary: #9fb0c3;
   --text-muted: #76879b;
   --border-color: #263244;
-  --accent: #f59e0b;
+  /* White text on this accent: 4.52:1 (the old #f59e0b gave 2.15:1). Same hue, 38 degrees. */
+  --accent: #a46a07;
   --accent-soft: rgba(245, 158, 11, 0.16);
   --accent-text: #fbbf24;
   --bubble-bg: #1e293b;
