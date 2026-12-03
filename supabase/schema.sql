@@ -13,6 +13,11 @@ create table if not exists editions (
 
 create index if not exists idx_editions_created_at on editions (created_at desc);
 
+-- One morning/evening edition per Madrid date; 'manual' editions can repeat.
+create unique index if not exists uq_editions_scheduled_slot
+  on editions (edition_date, slot)
+  where slot in ('morning', 'evening');
+
 create table if not exists articles (
   id uuid primary key default gen_random_uuid(),
   edition_id uuid not null references editions(id) on delete cascade,

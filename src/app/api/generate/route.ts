@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSessionAuthenticated } from "@/lib/auth";
 import { generateFullEdition } from "@/lib/news-generator";
-import { listEditions } from "@/lib/storage";
+import { EditionSlotTakenError, listEditions } from "@/lib/storage";
 import type { EditionSlot } from "@/lib/types";
 
 export const maxDuration = 60;
@@ -52,6 +52,17 @@ export async function POST(req: NextRequest) {
       stats: result.stats,
     });
   } catch (err) {
+    if (err instanceof EditionSlotTakenError) {
+      const edition = (await listEditions(8)).find(
+        (e) => e.editionDate === err.editionDate && e.slot === err.slot
+      );
+      return NextResponse.json({
+        ok: true,
+        skipped: true,
+        edition,
+        reason: `Ya existe edición "${err.slot}" para ${err.editionDate}`,
+      });
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Error generando edición" },
       { status: 500 }
