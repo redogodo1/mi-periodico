@@ -88,7 +88,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 
 | Path | Responsibility |
 | :--- | :--- |
-| `src/lib/profile.ts` | Single-user config: `SECTIONS`, `TRACKED_REPOS`, `getDefaultTopicPreferences()`. **Imported by client components, so it ships to the browser. Never put secrets here.** |
+| `src/lib/profile.ts` | Single-user config: `SECTIONS`, `DEFAULT_TRACKED_REPOS` (seed for the local JSON store only), `getDefaultTopicPreferences()`. **Imported by client components, so it ships to the browser. Never put secrets here.** |
 | `src/lib/gemini-limiter.ts` | `GeminiRpmLimiter`, the sliding-window limiter shared by every Gemini caller. |
 | `src/lib/news-generator.ts` | Edition orchestrator: `SECTION_SEARCH_PLANS`, `getSectionDepthRules()`, quota per section, batched Gemini calls, quick/full modes, `edition_logs` writes. |
 | `src/lib/web-search.ts` | Bing News RSS, Google News RSS, plain and keyword-filtered feeds, weekly YouTube search, image isolation per source, `looksOfficialUrl`. |
@@ -96,16 +96,17 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/lib/html-entities.ts` | `decodeHtmlEntities`: named and numeric entities to plain text. Used by `web-search.ts` and `link-verifier.ts`. |
 | `src/lib/http.ts` | `withAbortTimeout` (timer lives until the body is read) and `readTextCapped` (byte cap). Use them for every third-party fetch that reads a body. |
 | `src/lib/client-fetch.ts` | `apiFetch` for client components calling our own `/api` routes: checks `res.ok`, parses JSON only on success, and a 401 fires `UNAUTHORIZED_EVENT` so `NewspaperApp` shows the PinGate. Use it instead of raw `fetch`, except for the public counters. |
-| `src/lib/repo-monitor.ts` | GitHub/Forgejo releases and commits, trivial-commit filter, 72 h recency, header metrics (`fetchAnyPS5LibraryPercent`, `fetchPortWatchVIProgress`). |
+| `src/lib/repo-monitor.ts` | Reads the watched repos with `getTrackedRepos()`. `resolveTrackedRepo(url)` validates a repo link through the API (SSRF-guarded fetch). GitHub/Forgejo releases and commits, trivial-commit filter, 72 h recency, header metrics (`fetchAnyPS5LibraryPercent`, `fetchPortWatchVIProgress`). |
 | `src/lib/learning.ts` | Turns 1–5 ratings and likes into section weight multipliers (0.55–1.45) and prompt directives. Depth directives need at least `MIN_RATINGS_FOR_DIRECTIVES` (3) ratings in the section. Likes (last 14 days, passed in by the caller with the per-section article counts) add a bonus to the multiplier: `(sectionRate / averageRate - 1) * 0.2`, floored at 0 and capped at +0.25, where rate is likes divided by articles published. The 4 newest likes per section join the "liked" titles of the prompt, and nothing changes until there are 3 likes in total. Likes never touch depth or novelty. |
 | `src/lib/preference-updater.ts` | Turns "Mis Gustos" free text into `topic_preferences` changes via Gemini. |
 | `src/lib/storage.ts` | All persistence. Supabase when both env vars exist, otherwise `data/local-store.json`. In production, missing env vars throw instead of using the local file. Supabase errors throw; there are no fallbacks to `user_feedback_log`. Every function has both branches. Includes the login throttle (`beginAuthAttempt`, `refundAuthAttempt`). |
 | `src/lib/auth.ts` | Passphrase gate, required in production (fails closed): HMAC cookie `mp_session`, 30 days. `getClientIpBucket()` builds the hashed per-IP bucket for the login throttle. |
-| `supabase/migrations/` | Numbered idempotent SQL migrations (`001_auth_attempts.sql`: login throttle table and functions; `002_editions_slot_unique.sql`: unique index on morning/evening slots; `003_revoke_anon_privileges.sql`: no privileges for `anon`/`authenticated` in `public`, now and by default; `004_article_likes.sql`: `article_likes` table), applied by hand. |
+| `supabase/migrations/` | Numbered idempotent SQL migrations (`001_auth_attempts.sql`: login throttle table and functions; `002_editions_slot_unique.sql`: unique index on morning/evening slots; `003_revoke_anon_privileges.sql`: no privileges for `anon`/`authenticated` in `public`, now and by default; `004_article_likes.sql`: `article_likes` table; `005_tracked_repos.sql`: editable `tracked_repos` table, seeded with the original six), applied by hand. |
 | `src/lib/types.ts` | Domain types (`Article`, `Edition`, `TopicPreference`, `RepoCheckpoint`, `ArticleSurveyFeedback`, `EditionLogEntry`). |
 | `src/app/page.tsx` | Dynamic server page; passes initial data to `NewspaperApp`. |
 | `src/app/api/generate/route.ts` | Web refresh, auto-catch-up and external triggers with `Authorization: Bearer <CRON_SECRET>` (quick mode, `maxDuration = 300`). |
-| `src/app/api/{edition,article-feedback,article-like,logs,preferences,auth}/route.ts` | Read editions, save ratings, like/unlike articles (`GET ?ids=` max 100, `POST` validated with zod), read logs, edit preferences, log in/out. |
+| `src/app/api/{edition,article-feedback,article-like,logs,preferences,auth}/route.ts` | Read editions, save ratings, like/unlike articles (`GET ?ids=` max 100, `POST` validated with zod), read logs, edit preferences (including `DELETE` of a topic), log in/out. |
+| `src/app/api/repos/route.ts` | Session-checked `GET`/`POST {url}`/`DELETE {repoKey}` for the watched repos. Supabase never re-seeds an empty `tracked_repos`; the migration seeds it. |
 | `src/app/api/{anyps5,portwatch}/route.ts` | Header counters, cached 5 min (`revalidate = 300`). Public: they have no session check. `page.tsx` does not fetch PortWatch; the client does. |
 | `src/components/NewspaperApp.tsx` | Main UI composition: owns the auth, section, modal and error state and wires the pieces below. |
 | `src/components/newspaper/` | Pieces of the main UI. Hooks: `useTheme`, `useEditions` (edition loading), `useArticleLikes` (likes with the `pendingLikesRef`/`touchedLikesRef` race guards), `useHeaderMetrics` (AnyPS5 and PortWatch counters), `useGenerateNow`, `useAutoCatchUp`. Components: `Header` (masthead, counters, theme switcher), `SectionFilterBar`, `EditionBar`, `EmptyState`, `LeadArticleCard`, `ArticleCard`, `LikeButton`. `types.ts` holds `InitialData`. |
@@ -190,7 +191,7 @@ Agreed direction:
 ## 8. Playbooks
 
 ### A. Change sections, topics or feeds
-1. Edit `SECTIONS`, `TRACKED_REPOS` and `getDefaultTopicPreferences()` in `src/lib/profile.ts`.
+1. Edit `SECTIONS` and `getDefaultTopicPreferences()` in `src/lib/profile.ts`.
 2. Update `SECTION_SEARCH_PLANS` and `getSectionDepthRules()` in `src/lib/news-generator.ts`.
 3. Test each new feed URL for HTTP 200 first; some sites block cloud IPs.
 4. For broad feeds that cover many topics, use `filteredRssFeeds: [{ url, keywords, sourceLabel }]` instead of `extraRssUrls`.

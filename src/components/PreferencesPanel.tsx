@@ -2,15 +2,19 @@
 
 import React, { useEffect, useState } from "react";
 import { Check, GitBranch, Loader2, Plus, Send, SlidersHorizontal, VolumeX, X } from "lucide-react";
-import { SECTIONS, TRACKED_REPOS } from "@/lib/profile";
+import { SECTIONS } from "@/lib/profile";
 import { apiFetch } from "@/lib/client-fetch";
 import { useDialog } from "./useDialog";
-import type { TopicPreference, UserFeedbackEntry } from "@/lib/types";
+import type { TopicPreference, TrackedRepoConfig, UserFeedbackEntry } from "@/lib/types";
 
 interface PreferencesResponse {
   topics?: TopicPreference[];
   feedback?: UserFeedbackEntry[];
   replyMessage?: string;
+}
+
+interface ReposResponse {
+  repos?: TrackedRepoConfig[];
 }
 
 interface SurveyProfileResponse {
@@ -28,6 +32,9 @@ export function PreferencesPanel({
   const [feedback, setFeedback] = useState<UserFeedbackEntry[]>([]);
   const [learnedLines, setLearnedLines] = useState<string[]>([]);
   const [learnedTotal, setLearnedTotal] = useState(0);
+  const [repos, setRepos] = useState<TrackedRepoConfig[]>([]);
+  const [repoUrl, setRepoUrl] = useState("");
+  const [addingRepo, setAddingRepo] = useState(false);
   const [instruction, setInstruction] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -43,13 +50,19 @@ export function PreferencesPanel({
     Promise.all([
       apiFetch<PreferencesResponse>("/api/preferences"),
       apiFetch<SurveyProfileResponse>("/api/article-feedback"),
+      apiFetch<ReposResponse>("/api/repos"),
     ])
-      .then(([prefs, survey]) => {
+      .then(([prefs, survey, repoList]) => {
         if (prefs.ok) {
           if (Array.isArray(prefs.data.topics)) setTopics(prefs.data.topics);
           if (Array.isArray(prefs.data.feedback)) setFeedback(prefs.data.feedback);
         } else {
           setErrorBanner(`No se pudieron cargar tus preferencias. ${prefs.error}`);
+        }
+        if (repoList.ok) {
+          if (Array.isArray(repoList.data.repos)) setRepos(repoList.data.repos);
+        } else {
+          setErrorBanner(`No se pudieron cargar los repositorios. ${repoList.error}`);
         }
         if (survey.ok && survey.data.profile) {
           setLearnedTotal(survey.data.profile.totalRatings ?? 0);
@@ -101,6 +114,58 @@ export function PreferencesPanel({
         prev.map((t) => (t.id === topic.id ? { ...t, status: topic.status } : t))
       );
       setErrorBanner(`No se pudo cambiar "${topic.label}". ${res.error}`);
+    }
+  }
+
+  async function handleDeleteTopic(topic: TopicPreference) {
+    const previous = topics;
+    setTopics((prev) => prev.filter((t) => t.id !== topic.id));
+    setErrorBanner(null);
+    const res = await apiFetch<unknown>("/api/preferences", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: topic.id }),
+    });
+    if (!res.ok) {
+      setTopics(previous);
+      setErrorBanner(`No se pudo eliminar "${topic.label}". ${res.error}`);
+    }
+  }
+
+  async function handleAddRepo(e: React.FormEvent) {
+    e.preventDefault();
+    if (!repoUrl.trim() || addingRepo) return;
+    setAddingRepo(true);
+    setErrorBanner(null);
+    try {
+      const res = await apiFetch<ReposResponse>("/api/repos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: repoUrl }),
+      });
+      if (!res.ok) {
+        setErrorBanner(res.error);
+        return;
+      }
+      if (res.data.repos) setRepos(res.data.repos);
+      setRepoUrl("");
+    } finally {
+      setAddingRepo(false);
+    }
+  }
+
+  async function handleDeleteRepo(repo: TrackedRepoConfig) {
+    const previous = repos;
+    setRepos((prev) => prev.filter((r) => r.repoKey !== repo.repoKey));
+    setErrorBanner(null);
+    const res = await apiFetch<unknown>("/api/repos", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repoKey: repo.repoKey }),
+    });
+    if (!res.ok) {
+      setRepos(previous);
+      setErrorBanner(`No se pudo quitar "${repo.repoKey}". ${res.error}`);
     }
   }
 
@@ -209,10 +274,10 @@ export function PreferencesPanel({
               {topics.map((topic) => {
                 const isActive = topic.status === "active";
                 return (
+                  <span key={topic.id} className="group relative inline-flex">
                   <button
-                    key={topic.id}
                     onClick={() => handleToggle(topic)}
-                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full border pl-3 pr-7 py-1.5 text-xs font-medium transition cursor-pointer"
                     style={{
                       backgroundColor: isActive ? "var(--bg-subtle)" : "transparent",
                       borderColor: isActive ? "var(--accent)" : "var(--border-color)",
@@ -228,6 +293,16 @@ export function PreferencesPanel({
                     <span>{topic.label}</span>
                     <span className="opacity-60">· {sectionNames.get(topic.sectionSlug) ?? topic.sectionSlug}</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTopic(topic)}
+                    aria-label={`Eliminar tema ${topic.label}`}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 cursor-pointer opacity-60 sm:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                  </span>
                 );
               })}
             </div>
@@ -237,23 +312,60 @@ export function PreferencesPanel({
         {/* Tracked Repos */}
         <div className="space-y-2 pt-2 border-t" style={{ borderColor: "var(--border-color)" }}>
           <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-            <GitBranch className="w-3.5 h-3.5" /> Repositorios bajo vigilancia obligatoria ({TRACKED_REPOS.length})
+            <GitBranch className="w-3.5 h-3.5" /> Repositorios bajo vigilancia obligatoria ({repos.length})
           </h3>
+          <form onSubmit={handleAddRepo} className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="url"
+              value={repoUrl}
+              onChange={(e) => setRepoUrl(e.target.value)}
+              placeholder="https://github.com/autor/repo"
+              aria-label="Enlace del repositorio"
+              className="flex-1 rounded-xl border px-3.5 py-2 text-sm outline-none"
+              style={{
+                backgroundColor: "var(--bg-page)",
+                borderColor: "var(--border-color)",
+                color: "var(--text-primary)",
+              }}
+            />
+            <button
+              type="submit"
+              disabled={addingRepo || !repoUrl.trim()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-[var(--on-accent)] transition disabled:opacity-50 cursor-pointer"
+              style={{ backgroundColor: "var(--accent)" }}
+            >
+              {addingRepo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+              Añadir
+            </button>
+          </form>
           <div className="grid sm:grid-cols-2 gap-2">
-            {TRACKED_REPOS.map((r) => (
-              <a
-                key={r.repoKey}
-                href={r.htmlUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-xl border p-2.5 text-xs transition hover:opacity-80"
-                style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-subtle)" }}
-              >
-                <div className="font-mono font-semibold">{r.repoKey}</div>
-                <div className="truncate mt-0.5" style={{ color: "var(--text-muted)" }}>
-                  {r.description}
-                </div>
-              </a>
+            {repos.map((r) => (
+              <div key={r.repoKey} className="group relative">
+                <a
+                  href={r.htmlUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-xl border p-2.5 pr-8 text-xs transition hover:opacity-80"
+                  style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-subtle)" }}
+                >
+                  <div>
+                    <span className="font-mono font-bold">{r.repo}</span>{" "}
+                    <span style={{ color: "var(--text-muted)" }}>de {r.owner}</span>
+                  </div>
+                  <div className="truncate mt-0.5" style={{ color: "var(--text-muted)" }}>
+                    {r.description}
+                  </div>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteRepo(r)}
+                  aria-label={`Quitar repositorio ${r.repoKey}`}
+                  className="absolute right-2 top-2 rounded-full p-0.5 cursor-pointer opacity-60 sm:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             ))}
           </div>
         </div>

@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSessionAuthenticated } from "@/lib/auth";
 import { applyUserPreferenceInstruction } from "@/lib/preference-updater";
-import { getTopicPreferences, listFeedbackLog, toggleTopicStatus } from "@/lib/storage";
+import {
+  deleteTopicPreference,
+  getTopicPreferences,
+  listFeedbackLog,
+  toggleTopicStatus,
+} from "@/lib/storage";
 
 export async function GET() {
   if (!(await isSessionAuthenticated())) {
@@ -43,5 +48,17 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   }
   await toggleTopicStatus(body.id, body.status);
+  return NextResponse.json({ ok: true, topics: await getTopicPreferences() });
+}
+
+export async function DELETE(req: NextRequest) {
+  if (!(await isSessionAuthenticated())) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+  const body = (await req.json().catch(() => ({}))) as { id?: string };
+  if (!body.id) {
+    return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
+  }
+  await deleteTopicPreference(body.id);
   return NextResponse.json({ ok: true, topics: await getTopicPreferences() });
 }

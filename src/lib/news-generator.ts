@@ -831,7 +831,7 @@ export async function generateFullEdition(
     }
     const recentFeedback = feedbackLog.map((f) => `- ${f.userMessage}`);
 
-    logStep("Revisando 6 repositorios vigilados + progreso AnyPS5...");
+    logStep("Revisando los repositorios vigilados + progreso AnyPS5...");
     const { reports, anyps5Percent } = await inspectAllTrackedRepos(checkpoints);
 
     const latestEditionId = recentEditions[0]?.id;
