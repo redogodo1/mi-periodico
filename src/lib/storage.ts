@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { getDefaultTopicPreferences } from "./profile";
+import type { ArticleLikeSignal } from "./learning";
 import type {
   Article,
   ArticleSurveyFeedback,
@@ -62,6 +63,63 @@ export async function setArticleLike(input: {
 
   const { error } = await sb.from("article_likes").delete().eq("article_id", input.articleId);
   if (error) throw new Error(`setArticleLike: ${error.message}`);
+}
+
+export const LEARNING_WINDOW_DAYS = 14;
+
+/** Likes created in the last LEARNING_WINDOW_DAYS days, for learning.ts. */
+export async function listRecentLikes(): Promise<ArticleLikeSignal[]> {
+  const cutoff = new Date(Date.now() - LEARNING_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return readLocalStore().articleLikes.filter((l) => l.createdAt >= cutoff);
+  }
+  const { data, error } = await sb
+    .from("article_likes")
+    .select("article_id, section_slug, article_title, created_at")
+    .gte("created_at", cutoff)
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error || !Array.isArray(data)) throw new Error(`listRecentLikes: ${error?.message ?? "sin datos"}`);
+  return data.map((row) => ({
+    articleId: String(row.article_id),
+    sectionSlug: String(row.section_slug),
+    articleTitle: String(row.article_title ?? ""),
+    createdAt: String(row.created_at),
+  }));
+}
+
+/** Articles published per section by editions of the last LEARNING_WINDOW_DAYS days (Madrid dates). */
+export async function countRecentArticlesBySection(): Promise<Record<string, number>> {
+  const cutoffDate = madridDateMinusDays(LEARNING_WINDOW_DAYS - 1);
+  const counts: Record<string, number> = {};
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    const ids = new Set(store.editions.filter((e) => e.editionDate >= cutoffDate).map((e) => e.id));
+    for (const a of store.articles) {
+      if (ids.has(a.editionId)) counts[a.sectionSlug] = (counts[a.sectionSlug] ?? 0) + 1;
+    }
+    return counts;
+  }
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await sb
+      .from("articles")
+      .select("id, section_slug, editions!inner(edition_date)")
+      .gte("editions.edition_date", cutoffDate)
+      .order("id")
+      .range(from, from + pageSize - 1);
+    if (error || !Array.isArray(data)) {
+      throw new Error(`countRecentArticlesBySection: ${error?.message ?? "sin datos"}`);
+    }
+    for (const row of data) {
+      const slug = String(row.section_slug);
+      counts[slug] = (counts[slug] ?? 0) + 1;
+    }
+    if (data.length < pageSize) break;
+  }
+  return counts;
 }
 
 export async function getLikedArticleIds(articleIds: string[]): Promise<string[]> {
