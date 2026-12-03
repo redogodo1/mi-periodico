@@ -341,18 +341,29 @@ async function generateJsonWithGemini<T>(
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       await limiter.waitTurn();
-      const response = await Promise.race([
-        ai.models.generateContent({
-          model: PRIMARY_MODEL,
-          contents: prompt,
-          config: {
-            responseMimeType: "application/json",
-          },
-        }),
-        new Promise<never>((_, rej) =>
-          setTimeout(() => rej(new Error(`Timeout ${timeoutMs}ms en ${PRIMARY_MODEL}`)), timeoutMs)
-        ),
-      ]);
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let response;
+      try {
+        response = await Promise.race([
+          ai.models.generateContent({
+            model: PRIMARY_MODEL,
+            contents: prompt,
+            config: {
+              responseMimeType: "application/json",
+              abortSignal: controller.signal,
+            },
+          }),
+          new Promise<never>((_, rej) => {
+            timer = setTimeout(() => {
+              controller.abort();
+              rej(new Error(`Timeout ${timeoutMs}ms en ${PRIMARY_MODEL}`));
+            }, timeoutMs);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
       const parsed = parseJsonLoose<T>(response.text ?? "");
       if (parsed) return parsed;
     } catch (err) {
