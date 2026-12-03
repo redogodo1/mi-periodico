@@ -331,16 +331,24 @@ function parseJsonLoose<T>(rawText: string | null | undefined): T | null {
   }
 }
 
+const MIN_GEMINI_WINDOW_MS = 6000;
+
 async function generateJsonWithGemini<T>(
   ai: GoogleGenAI,
   limiter: GeminiRpmLimiter,
   prompt: string,
   timeoutMs = 26000,
-  maxAttempts = 3
+  maxAttempts = 3,
+  deadlineMs?: number
 ): Promise<T | null> {
+  const remainingMs = () => (deadlineMs === undefined ? Infinity : deadlineMs - Date.now());
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
+      if (remainingMs() < MIN_GEMINI_WINDOW_MS) return null;
       await limiter.waitTurn();
+      const remaining = remainingMs();
+      if (remaining < MIN_GEMINI_WINDOW_MS) return null;
+      const attemptTimeoutMs = Math.min(timeoutMs, remaining);
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       let response;
@@ -357,8 +365,8 @@ async function generateJsonWithGemini<T>(
           new Promise<never>((_, rej) => {
             timer = setTimeout(() => {
               controller.abort();
-              rej(new Error(`Timeout ${timeoutMs}ms en ${PRIMARY_MODEL}`));
-            }, timeoutMs);
+              rej(new Error(`Timeout ${attemptTimeoutMs}ms en ${PRIMARY_MODEL}`));
+            }, attemptTimeoutMs);
           }),
         ]);
       } finally {
@@ -372,7 +380,9 @@ async function generateJsonWithGemini<T>(
       if (attempt < maxAttempts - 1) {
         const isRateOrOverload =
           msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("503");
-        await new Promise((r) => setTimeout(r, isRateOrOverload ? 4500 : 1200));
+        const delayMs = isRateOrOverload ? 4500 : 1200;
+        if (remainingMs() - delayMs < MIN_GEMINI_WINDOW_MS) return null;
+        await new Promise((r) => setTimeout(r, delayMs));
       }
     }
   }
@@ -416,9 +426,12 @@ async function buildRepoArticlesBatch(
   ai: GoogleGenAI,
   limiter: GeminiRpmLimiter,
   reports: RepoUpdateReport[],
-  repoLearningDirective?: string
+  repoLearningDirective: string | undefined,
+  opts: { quickMode: boolean; deadlineMs?: number; onDeadline?: (skippedChunks: number) => void }
 ): Promise<Array<Omit<Article, "id" | "editionId" | "publishedAt">>> {
   if (!reports.length) return [];
+  const timeoutMs = opts.quickMode ? 18000 : 26000;
+  const maxAttempts = opts.quickMode ? 2 : 3;
 
   const chunks: RepoUpdateReport[][] = [];
   for (let i = 0; i < reports.length; i += 3) {
@@ -427,7 +440,11 @@ async function buildRepoArticlesBatch(
 
   const out: Array<Omit<Article, "id" | "editionId" | "publishedAt">> = [];
 
-  for (const chunk of chunks) {
+  for (const [chunkIndex, chunk] of chunks.entries()) {
+    if (opts.deadlineMs !== undefined && opts.deadlineMs - Date.now() < MIN_GEMINI_WINDOW_MS) {
+      opts.onDeadline?.(chunks.length - chunkIndex);
+      break;
+    }
     const reportsText = chunk
       .map((report) => {
         const { config, latestRelease, meaningfulCommits, anyps5Percent, updateReason } = report;
@@ -490,16 +507,17 @@ ${reportsText}`;
         verificationNote: string;
         importance: number;
       }>;
-    }>(ai, limiter, prompt, 26000);
+    }>(ai, limiter, prompt, timeoutMs, maxAttempts, opts.deadlineMs);
 
     if (!parsed?.articles?.length) continue;
 
-    for (const draft of parsed.articles) {
+    const chunkArticles = await Promise.all(
+      parsed.articles.map(async (draft) => {
       if (!draft?.shouldPublish || typeof draft.title !== "string" || typeof draft.bodyMarkdown !== "string") {
-        continue;
+        return null;
       }
       const report = chunk.find((r) => r.config.repoKey === draft.repoKey);
-      if (!report) continue;
+      if (!report) return null;
 
       const { config, latestRelease, meaningfulCommits } = report;
       const latestActivityIso =
@@ -537,14 +555,14 @@ ${reportsText}`;
 
       const verified = await verifySourcesAndExtractMedia(candidateLinks, candidateImages, []);
 
-      out.push({
+      return {
         sectionSlug: "repos-emulacion",
         sectionName: "Emulación, Recompilaciones y GitHub",
         title: draft.title,
         subtitle: typeof draft.subtitle === "string" ? draft.subtitle : "",
         bodyMarkdown: draft.bodyMarkdown,
         wordCount: countWords(draft.bodyMarkdown),
-        verificationStatus: "repo_update",
+        verificationStatus: "repo_update" as const,
         verificationNote: `Último avance verificado: ${latestActivityFormatted}. ${
           draft.verificationNote ||
           `Consultado en la API oficial de ${config.platform === "github" ? "GitHub" : "Forgejo"}.`
@@ -555,7 +573,11 @@ ${reportsText}`;
         sourceLinks: verified.verifiedLinks,
         repoKey: config.repoKey,
         importance: Math.min(10, Math.max(6, draft.importance || 8)),
-      });
+      };
+      })
+    );
+    for (const article of chunkArticles) {
+      if (article) out.push(article);
     }
   }
 
@@ -769,6 +791,7 @@ export async function generateFullEdition(
     const ai = new GoogleGenAI({ apiKey });
     const limiter = new GeminiRpmLimiter(11, 62000);
     const softDeadlineMs = options.isQuickManual ? runStartedMs + 43000 : undefined;
+    const geminiDeadlineMs = options.isQuickManual ? runStartedMs + 44000 : undefined;
     const now = new Date();
     const spainDate = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Europe/Madrid",
@@ -1010,6 +1033,7 @@ export async function generateFullEdition(
       }
     }
 
+    let hitSoftDeadline = false;
     const articlesPerBatch = options.isQuickManual ? 5 : 4;
     const maxBatches = options.isQuickManual ? 7 : 18;
     const concurrency = options.isQuickManual ? 4 : 2;
@@ -1017,7 +1041,16 @@ export async function generateFullEdition(
 
     if (reportsToPublish.length > 0) {
       const repoLearning = learning.bySection["repos-emulacion"]?.promptDirective;
-      draftTasks.push(() => buildRepoArticlesBatch(ai, limiter, reportsToPublish, repoLearning));
+      draftTasks.push(() =>
+        buildRepoArticlesBatch(ai, limiter, reportsToPublish, repoLearning, {
+          quickMode: Boolean(options.isQuickManual),
+          deadlineMs: geminiDeadlineMs,
+          onDeadline: (skippedChunks) => {
+            hitSoftDeadline = true;
+            logStep(`Aviso: ${skippedChunks} trozo(s) de repos sin redactar por límite de tiempo (44s).`);
+          },
+        })
+      );
     }
 
     const sectionBatches = Array.from(quotas.entries())
@@ -1071,7 +1104,6 @@ export async function generateFullEdition(
       logStep(`Secciones sin lote por límite de lotes: ${sectionsWithoutBatch.join(", ")}`);
     }
 
-    let hitSoftDeadline = false;
     logStep(
       `Redactando en ${draftTasks.length} lotes (objetivo web: ${assignedTotal}, repos: ${reportsToPublish.length}, concurrencia: ${concurrency})...`
     );
