@@ -53,8 +53,11 @@ function computeLikeBonuses(
 ): Map<string, number> {
   const bonuses = new Map<string, number>();
   const totalArticles = Object.values(articleCounts).reduce((s, n) => s + n, 0);
+  // only sections with articles in the window count, so likes on older articles don't dilute the average
   let totalLikes = 0;
-  for (const likes of likesBySection.values()) totalLikes += likes.length;
+  for (const [slug, likes] of likesBySection.entries()) {
+    if ((articleCounts[slug] ?? 0) > 0) totalLikes += likes.length;
+  }
   if (totalArticles <= 0 || totalLikes === 0) return bonuses;
 
   const avgRate = totalLikes / totalArticles;
