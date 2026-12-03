@@ -1,3 +1,4 @@
+import { decodeHtmlEntities } from "./html-entities";
 import { readTextCapped, withAbortTimeout } from "./http";
 import type { InlineImage, SourceLink, YouTubeVideo } from "./types";
 
@@ -80,14 +81,7 @@ function extractReadableExcerpt(html: string, maxChars = 3400): string {
   const paragraphs: string[] = [];
   const pMatches = withoutScripts.matchAll(/<(?:p|li|td|th|h2|h3)\b[^>]*>([\s\S]*?)<\/(?:p|li|td|th|h2|h3)>/gi);
   for (const m of pMatches) {
-    const text = m[1]
-      .replace(/<[^>]+>/g, " ")
-      .replace(/&nbsp;/gi, " ")
-      .replace(/&amp;/gi, "&")
-      .replace(/&quot;/gi, '"')
-      .replace(/&#39;/gi, "'")
-      .replace(/&lt;/gi, "<")
-      .replace(/&gt;/gi, ">")
+    const text = decodeHtmlEntities(m[1].replace(/<[^>]+>/g, " "))
       .replace(/\s+/g, " ")
       .trim();
     if (text.length >= 35) {
