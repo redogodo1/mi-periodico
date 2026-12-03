@@ -597,7 +597,7 @@ export async function listArticleFeedback(limit = 80): Promise<ArticleSurveyFeed
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  if (error || !Array.isArray(data)) throw new Error(`listArticleFeedback: ${error?.message}`);
+  if (error || !Array.isArray(data)) throw new Error(`listArticleFeedback: ${error?.message ?? "sin datos"}`);
   return data.map(mapArticleFeedbackRow);
 }
 
@@ -683,7 +683,7 @@ export async function listEditionLogs(limit = 30): Promise<EditionLogEntry[]> {
     .order("finished_at", { ascending: false })
     .limit(limit);
 
-  if (error || !Array.isArray(data)) throw new Error(`listEditionLogs: ${error?.message}`);
+  if (error || !Array.isArray(data)) throw new Error(`listEditionLogs: ${error?.message ?? "sin datos"}`);
   return data.map(mapEditionLogRow);
 }
 
