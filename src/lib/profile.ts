@@ -142,31 +142,35 @@ export const TRACKED_REPOS: TrackedRepoConfig[] = [
   },
 ];
 
+const DEFAULT_TOPIC_SEEDS: Array<Omit<TopicPreference, "id" | "updatedAt">> = [
+  { label: "AMD y NVIDIA (GPU, FSR, DLSS, Frame Gen)", sectionSlug: "hardware-pc", status: "active", priority: "high", note: "Entender tecnología gráfica; crítico con ghosting e input lag de Frame Gen." },
+  { label: "Tecnologías gráficas (Ray Tracing, Path Tracing, Culling, Anisotropic)", sectionSlug: "hardware-pc", status: "active", priority: "high", note: "" },
+  { label: "TSMC, monitores, paneles y periféricos", sectionSlug: "hardware-pc", status: "active", priority: "normal", note: "" },
+  { label: "Mods PC (estilo Nate Gentile)", sectionSlug: "hardware-pc", status: "active", priority: "normal", note: "" },
+  { label: "Intel (procesadores/noticias menores)", sectionSlug: "hardware-pc", status: "muted", priority: "low", note: "El usuario prefiere no priorizar noticias de Intel." },
+  { label: "GTA VI en PC y GTA V", sectionSlug: "videojuegos", status: "active", priority: "high", note: "Esperando versión de PC; no tiene PS5." },
+  { label: "Mods rendimiento Minecraft (Distant Horizons, Voxy, Sodium, Lithium, C2ME)", sectionSlug: "videojuegos", status: "active", priority: "high", note: "" },
+  { label: "Sagas favoritas (Zelda, Satisfactory, TLOU, GoW, Silksong, Forza Horizon, Portal...)", sectionSlug: "videojuegos", status: "active", priority: "high", note: "Incluye equilibrio rendimiento/calidad." },
+  { label: "totk-pc-recomp / AnyPS5 / SavageWindRecomp / Lichii / VIctory / Longshot", sectionSlug: "repos-emulacion", status: "active", priority: "must_track", note: "Generar noticia ante cada actualización relevante no trivial." },
+  { label: "Comparativas de modelos de IA (rendimiento/precio)", sectionSlug: "ia-moviles", status: "active", priority: "high", note: "" },
+  { label: "Móviles (Apple, Xiaomi, Samsung, Huawei)", sectionSlug: "ia-moviles", status: "active", priority: "normal", note: "" },
+  { label: "Espacio y divulgación (Pol Bertrán, QuantumFracture)", sectionSlug: "espacio-motor", status: "active", priority: "high", note: "" },
+  { label: "Coches eléctricos e hiperdeportivos (nivel bajo-medio)", sectionSlug: "espacio-motor", status: "active", priority: "normal", note: "" },
+  { label: "Bolsa y acciones explicadas sin jerga", sectionSlug: "bolsa", status: "active", priority: "normal", note: "" },
+  { label: "Voleibol Zaragoza y FAVB", sectionSlug: "voleibol", status: "active", priority: "high", note: "" },
+  { label: "Animes (Haikyuu!!, MHA, HxH, Gachiakuta, OPM, AoT, Vinland Saga)", sectionSlug: "creadores-entretenimiento", status: "active", priority: "normal", note: "" },
+  { label: "Cine y Series (Spider-Man, MCU, Project Hail Mary, Harry Potter, Interstellar...)", sectionSlug: "creadores-entretenimiento", status: "active", priority: "normal", note: "" },
+  { label: "YouTubers y Streamers seguidos", sectionSlug: "creadores-entretenimiento", status: "active", priority: "normal", note: "" },
+  { label: "Política España (dosis breve: SALF, VOX, PP)", sectionSlug: "politica", status: "active", priority: "low", note: "Poca cantidad; solo lo más relevante." },
+];
+
+export const SEED_TOPIC_LABELS: ReadonlySet<string> = new Set(
+  DEFAULT_TOPIC_SEEDS.map((seed) => seed.label)
+);
+
 export function getDefaultTopicPreferences(): TopicPreference[] {
   const now = new Date().toISOString();
-  const seeds: Array<Omit<TopicPreference, "id" | "updatedAt">> = [
-    { label: "AMD y NVIDIA (GPU, FSR, DLSS, Frame Gen)", sectionSlug: "hardware-pc", status: "active", priority: "high", note: "Entender tecnología gráfica; crítico con ghosting e input lag de Frame Gen." },
-    { label: "Tecnologías gráficas (Ray Tracing, Path Tracing, Culling, Anisotropic)", sectionSlug: "hardware-pc", status: "active", priority: "high", note: "" },
-    { label: "TSMC, monitores, paneles y periféricos", sectionSlug: "hardware-pc", status: "active", priority: "normal", note: "" },
-    { label: "Mods PC (estilo Nate Gentile)", sectionSlug: "hardware-pc", status: "active", priority: "normal", note: "" },
-    { label: "Intel (procesadores/noticias menores)", sectionSlug: "hardware-pc", status: "muted", priority: "low", note: "El usuario prefiere no priorizar noticias de Intel." },
-    { label: "GTA VI en PC y GTA V", sectionSlug: "videojuegos", status: "active", priority: "high", note: "Esperando versión de PC; no tiene PS5." },
-    { label: "Mods rendimiento Minecraft (Distant Horizons, Voxy, Sodium, Lithium, C2ME)", sectionSlug: "videojuegos", status: "active", priority: "high", note: "" },
-    { label: "Sagas favoritas (Zelda, Satisfactory, TLOU, GoW, Silksong, Forza Horizon, Portal...)", sectionSlug: "videojuegos", status: "active", priority: "high", note: "Incluye equilibrio rendimiento/calidad." },
-    { label: "totk-pc-recomp / AnyPS5 / SavageWindRecomp / Lichii / VIctory / Longshot", sectionSlug: "repos-emulacion", status: "active", priority: "must_track", note: "Generar noticia ante cada actualización relevante no trivial." },
-    { label: "Comparativas de modelos de IA (rendimiento/precio)", sectionSlug: "ia-moviles", status: "active", priority: "high", note: "" },
-    { label: "Móviles (Apple, Xiaomi, Samsung, Huawei)", sectionSlug: "ia-moviles", status: "active", priority: "normal", note: "" },
-    { label: "Espacio y divulgación (Pol Bertrán, QuantumFracture)", sectionSlug: "espacio-motor", status: "active", priority: "high", note: "" },
-    { label: "Coches eléctricos e hiperdeportivos (nivel bajo-medio)", sectionSlug: "espacio-motor", status: "active", priority: "normal", note: "" },
-    { label: "Bolsa y acciones explicadas sin jerga", sectionSlug: "bolsa", status: "active", priority: "normal", note: "" },
-    { label: "Voleibol Zaragoza y FAVB", sectionSlug: "voleibol", status: "active", priority: "high", note: "" },
-    { label: "Animes (Haikyuu!!, MHA, HxH, Gachiakuta, OPM, AoT, Vinland Saga)", sectionSlug: "creadores-entretenimiento", status: "active", priority: "normal", note: "" },
-    { label: "Cine y Series (Spider-Man, MCU, Project Hail Mary, Harry Potter, Interstellar...)", sectionSlug: "creadores-entretenimiento", status: "active", priority: "normal", note: "" },
-    { label: "YouTubers y Streamers seguidos", sectionSlug: "creadores-entretenimiento", status: "active", priority: "normal", note: "" },
-    { label: "Política España (dosis breve: SALF, VOX, PP)", sectionSlug: "politica", status: "active", priority: "low", note: "Poca cantidad; solo lo más relevante." },
-  ];
-
-  return seeds.map((seed, idx) => ({
+  return DEFAULT_TOPIC_SEEDS.map((seed, idx) => ({
     id: `seed-${idx + 1}`,
     ...seed,
     updatedAt: now,
