@@ -1,5 +1,4 @@
 import { isSessionAuthenticated } from "@/lib/auth";
-import { fetchPortWatchVIProgress } from "@/lib/repo-monitor";
 import { getEditionWithArticles, getLatestAnyPS5Percent, listEditions } from "@/lib/storage";
 import { NewspaperApp } from "@/components/NewspaperApp";
 
@@ -23,11 +22,10 @@ export default async function HomePage() {
     );
   }
 
-  const [editions, current, anyps5, portwatch] = await Promise.all([
+  const [editions, current, anyps5] = await Promise.all([
     listEditions(14),
     getEditionWithArticles(),
     getLatestAnyPS5Percent(),
-    fetchPortWatchVIProgress(),
   ]);
 
   return (
@@ -38,8 +36,8 @@ export default async function HomePage() {
         edition: current.edition,
         articles: current.articles,
         anyps5Percent: anyps5.percent,
-        portwatchPercent: portwatch.percent,
-        portwatchLeader: portwatch.leader,
+        portwatchPercent: null,
+        portwatchLeader: null,
       }}
     />
   );

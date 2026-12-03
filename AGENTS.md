@@ -103,7 +103,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/app/api/generate/route.ts` | Web refresh and auto-catch-up (quick mode, `maxDuration = 60`). |
 | `src/app/api/cron/route.ts` | External trigger (GET/POST, `CRON_SECRET` or session cookie; quick mode). |
 | `src/app/api/{edition,article-feedback,logs,preferences,auth}/route.ts` | Read editions, save ratings, read logs, edit preferences, log in/out. |
-| `src/app/api/{anyps5,portwatch}/route.ts` | Live header counters. Public: they have no session check. |
+| `src/app/api/{anyps5,portwatch}/route.ts` | Header counters, cached 5 min (`revalidate = 300`). Public: they have no session check. `page.tsx` does not fetch PortWatch; the client does. |
 | `src/components/NewspaperApp.tsx` | Main UI (≈700 lines): themes, tabs, edition picker, auto-catch-up, grid, header counters. |
 | `src/components/ArticleModal.tsx` | Article reader, sources, YouTube embeds, 1–5 survey. |
 | `src/components/MarkdownRenderer.tsx` | Hand-written Markdown → React elements. No raw HTML. |
@@ -209,7 +209,7 @@ Follow AnyPS5 and PortWatch:
 2. Add a route in `src/app/api/<metric>/route.ts`.
 3. Render the badge in `NewspaperApp.tsx`.
 
-Give the route a cache (`revalidate`) or a session check; the two existing ones fetch a third-party site on every request.
+Give the route a cache (`export const revalidate = 300`) or a session check, as the two existing ones do, and don't await the fetch in `page.tsx`.
 
 ## 9. Before you say you're done
 
