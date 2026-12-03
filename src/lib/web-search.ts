@@ -203,10 +203,13 @@ const OFFICIAL_DOMAIN_HINTS = [
   "amd.com",
   "apple.com",
   "samsung.com",
-  "xiaomi",
+  "xiaomi.com",
+  "mi.com",
   "huawei.com",
   "rockstargames.com",
-  "nintendo.",
+  "nintendo.com",
+  "nintendo.es",
+  "nintendo.co.jp",
   "playstation.com",
   "minecraft.net",
   "github.com",
@@ -216,12 +219,19 @@ const OFFICIAL_DOMAIN_HINTS = [
   "esa.int",
   "spacex.com",
   "marvel.com",
-  "store.steampowered.com",
+  "steampowered.com",
 ];
 
-function looksOfficialUrl(url: string): boolean {
-  const lower = url.toLowerCase();
-  return OFFICIAL_DOMAIN_HINTS.some((hint) => lower.includes(hint));
+export function looksOfficialUrl(url: string): boolean {
+  let hostname: string;
+  try {
+    hostname = new URL(url).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return OFFICIAL_DOMAIN_HINTS.some(
+    (domain) => hostname === domain || hostname.endsWith(`.${domain}`)
+  );
 }
 
 export async function gatherVerifiedNewsForQuery(
