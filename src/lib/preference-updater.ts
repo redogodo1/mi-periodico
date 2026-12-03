@@ -9,7 +9,8 @@ const MAX_LABEL_LENGTH = 80;
 const MAX_FALLBACK_TOPIC_LENGTH = 60;
 const ACTIONS = ["activate", "mute"] as const;
 const PRIORITIES = ["must_track", "high", "normal", "low"] as const;
-const MUTE_PHRASES = /no me interesa(?:n)?|deja(?:r)? de|quita(?:r)?|silencia(?:r)?|aburre(?:n)?/gi;
+const MUTE_PHRASES = /no me interesa(?:n)?|deja(?:r)? de|quita(?:r)?|silencia(?:r)?|(?:me )?aburre(?:n)?/gi;
+const ACTIVATE_PHRASES = /a[ñn]ade|a[ñn]adir|agrega(?:r)?|sigue|seguir|quiero (?:m[aá]s )?(?:noticias )?(?:de|sobre)?|me interesa(?:n)?|m[aá]s (?:de|sobre)/gi;
 
 // Preference edits are rare and interactive: they share one limiter per server process.
 const limiter = new GeminiRpmLimiter(11, 62000);
@@ -33,8 +34,8 @@ function validateChange(raw: unknown): FeedbackChange | null {
   const label = typeof ch.label === "string" ? ch.label.trim() : "";
   if (!label || label.length > MAX_LABEL_LENGTH) return null;
   const action = ACTIONS.find((a) => a === ch.action);
-  const priority = PRIORITIES.find((p) => p === ch.priority);
-  if (!action || !priority) return null;
+  if (!action) return null;
+  const priority = PRIORITIES.find((p) => p === ch.priority) ?? (action === "mute" ? "low" : "normal");
   return {
     label,
     sectionSlug: typeof ch.sectionSlug === "string" ? ch.sectionSlug : "",
@@ -131,8 +132,10 @@ Si coincide con un tema existente, reutiliza exactamente su label para actualiza
   const isMute = new RegExp(MUTE_PHRASES.source, "i").test(userMessage);
   const label = userMessage
     .replace(MUTE_PHRASES, " ")
+    .replace(ACTIVATE_PHRASES, " ")
     .replace(/\s+/g, " ")
-    .replace(/^[\s.,;:!?¡¿"'-]+|[\s.,;:!?¡¿"'-]+$/g, "");
+    .replace(/^[\s.,;:!?¡¿"'-]+|[\s.,;:!?¡¿"'-]+$/g, "")
+    .replace(/^(?:el|la|los|las) /i, "");
 
   if (!label || label.length > MAX_FALLBACK_TOPIC_LENGTH) {
     return {

@@ -92,9 +92,8 @@ export function buildEditorialLearningProfile(
     );
 
     const enoughRatings = count >= MIN_RATINGS_FOR_DIRECTIVES;
-    const enoughGlobalRatings = feedbacks.length >= MIN_RATINGS_FOR_DIRECTIVES;
     const wantsMoreDepth =
-      avgDepthRequested >= 3.6 || (enoughGlobalRatings && globalAvgDepth >= 3.8 && avgDepthRequested >= 3.2);
+      avgDepthRequested >= 3.6 || (globalAvgDepth >= 3.8 && avgDepthRequested >= 3.2);
 
     if (enoughRatings && wantsMoreDepth) {
       directives.push(
