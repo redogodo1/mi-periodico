@@ -742,7 +742,10 @@ Devuelve SOLO JSON válido:
       subtitle: typeof draft.subtitle === "string" ? draft.subtitle : "",
       bodyMarkdown: draft.bodyMarkdown,
       wordCount,
-      verificationStatus: draft.verificationStatus || "corroborated",
+      verificationStatus:
+        draft.verificationStatus === "official" && !media.sourceLinks.some((l) => l.isOfficial)
+          ? "corroborated"
+          : draft.verificationStatus || "corroborated",
       verificationNote: typeof draft.verificationNote === "string" ? draft.verificationNote : "",
       coverImageUrl: media.coverImageUrl,
       inlineImages: media.inlineImages,

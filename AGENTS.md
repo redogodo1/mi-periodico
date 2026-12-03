@@ -143,7 +143,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 13. `getTopicPreferences()` seeds defaults only when `topic_preferences` is empty. Changing the defaults does not change an existing database.
 14. Keep images isolated per source: `buildArticleMediaFromBundle` must use only `usedSourceIndices`.
 15. Article bodies render through `MarkdownRenderer.tsx` as React text. Never add `dangerouslySetInnerHTML` or a Markdown library that outputs raw HTML without a sanitizer; the text comes from an LLM fed with third-party pages.
-16. `verificationStatus` and `sourceLinks[].isOfficial` are heuristics: the first is free text from the model, the second a substring match. Don't use them for trust or access decisions.
+16. `sourceLinks[].isOfficial` is a hostname match (exact or subdomain) against `OFFICIAL_DOMAIN_HINTS`, and a section article keeps `verificationStatus` "official" only if at least one of its sources has `isOfficial` true; otherwise code downgrades it to "corroborated". Both are still heuristics (any github.com URL counts as official), so don't use them for trust or access decisions.
 
 ### Security and data access
 17. There is no `middleware.ts`. Each route under `src/app/api/` must call `isSessionAuthenticated()` itself; a new route without it is public.
