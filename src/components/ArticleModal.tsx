@@ -14,6 +14,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { apiFetch } from "@/lib/client-fetch";
 import type { Article, ArticleSurveyFeedback, VerificationStatus } from "@/lib/types";
 import { ArticleBodyWithImages } from "./MarkdownRenderer";
 
@@ -102,19 +103,19 @@ export function ArticleModal({
     setComment("");
 
     let cancelled = false;
-    fetch(`/api/article-feedback?articleId=${encodeURIComponent(article.id)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (cancelled || !data?.feedback) return;
-        const fb = data.feedback as ArticleSurveyFeedback;
+    apiFetch<{ feedback?: ArticleSurveyFeedback }>(
+      `/api/article-feedback?articleId=${encodeURIComponent(article.id)}`
+    )
+      .then((res) => {
+        if (cancelled || !res.ok || !res.data.feedback) return;
+        const fb = res.data.feedback;
         setSavedFeedback(fb);
         setInterestScore(fb.interestScore);
         setLikedScore(fb.likedScore);
         setDepthScore(fb.depthScore);
         setNoveltyScore(fb.noveltyScore);
         setComment(fb.comment ?? "");
-      })
-      .catch(() => {});
+      });
 
     return () => {
       cancelled = true;
@@ -136,7 +137,7 @@ export function ArticleModal({
     setSavingSurvey(true);
     setSurveyStatusMsg(null);
     try {
-      const res = await fetch("/api/article-feedback", {
+      const res = await apiFetch<{ feedback: ArticleSurveyFeedback }>("/api/article-feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -151,17 +152,14 @@ export function ArticleModal({
           comment,
         }),
       });
-      const data = await res.json();
       if (!res.ok) {
-        setSurveyStatusMsg(data.error || "No se pudo guardar la valoración.");
+        setSurveyStatusMsg(res.error || "No se pudo guardar la valoración.");
         return;
       }
-      setSavedFeedback(data.feedback);
+      setSavedFeedback(res.data.feedback);
       setSurveyStatusMsg(
         "¡Valoración guardada! La IA ajustará el nivel técnico y los temas en las próximas ediciones."
       );
-    } catch {
-      setSurveyStatusMsg("Error de red al guardar la valoración.");
     } finally {
       setSavingSurvey(false);
     }
