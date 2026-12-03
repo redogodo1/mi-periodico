@@ -116,7 +116,7 @@ flowchart TB
 
 5. **Triple red de seguridad para publicaciones periódicas (06:30 y 18:40 España):**  
    - **GitHub Actions** ([`.github/workflows/daily-editions.yml`](./.github/workflows/daily-editions.yml)): ventanas amplias (`06–11` mañana y `18–23` tarde en `Europe/Madrid`) + minutos impares para absorber retrasos habituales de la cola gratuita de GitHub, con deduplicación en base de datos para no repetir turno.
-   - **Endpoint `/api/cron`:** listo para dispararse a la hora exacta desde un cron externo gratuito (ej. `cron-job.org`).
+   - **Endpoint `/api/cron`:** permite generar una edición rápida con `CRON_SECRET` o con sesión. Las tareas de `cron-job.org` no lo usan: llaman a la API de GitHub (Paso 5).
    - **Auto-catchup en la web:** si entras a la página después de las `06:35` o `18:45` y el turno correspondiente aún no se ha publicado, la web lanza automáticamente la generación pendiente una sola vez.
 
 6. **Aprendizaje real mediante mini encuestas `1–5` y visor de `Logs`:**  
@@ -269,6 +269,22 @@ Crea dos tareas (**`06:28`** para que termine sobre las `06:30`, y **`18:38`** p
      - Mañana: `{"ref":"main","inputs":{"slot":"morning"}}`
      - Tarde: `{"ref":"main","inputs":{"slot":"evening"}}`
 3. Pulsa **`EJECUCIÓN DE PRUEBA`** (debe responder **`204 No Content`** en <1s) y **`GUARDAR`**.
+
+#### 5.3. Quién es el dueño y cuándo caduca
+- La cuenta de `cron-job.org` y el token de GitHub son del usuario `jeregon1`.
+- El token no tiene fecha de caducidad.
+- Para renovarlo o cambiarlo, repite 5.1 y actualiza la cabecera `Authorization` en las dos tareas de `dispatch`. Si caduca, GitHub responde 401 y `cron-job.org` avisa del fallo.
+
+#### 5.4. Alerta si falta una edición
+La ruta `GET /api/health/edition?slot=morning|evening` solo lee la base de datos y no gasta cuota de Gemini. Exige `Authorization: Bearer <CRON_SECRET>` y responde `200` si existe la edición de hoy (fecha de Madrid) para ese turno, o `503` si falta.
+
+Crea dos tareas más en `cron-job.org` (manual, zona horaria `Europe/Madrid`, método `GET`):
+1. `07:30`: URL `https://TU_DOMINIO/api/health/edition?slot=morning`.
+2. `19:30`: URL `https://TU_DOMINIO/api/health/edition?slot=evening`.
+3. En ambas, cabecera `Authorization` con `Bearer TU_CRON_SECRET`, y activa los avisos de fallo en la pestaña de notificaciones.
+4. Activa también los avisos de fallo en las dos tareas de `dispatch`.
+
+Si rotas `CRON_SECRET`, cámbialo también en estas dos tareas.
 
 > Como respaldo adicional, el proyecto ya incluye deduplicación por turno en `scripts/generate-edition.ts`, `/api/cron`, `/api/generate` y auto-catchup al abrir la portada, así que nunca habrá ediciones automáticas duplicadas en el mismo turno.
 
