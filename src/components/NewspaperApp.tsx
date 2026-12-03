@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Clock,
   ExternalLink,
@@ -105,6 +105,8 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [generating, setGenerating] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
+  const pendingLikesRef = useRef<Set<string>>(new Set());
+  const touchedLikesRef = useRef<Set<string>>(new Set());
 
   // Restore saved theme on mount
   useEffect(() => {
@@ -145,10 +147,19 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   useEffect(() => {
     if (!authenticated || articles.length === 0) return;
     let cancelled = false;
+    // hearts tapped while this GET is in flight keep their on-screen state
+    touchedLikesRef.current = new Set();
     const ids = articles.map((a) => a.id).join(",");
     apiFetch<{ liked?: string[] }>(`/api/article-like?ids=${encodeURIComponent(ids)}`).then((res) => {
       if (cancelled || !res.ok) return;
-      setLikedIds(new Set(res.data.liked ?? []));
+      setLikedIds((prev) => {
+        const next = new Set(res.data.liked ?? []);
+        for (const id of touchedLikesRef.current) {
+          if (prev.has(id)) next.add(id);
+          else next.delete(id);
+        }
+        return next;
+      });
     });
     return () => {
       cancelled = true;
@@ -157,6 +168,10 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
 
   const toggleLike = useCallback(
     async (art: Article) => {
+      // one request per heart at a time, so two quick taps can't reach the server out of order
+      if (pendingLikesRef.current.has(art.id)) return;
+      pendingLikesRef.current.add(art.id);
+      touchedLikesRef.current.add(art.id);
       const liked = !likedIds.has(art.id);
       const apply = (value: boolean) =>
         setLikedIds((prev) => {
@@ -176,6 +191,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
           liked,
         }),
       });
+      pendingLikesRef.current.delete(art.id);
       if (!res.ok) {
         apply(!liked);
         if (res.status !== 401) setStatusError(`No se pudo guardar el me gusta. ${res.error}`);

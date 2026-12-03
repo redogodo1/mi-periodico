@@ -8,7 +8,7 @@ const MAX_IDS = 100;
 const likeSchema = z.object({
   articleId: z.string().min(1).max(100),
   sectionSlug: z.string().min(1).max(100),
-  articleTitle: z.string().max(220).default(""),
+  articleTitle: z.string().default("").transform((s) => s.slice(0, 220)),
   liked: z.boolean(),
 });
 
