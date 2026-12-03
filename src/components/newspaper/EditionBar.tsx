@@ -1,0 +1,111 @@
+import { Clock, Loader2, RefreshCw } from "lucide-react";
+import type { Edition } from "@/lib/types";
+
+function formatEditionDropdownLabel(ed: Edition): string {
+  const slotPrefix =
+    ed.slot === "morning"
+      ? "Edición Mañana"
+      : ed.slot === "evening"
+      ? "Edición Tarde"
+      : "Edición Manual";
+  const ts = Date.parse(ed.createdAt);
+  if (!Number.isFinite(ts)) return ed.title;
+  const formatted = new Intl.DateTimeFormat("es-ES", {
+    timeZone: "Europe/Madrid",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(ts));
+  return `${slotPrefix} · ${formatted}`;
+}
+
+function formatEditionExactHour(ed: Edition): string {
+  const ts = Date.parse(ed.createdAt);
+  if (!Number.isFinite(ts)) return "";
+  return new Intl.DateTimeFormat("es-ES", {
+    timeZone: "Europe/Madrid",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(ts));
+}
+
+interface EditionBarProps {
+  editions: Edition[];
+  currentEdition: Edition | null;
+  articlesCount: number;
+  generating: boolean;
+  onSelectEdition: (editionId: string) => void;
+  onGenerate: () => void;
+}
+
+export function EditionBar({
+  editions,
+  currentEdition,
+  articlesCount,
+  generating,
+  onSelectEdition,
+  onGenerate,
+}: EditionBarProps) {
+  return (
+    <div
+      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border p-3.5 sm:px-5"
+      style={{
+        backgroundColor: "var(--bg-surface)",
+        borderColor: "var(--border-color)",
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <Clock className="w-4 h-4 shrink-0" style={{ color: "var(--accent)" }} />
+        {editions.length > 0 ? (
+          <select
+            value={currentEdition?.id ?? ""}
+            onChange={(e) => onSelectEdition(e.target.value)}
+            aria-label="Seleccionar edición"
+            className="rounded-lg border px-2.5 py-1.5 text-xs sm:text-sm font-semibold outline-none cursor-pointer"
+            style={{
+              backgroundColor: "var(--bg-page)",
+              borderColor: "var(--border-color)",
+              color: "var(--text-primary)",
+            }}
+          >
+            {editions.map((ed) => (
+              <option key={ed.id} value={ed.id}>
+                {formatEditionDropdownLabel(ed)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="text-sm font-medium">Aún no hay ediciones generadas</span>
+        )}
+        {currentEdition && (
+          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+            Publicada: <strong style={{ color: "var(--text-secondary)" }}>{formatEditionExactHour(currentEdition)}</strong> · {articlesCount} noticias verificadas
+          </span>
+        )}
+      </div>
+
+      <button
+        onClick={() => onGenerate()}
+        disabled={generating}
+        className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-white transition disabled:opacity-60 cursor-pointer"
+        style={{ backgroundColor: "var(--accent)" }}
+      >
+        {generating ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" />
+            Buscando y contrastando...
+          </>
+        ) : (
+          <>
+            <RefreshCw className="w-4 h-4" />
+            Actualizar edición ahora
+          </>
+        )}
+      </button>
+    </div>
+  );
+}
