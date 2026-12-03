@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { buildEditorialLearningProfile, type EditorialLearningProfile } from "./learning";
-import { SECTIONS } from "./profile";
+import { SECTIONS, SEED_TOPIC_LABELS } from "./profile";
 import { inspectAllTrackedRepos, type RepoUpdateReport } from "./repo-monitor";
 import { verifySourcesAndExtractMedia } from "./link-verifier";
 import {
@@ -897,7 +897,7 @@ export async function generateFullEdition(
 
     const customActiveBySection = new Map<string, string[]>();
     for (const p of prefs) {
-      if (p.status === "active" && !p.id.startsWith("seed-")) {
+      if (p.status === "active" && !SEED_TOPIC_LABELS.has(p.label)) {
         const arr = customActiveBySection.get(p.sectionSlug) ?? [];
         arr.push(p.label);
         customActiveBySection.set(p.sectionSlug, arr);

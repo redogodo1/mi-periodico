@@ -78,7 +78,7 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 - **`looksOfficialUrl`.** Busca subcadenas en toda la URL, así que `elespanol.com/.../xiaomi-...` cuenta como oficial. Hecho (#45): ahora compara el hostname (exacto o subdominio) con la lista de dominios oficiales.
 - **SSRF.** `isSafeExternalUrl` deja pasar `127.0.0.2`, `[::1]`, `localhost.` y redirecciones. Hoy el impacto es bajo porque las URLs vienen de Bing y Google, pero hay que endurecerla antes de aceptar feeds de usuarios.
 - **Entidades HTML.** Las entidades numéricas no se decodifican: el 37 % de los títulos de fuentes guardados muestran cosas como `construcci&#243;n`.
-- **Temas semilla.** El filtro `seed-` nunca coincide en Supabase, donde los ids son UUID, así que cada tema semilla se convierte en una búsqueda extra en Bing.
+- **Temas semilla.** Hecho: el generador reconoce las semillas por su etiqueta (`SEED_TOPIC_LABELS` en `profile.ts`) y no por el id `seed-`, que nunca coincidía en Supabase (ids UUID). Eso quitó hasta 14 búsquedas extra por edición.
 - **Parser de preferencias.** `preference-updater.ts` puede crear un tema con el mensaje entero y no pasa por el limitador de Gemini.
 - **Aprendizaje.** `learning.ts` activa la directiva de "profundidad crítica" con una sola valoración.
 - **Privilegios de base de datos.** `anon` y `authenticated` conservan privilegios sobre todas las tablas. Solo los frena RLS sin políticas. Resuelto en #46 con `supabase/migrations/003_revoke_anon_privileges.sql`.
