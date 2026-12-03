@@ -23,7 +23,11 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<ApiR
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
     const error =
-      typeof body?.error === "string" ? body.error : `Error del servidor (${res.status}).`;
+      typeof body?.error === "string"
+        ? body.error
+        : res.status === 504
+          ? "Tiempo agotado: el servidor tardó demasiado (504)."
+          : `Error del servidor (${res.status}).`;
     return { ok: false, status: res.status, error };
   }
   try {
