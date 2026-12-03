@@ -21,6 +21,7 @@ import {
   listFeedbackLog,
   saveEditionLog,
   saveEditionWithArticles,
+  EditionSlotTakenError,
   saveRepoCheckpoint,
 } from "./storage";
 import type {
@@ -1167,7 +1168,9 @@ export async function generateFullEdition(
     const saved = await saveEditionWithArticles(
       {
         slot,
-        editionDate: actualSpainDate,
+        // Scheduled slots keep the Madrid date at the start of the run, so a run that
+        // crosses midnight still counts for the day it was launched for.
+        editionDate: slot === "manual" ? actualSpainDate : spainDate,
         title: `${slotLabel} · ${actualSpainDate} · ${actualSpainTime}`,
         summary: topHeadline,
         anyps5Percent,
@@ -1205,7 +1208,12 @@ export async function generateFullEdition(
       },
     };
   } catch (err) {
-    const errMsg = err instanceof Error ? err.message : String(err);
+    const errMsg =
+      err instanceof EditionSlotTakenError
+        ? "Turno ya publicado por otro proceso"
+        : err instanceof Error
+        ? err.message
+        : String(err);
     steps.push(`[ERROR] ${errMsg}`);
     await saveEditionLog({
       editionId: null,

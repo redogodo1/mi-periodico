@@ -8,10 +8,25 @@ import type {
   ArticleSurveyFeedback,
   Edition,
   EditionLogEntry,
+  EditionSlot,
   RepoCheckpoint,
   TopicPreference,
   UserFeedbackEntry,
 } from "./types";
+
+export class EditionSlotTakenError extends Error {
+  constructor(
+    readonly slot: EditionSlot,
+    readonly editionDate: string
+  ) {
+    super(`Ya existe una edición "${slot}" para ${editionDate}`);
+    this.name = "EditionSlotTakenError";
+  }
+}
+
+function isScheduledSlot(slot: EditionSlot): boolean {
+  return slot === "morning" || slot === "evening";
+}
 
 interface LocalStore {
   editions: Edition[];
@@ -241,6 +256,14 @@ export async function saveEditionWithArticles(
 
   if (!sb) {
     const store = readLocalStore();
+    if (
+      isScheduledSlot(editionInput.slot) &&
+      store.editions.some(
+        (e) => e.slot === editionInput.slot && e.editionDate === editionInput.editionDate
+      )
+    ) {
+      throw new EditionSlotTakenError(editionInput.slot, editionInput.editionDate);
+    }
     const edition: Edition = {
       ...editionInput,
       id: crypto.randomUUID(),
@@ -275,6 +298,9 @@ export async function saveEditionWithArticles(
     })
     .select("*")
     .single();
+  if (edError?.code === "23505") {
+    throw new EditionSlotTakenError(editionInput.slot, editionInput.editionDate);
+  }
   if (edError || !edRow) {
     throw new Error(`Supabase saveEdition error: ${edError?.message}`);
   }
