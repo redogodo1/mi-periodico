@@ -251,10 +251,10 @@ export function PreferencesPanel({
         </div>
 
         {/* Learned from Article Surveys */}
-        {learnedTotal > 0 && (
+        {learnedLines.length > 0 && (
           <div className="space-y-2 pt-2 border-t" style={{ borderColor: "var(--border-color)" }}>
             <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-              Aprendido de tus encuestas ({learnedTotal} artículos valorados)
+              Aprendido de tus encuestas y me gusta{learnedTotal > 0 ? ` (${learnedTotal} artículos valorados)` : ""}
             </h3>
             <ul className="space-y-1 text-xs" style={{ color: "var(--text-secondary)" }}>
               {learnedLines.map((line, i) => (

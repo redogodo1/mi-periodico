@@ -17,6 +17,8 @@ import {
   getRepoCheckpoints,
   getTopicPreferences,
   listArticleFeedback,
+  listRecentLikes,
+  countRecentArticlesBySection,
   listEditions,
   listRecentSourceUrls,
   listFeedbackLog,
@@ -810,16 +812,18 @@ export async function generateFullEdition(
       `Inicio generación (${slot}, modo=${options.isQuickManual ? "rápido-web" : "completo"}, origen=${logSource})`
     );
 
-    const [prefs, checkpoints, recentEditions, feedbackLog, surveyFeedbacks, recentUrls] = await Promise.all([
+    const [prefs, checkpoints, recentEditions, feedbackLog, surveyFeedbacks, recentLikes, recentArticleCounts, recentUrls] = await Promise.all([
       getTopicPreferences(),
       getRepoCheckpoints(),
       listEditions(4),
       listFeedbackLog(8),
       listArticleFeedback(80),
+      listRecentLikes(),
+      countRecentArticlesBySection(),
       listRecentSourceUrls(8),
     ]);
 
-    const learning = buildEditorialLearningProfile(surveyFeedbacks);
+    const learning = buildEditorialLearningProfile(surveyFeedbacks, recentLikes, recentArticleCounts);
     const recentTitles: string[] = [];
     for (const ed of recentEditions.slice(0, 2)) {
       const { articles } = await getEditionWithArticles(ed.id);

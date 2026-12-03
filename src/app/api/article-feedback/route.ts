@@ -3,7 +3,9 @@ import { isSessionAuthenticated } from "@/lib/auth";
 import { buildEditorialLearningProfile } from "@/lib/learning";
 import {
   getArticleFeedbackByArticleId,
+  countRecentArticlesBySection,
   listArticleFeedback,
+  listRecentLikes,
   saveArticleFeedback,
 } from "@/lib/storage";
 
@@ -23,8 +25,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ feedback: existing });
   }
 
-  const feedbacks = await listArticleFeedback(80);
-  const profile = buildEditorialLearningProfile(feedbacks);
+  const [feedbacks, likes, articleCounts] = await Promise.all([
+    listArticleFeedback(80),
+    listRecentLikes(),
+    countRecentArticlesBySection(),
+  ]);
+  const profile = buildEditorialLearningProfile(feedbacks, likes, articleCounts);
   return NextResponse.json({ feedbacks, profile });
 }
 
