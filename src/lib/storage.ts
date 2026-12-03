@@ -566,6 +566,18 @@ export async function toggleTopicStatus(id: string, status: "active" | "muted"):
   if (error) throw new Error(`Supabase toggleTopic error: ${error.message}`);
 }
 
+export async function deleteTopicPreference(id: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    store.topicPreferences = store.topicPreferences.filter((t) => t.id !== id);
+    writeLocalStore(store);
+    return;
+  }
+  const { error } = await sb.from("topic_preferences").delete().eq("id", id);
+  if (error) throw new Error(`Supabase deleteTopic error: ${error.message}`);
+}
+
 export async function getRepoCheckpoints(): Promise<RepoCheckpoint[]> {
   const sb = getSupabaseClient();
   if (!sb) {

@@ -104,6 +104,21 @@ export function PreferencesPanel({
     }
   }
 
+  async function handleDeleteTopic(topic: TopicPreference) {
+    const previous = topics;
+    setTopics((prev) => prev.filter((t) => t.id !== topic.id));
+    setErrorBanner(null);
+    const res = await apiFetch<unknown>("/api/preferences", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: topic.id }),
+    });
+    if (!res.ok) {
+      setTopics(previous);
+      setErrorBanner(`No se pudo eliminar "${topic.label}". ${res.error}`);
+    }
+  }
+
   if (!open) return null;
 
   const sectionNames = new Map(SECTIONS.map((s) => [s.slug, s.shortName]));
@@ -209,10 +224,10 @@ export function PreferencesPanel({
               {topics.map((topic) => {
                 const isActive = topic.status === "active";
                 return (
+                  <span key={topic.id} className="group relative inline-flex">
                   <button
-                    key={topic.id}
                     onClick={() => handleToggle(topic)}
-                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full border pl-3 pr-7 py-1.5 text-xs font-medium transition cursor-pointer"
                     style={{
                       backgroundColor: isActive ? "var(--bg-subtle)" : "transparent",
                       borderColor: isActive ? "var(--accent)" : "var(--border-color)",
@@ -228,6 +243,16 @@ export function PreferencesPanel({
                     <span>{topic.label}</span>
                     <span className="opacity-60">· {sectionNames.get(topic.sectionSlug) ?? topic.sectionSlug}</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTopic(topic)}
+                    aria-label={`Eliminar tema ${topic.label}`}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 cursor-pointer opacity-60 sm:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                  </span>
                 );
               })}
             </div>
