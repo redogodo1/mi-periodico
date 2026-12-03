@@ -332,8 +332,11 @@ export async function saveEditionWithArticles(
     .select("*");
   if (artError) {
     // Deleting by the id we just inserted can't remove an edition another process saved.
-    await sb.from("editions").delete().eq("id", edition.id);
-    throw new Error(`Supabase saveArticles error: ${artError.message}`);
+    const { error: rollbackError } = await sb.from("editions").delete().eq("id", edition.id);
+    const rollbackNote = rollbackError
+      ? ` (no se pudo borrar la edición vacía ${edition.id}: ${rollbackError.message})`
+      : "";
+    throw new Error(`Supabase saveArticles error: ${artError.message}${rollbackNote}`);
   }
   return { edition, articles: (artRows ?? []).map(mapArticleRow) };
 }

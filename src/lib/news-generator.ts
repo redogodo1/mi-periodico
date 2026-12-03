@@ -304,7 +304,8 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
 
 export function toImportance(raw: unknown, min: number, fallback: number): number {
   const n = Math.round(Number(raw));
-  return Math.min(10, Math.max(min, Number.isFinite(n) ? n : fallback));
+  // 0 also covers null and "": like the old `|| fallback`, they get the fallback.
+  return Math.min(10, Math.max(min, Number.isFinite(n) && n !== 0 ? n : fallback));
 }
 
 const WEB_VERIFICATION_STATUSES = ["official", "corroborated", "rumor"] as const;
