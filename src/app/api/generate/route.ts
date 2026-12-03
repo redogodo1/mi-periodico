@@ -4,7 +4,7 @@ import { generateFullEdition } from "@/lib/news-generator";
 import { EditionSlotTakenError, listEditions } from "@/lib/storage";
 import type { EditionSlot } from "@/lib/types";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
