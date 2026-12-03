@@ -1,5 +1,6 @@
 import { readTextCapped, withAbortTimeout } from "./http";
 import { TRACKED_REPOS } from "./profile";
+import { safeFetch } from "./safe-fetch";
 import type { RepoCheckpoint, TrackedRepoConfig } from "./types";
 
 export interface RepoCommitSummary {
@@ -54,16 +55,20 @@ export function isMeaningfulCommitMessage(rawMessage: string): boolean {
 
 async function fetchJsonSafe<T>(url: string): Promise<T | null> {
   try {
-    const headers: Record<string, string> = {
-      Accept: "application/json",
-      "User-Agent": "MiPeriodico-RepoWatcher/1.0",
+    const headersFor = (target: URL): Record<string, string> => {
+      const headers: Record<string, string> = {
+        Accept: "application/json",
+        "User-Agent": "MiPeriodico-RepoWatcher/1.0",
+      };
+      if (target.hostname === "api.github.com" && process.env.GITHUB_TOKEN) {
+        headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+      }
+      return headers;
     };
-    if (url.includes("api.github.com") && process.env.GITHUB_TOKEN) {
-      headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-    }
     return await withAbortTimeout(8000, async (signal) => {
-      const res = await fetch(url, { headers, signal, cache: "no-store" });
-      if (!res.ok) return null;
+      const fetched = await safeFetch(url, { headers: headersFor, signal, cache: "no-store" });
+      if (!fetched || !fetched.res.ok) return null;
+      const { res } = fetched;
       return JSON.parse(await readTextCapped(res, 2 * 1024 * 1024)) as T;
     });
   } catch {

@@ -1,34 +1,10 @@
 import { decodeHtmlEntities } from "./html-entities";
 import { readTextCapped, withAbortTimeout } from "./http";
+import { isSafeExternalUrl, safeFetch } from "./safe-fetch";
 import type { InlineImage, SourceLink, YouTubeVideo } from "./types";
 
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
-const BLOCKED_HOSTS = new Set([
-  "localhost",
-  "127.0.0.1",
-  "0.0.0.0",
-  "::1",
-  "metadata.google.internal",
-]);
-
-function isSafeExternalUrl(raw: string): URL | null {
-  try {
-    const parsed = new URL(raw.trim());
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-    const host = parsed.hostname.toLowerCase();
-    if (BLOCKED_HOSTS.has(host) || host.endsWith(".local") || host.endsWith(".internal")) {
-      return null;
-    }
-    if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host)) {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
 
 function extractMetaTag(html: string, propertyNames: string[]): string | null {
   for (const prop of propertyNames) {
@@ -110,21 +86,24 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
 
   try {
     return await withAbortTimeout(7500, async (signal) => {
-      const res = await fetch(parsed.toString(), {
+      const fetched = await safeFetch(parsed.toString(), {
         method: "GET",
-        redirect: "follow",
         signal,
-        headers: {
+        headers: () => ({
           "User-Agent": BROWSER_UA,
           Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
           "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
-        },
+        }),
       });
+      if (!fetched) {
+        return { ok: false, finalUrl: rawUrl, title: null, ogImage: null, publishedTime: null, textExcerpt: "" };
+      }
+      const { res, finalUrl } = fetched;
 
       if (!res.ok || res.status >= 400) {
         return {
           ok: false,
-          finalUrl: res.url || rawUrl,
+          finalUrl,
           title: null,
           ogImage: null,
           publishedTime: null,
@@ -136,7 +115,7 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
       if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
         return {
           ok: true,
-          finalUrl: res.url || rawUrl,
+          finalUrl,
           title: null,
           ogImage: null,
           publishedTime: null,
@@ -154,7 +133,7 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
       ) {
         return {
           ok: false,
-          finalUrl: res.url || rawUrl,
+          finalUrl,
           title: pageTitle,
           ogImage: null,
           publishedTime: null,
@@ -169,7 +148,7 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
       ]);
       if (ogImage) {
         try {
-          ogImage = new URL(ogImage, res.url || parsed.toString()).toString();
+          ogImage = new URL(ogImage, finalUrl).toString();
         } catch {
           ogImage = null;
         }
@@ -180,7 +159,7 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
 
       return {
         ok: true,
-        finalUrl: res.url || parsed.toString(),
+        finalUrl,
         title: pageTitle,
         ogImage,
         publishedTime,
@@ -198,29 +177,27 @@ export async function verifyImageUrl(rawUrl: string): Promise<string | null> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5500);
-    let res = await fetch(parsed.toString(), {
+    let fetched = await safeFetch(parsed.toString(), {
       method: "HEAD",
-      redirect: "follow",
       signal: controller.signal,
-      headers: { "User-Agent": BROWSER_UA, Accept: "image/*,*/*;q=0.8" },
+      headers: () => ({ "User-Agent": BROWSER_UA, Accept: "image/*,*/*;q=0.8" }),
     });
-    if (res.status === 405 || res.status === 403) {
-      res = await fetch(parsed.toString(), {
+    if (fetched && (fetched.res.status === 405 || fetched.res.status === 403)) {
+      fetched = await safeFetch(parsed.toString(), {
         method: "GET",
-        redirect: "follow",
         signal: controller.signal,
-        headers: {
+        headers: () => ({
           "User-Agent": BROWSER_UA,
           Accept: "image/*,*/*;q=0.8",
           Range: "bytes=0-1024",
-        },
+        }),
       });
     }
     clearTimeout(timer);
-    if (!res.ok) return null;
-    const ct = (res.headers.get("content-type") ?? "").toLowerCase();
+    if (!fetched || !fetched.res.ok) return null;
+    const ct = (fetched.res.headers.get("content-type") ?? "").toLowerCase();
     if (!ct.startsWith("image/")) return null;
-    return res.url || parsed.toString();
+    return fetched.finalUrl;
   } catch {
     return null;
   }

@@ -76,7 +76,7 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 
 - **Sello "oficial".** `verificationStatus` es texto libre del modelo. 86 artículos dicen "official" y solo 9 citan una fuente oficial. Hecho (#45): el código lo baja a "corroborated" si ninguna fuente citada es oficial.
 - **`looksOfficialUrl`.** Busca subcadenas en toda la URL, así que `elespanol.com/.../xiaomi-...` cuenta como oficial. Hecho (#45): ahora compara el hostname (exacto o subdominio) con la lista de dominios oficiales.
-- **SSRF.** `isSafeExternalUrl` deja pasar `127.0.0.2`, `[::1]`, `localhost.` y redirecciones. Hoy el impacto es bajo porque las URLs vienen de Bing y Google, pero hay que endurecerla antes de aceptar feeds de usuarios.
+- **SSRF.** Cubierto en `src/lib/safe-fetch.ts`: hostnames normalizados, IPs privadas/loopback/link-local IPv4 e IPv6 (incluidas las mapeadas y los rangos NAT64, 6to4 y SIIT), resolución DNS antes de cada petición, redirecciones manuales (máximo 10, cada una revalidada) y `GITHUB_TOKEN` solo para `api.github.com`. Queda el DNS rebinding entre la comprobación y la conexión.
 - **Entidades HTML.** Las entidades numéricas no se decodifican: el 37 % de los títulos de fuentes guardados muestran cosas como `construcci&#243;n`.
 - **Temas semilla.** El filtro `seed-` nunca coincide en Supabase, donde los ids son UUID, así que cada tema semilla se convierte en una búsqueda extra en Bing.
 - **Parser de preferencias.** `preference-updater.ts` puede crear un tema con el mensaje entero y no pasa por el limitador de Gemini.

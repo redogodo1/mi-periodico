@@ -1,5 +1,6 @@
 import { decodeHtmlEntities } from "./html-entities";
 import { readTextCapped } from "./http";
+import { safeFetch } from "./safe-fetch";
 import { verifyImageUrl, verifyWebPage, verifyYouTubeVideo } from "./link-verifier";
 import type { InlineImage, SourceLink, YouTubeVideo } from "./types";
 
@@ -139,12 +140,13 @@ async function fetchRssFeed(url: string, fallbackSource: string): Promise<RawNew
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), 6500);
   try {
-    const res = await fetch(url, {
+    const fetched = await safeFetch(url, {
       signal: c.signal,
-      headers: { "User-Agent": BROWSER_UA, Accept: "application/rss+xml, application/xml, text/xml" },
+      headers: () => ({ "User-Agent": BROWSER_UA, Accept: "application/rss+xml, application/xml, text/xml" }),
       cache: "no-store",
     });
-    if (!res.ok) return [];
+    if (!fetched || !fetched.res.ok) return [];
+    const { res } = fetched;
     const xml = await readTextCapped(res, 1024 * 1024);
     return parseRssItems(xml, fallbackSource);
   } catch {
