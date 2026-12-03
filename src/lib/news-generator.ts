@@ -301,6 +301,13 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
   },
 ];
 
+export function toImportance(raw: unknown, min: number, fallback: number): number {
+  const n = Math.round(Number(raw));
+  return Math.min(10, Math.max(min, Number.isFinite(n) ? n : fallback));
+}
+
+const WEB_VERIFICATION_STATUSES = ["official", "corroborated", "rumor"] as const;
+
 function countWords(text: string | null | undefined): number {
   if (typeof text !== "string" || !text.trim()) return 0;
   return text
@@ -587,7 +594,7 @@ ${reportsText}`;
         youtubeVideos: verified.youtubeVideos,
         sourceLinks: verified.verifiedLinks,
         repoKey: config.repoKey,
-        importance: Math.min(10, Math.max(6, draft.importance || 8)),
+        importance: toImportance(draft.importance, 6, 8),
       };
       })
     );
@@ -745,14 +752,14 @@ Devuelve SOLO JSON válido:
       verificationStatus:
         draft.verificationStatus === "official" && !media.sourceLinks.some((l) => l.isOfficial)
           ? "corroborated"
-          : draft.verificationStatus || "corroborated",
+          : WEB_VERIFICATION_STATUSES.find((s) => s === draft.verificationStatus) ?? "corroborated",
       verificationNote: typeof draft.verificationNote === "string" ? draft.verificationNote : "",
       coverImageUrl: media.coverImageUrl,
       inlineImages: media.inlineImages,
       youtubeVideos: out.length === 0 ? media.youtubeVideos : [],
       sourceLinks: media.sourceLinks,
       repoKey: null,
-      importance: Math.min(10, Math.max(1, draft.importance || 5)),
+      importance: toImportance(draft.importance, 1, 5),
     });
   }
   return out;
