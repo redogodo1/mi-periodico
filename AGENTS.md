@@ -122,7 +122,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 ## 5. Invariants (do not break these)
 
 ### Gemini quota
-1. Send every Gemini call through `GeminiRpmLimiter` (11 calls per 62 s). `preference-updater.ts` doesn't use it yet.
+1. Send every Gemini call through `GeminiRpmLimiter` (11 calls per 62 s, `src/lib/gemini-limiter.ts`). `preference-updater.ts` uses its own module-level instance (one per server process), so its calls don't count against the edition's window.
 2. The limiter lives in memory, one per `generateFullEdition` call. Two runs at the same time (Actions plus a web refresh, or two lambdas) each get their own window against one shared project quota. Don't add new parallel generation paths.
 3. Call counts: a full edition makes 14–19 calls (repo calls `ceil(repos/3)` plus one per section batch). A quick edition makes 7–8. Section batches get 3 attempts in full mode and 2 in quick mode; the repo batch gets 3 in full mode and 2 in quick mode. `edition_logs.steps` ("Redactando en N lotes") counts tasks, not attempts, and retries are not logged.
 4. Unverified: the free-tier limits for `gemini-3.5-flash-lite`. Google's rate-limit page no longer lists them; read the real numbers in the AI Studio dashboard. Limits are per project, and the daily quota resets at midnight Pacific time.

@@ -1,18 +1,47 @@
 import { GoogleGenAI } from "@google/genai";
+import { GeminiRpmLimiter } from "./gemini-limiter";
 import { SECTIONS } from "./profile";
 import { addFeedbackLog, getTopicPreferences, upsertTopicPreference } from "./storage";
 
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const GEMINI_TIMEOUT_MS = 10000;
+const MAX_LABEL_LENGTH = 80;
+const MAX_FALLBACK_TOPIC_LENGTH = 60;
+const ACTIONS = ["activate", "mute"] as const;
+const PRIORITIES = ["must_track", "high", "normal", "low"] as const;
+const MUTE_PHRASES = /no me interesa(?:n)?|deja(?:r)? de|quita(?:r)?|silencia(?:r)?|aburre(?:n)?/gi;
+
+// Preference edits are rare and interactive: they share one limiter per server process.
+const limiter = new GeminiRpmLimiter(11, 62000);
+
+type FeedbackChange = {
+  label: string;
+  sectionSlug: string;
+  action: (typeof ACTIONS)[number];
+  priority: (typeof PRIORITIES)[number];
+  note: string;
+};
 
 interface ParsedFeedbackAction {
   replyMessage: string;
-  changes: Array<{
-    label: string;
-    sectionSlug: string;
-    action: "activate" | "mute";
-    priority: "must_track" | "high" | "normal" | "low";
-    note: string;
-  }>;
+  changes: unknown[];
+}
+
+function validateChange(raw: unknown): FeedbackChange | null {
+  if (!raw || typeof raw !== "object") return null;
+  const ch = raw as Record<string, unknown>;
+  const label = typeof ch.label === "string" ? ch.label.trim() : "";
+  if (!label || label.length > MAX_LABEL_LENGTH) return null;
+  const action = ACTIONS.find((a) => a === ch.action);
+  const priority = PRIORITIES.find((p) => p === ch.priority);
+  if (!action || !priority) return null;
+  return {
+    label,
+    sectionSlug: typeof ch.sectionSlug === "string" ? ch.sectionSlug : "",
+    action,
+    priority,
+    note: typeof ch.note === "string" ? ch.note : "",
+  };
 }
 
 export async function applyUserPreferenceInstruction(userMessage: string): Promise<{
@@ -55,19 +84,25 @@ Devuelve SOLO JSON válido con esta estructura:
 
 Si coincide con un tema existente, reutiliza exactamente su label para actualizarlo. Si es un tema nuevo, crea un label claro y corto.`;
 
+      const gotTurn = await limiter.waitTurn(Date.now() + GEMINI_TIMEOUT_MS);
+      if (!gotTurn) throw new Error("RATE_LIMITED");
+
       const response = await Promise.race([
         ai.models.generateContent({
           model: GEMINI_MODEL,
           contents: prompt,
           config: { responseMimeType: "application/json" },
         }),
-        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("TIMEOUT")), 10000)),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("TIMEOUT")), GEMINI_TIMEOUT_MS)),
       ]);
 
       const parsed = JSON.parse(response.text ?? "{}") as ParsedFeedbackAction;
-      if (Array.isArray(parsed.changes) && parsed.changes.length > 0) {
+      const changes = Array.isArray(parsed.changes)
+        ? parsed.changes.map(validateChange).filter((c): c is FeedbackChange => c !== null)
+        : [];
+      if (changes.length > 0) {
         const applied: string[] = [];
-        for (const ch of parsed.changes) {
+        for (const ch of changes) {
           const validSection = SECTIONS.some((s) => s.slug === ch.sectionSlug)
             ? ch.sectionSlug
             : "ia-moviles";
@@ -75,7 +110,7 @@ Si coincide con un tema existente, reutiliza exactamente su label para actualiza
             label: ch.label,
             sectionSlug: validSection,
             status: ch.action === "mute" ? "muted" : "active",
-            priority: ch.priority || "normal",
+            priority: ch.priority,
             note: ch.note || userMessage,
           });
           applied.push(
@@ -93,16 +128,20 @@ Si coincide con un tema existente, reutiliza exactamente su label para actualiza
     }
   }
 
-  const lower = userMessage.toLowerCase();
-  const isMute =
-    lower.includes("no me interesa") ||
-    lower.includes("deja de") ||
-    lower.includes("dejar de") ||
-    lower.includes("quita") ||
-    lower.includes("silencia") ||
-    lower.includes("aburre");
+  const isMute = new RegExp(MUTE_PHRASES.source, "i").test(userMessage);
+  const label = userMessage
+    .replace(MUTE_PHRASES, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.,;:!?¡¿"'-]+|[\s.,;:!?¡¿"'-]+$/g, "");
 
-  const label = userMessage.trim().slice(0, 80);
+  if (!label || label.length > MAX_FALLBACK_TOPIC_LENGTH) {
+    return {
+      replyMessage:
+        "No he entendido la instrucción. Prueba con una frase corta que nombre el tema, por ejemplo \"no me interesa Intel\" o \"añade Fórmula 1\".",
+      appliedChanges: [],
+    };
+  }
+
   await upsertTopicPreference({
     label,
     sectionSlug: "ia-moviles",

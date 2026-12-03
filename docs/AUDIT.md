@@ -79,7 +79,7 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 - **SSRF.** `isSafeExternalUrl` deja pasar `127.0.0.2`, `[::1]`, `localhost.` y redirecciones. Hoy el impacto es bajo porque las URLs vienen de Bing y Google, pero hay que endurecerla antes de aceptar feeds de usuarios.
 - **Entidades HTML.** Las entidades numéricas no se decodifican: el 37 % de los títulos de fuentes guardados muestran cosas como `construcci&#243;n`.
 - **Temas semilla.** Hecho: el generador reconoce las semillas por su etiqueta (`SEED_TOPIC_LABELS` en `profile.ts`) y no por el id `seed-`, que nunca coincidía en Supabase (ids UUID). Eso quitó hasta 14 búsquedas extra por edición.
-- **Parser de preferencias.** `preference-updater.ts` puede crear un tema con el mensaje entero y no pasa por el limitador de Gemini.
+- **Parser de preferencias.** Hecho: `preference-updater.ts` pasa por `GeminiRpmLimiter`, valida la salida de Gemini y, sin Gemini, solo guarda un tema de hasta 60 caracteres tras quitar las frases de silenciar; si no, responde que no entendió y no guarda nada.
 - **Aprendizaje.** `learning.ts` activa la directiva de "profundidad crítica" con una sola valoración.
 - **Privilegios de base de datos.** `anon` y `authenticated` conservan privilegios sobre todas las tablas. Solo los frena RLS sin políticas. Resuelto en #46 con `supabase/migrations/003_revoke_anon_privileges.sql`.
 - **Accesibilidad.** Las tarjetas no se abren con el teclado y los modales no tienen `role="dialog"`. El acento del tema oscuro con texto blanco tiene un contraste de 2,15:1.
