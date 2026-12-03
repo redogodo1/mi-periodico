@@ -81,7 +81,7 @@ flowchart TB
     subgraph Triggers ["Disparadores (con deduplicación por turno)"]
       CJ["cron-job.org (06:28 / 18:38) -> GitHub API POST"]
       GA["GitHub Actions (.github/workflows/daily-editions.yml)"]
-      CRON["/api/cron o Auto-catchup en portada"]
+      CRON["Auto-catchup en portada / POST /api/generate"]
     end
 
     subgraph Pipeline ["Motor de Generación (src/lib/)"]
@@ -116,7 +116,7 @@ flowchart TB
 
 5. **Triple red de seguridad para publicaciones periódicas (06:30 y 18:40 España):**  
    - **GitHub Actions** ([`.github/workflows/daily-editions.yml`](./.github/workflows/daily-editions.yml)): ventanas amplias (`06–11` mañana y `18–23` tarde en `Europe/Madrid`) + minutos impares para absorber retrasos habituales de la cola gratuita de GitHub, con deduplicación en base de datos para no repetir turno.
-   - **Endpoint `/api/cron`:** permite generar una edición rápida con `CRON_SECRET` o con sesión. Las tareas de `cron-job.org` no lo usan: llaman a la API de GitHub (Paso 5).
+   - **Disparo externo:** la única vía es `POST /api/generate` con `Authorization: Bearer CRON_SECRET`. Las tareas de `cron-job.org` no la usan: llaman a la API de GitHub (Paso 5).
    - **Auto-catchup en la web:** si entras a la página después de las `06:35` o `18:45` y el turno correspondiente aún no se ha publicado, la web lanza automáticamente la generación pendiente una sola vez.
 
 6. **Aprendizaje real mediante mini encuestas `1–5` y visor de `Logs`:**  
@@ -144,7 +144,7 @@ mi-periodico/
 │   └── schema.sql               # Tablas editions, articles, preferences, feedback y logs
 └── src/
     ├── app/
-    │   ├── api/                 # anyps5, portwatch, article-feedback, auth, cron, edition, generate, logs, preferences
+    │   ├── api/                 # anyps5, portwatch, article-feedback, auth, edition, generate, logs, preferences
     │   ├── icon.svg             # Favicon automático Next.js
     │   └── page.tsx             # Portada SSR
     ├── components/              # NewspaperApp, ArticleModal (+encuesta), LogsModal, PreferencesPanel, PinGate
@@ -235,7 +235,7 @@ En tu repo de GitHub → **Settings → Secrets and variables → Actions → Ne
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `APP_PIN` *(obligatoria en producción, 6 caracteres o más, mejor letras y cifras: candado al entrar con cookie HMAC de 30 días)*
-   - `CRON_SECRET` *(obligatoria en producción, 32 bytes o más: firma cookies y protege `/api/cron`)*
+   - `CRON_SECRET` *(obligatoria en producción, 32 bytes o más: firma cookies y protege `/api/generate`)*
 3. Pulsa **Save** y haz **Deploy** (o **Deployments → ... → Redeploy** si añades variables después).
 
 ---
@@ -286,7 +286,7 @@ Crea dos tareas más en `cron-job.org` (manual, zona horaria `Europe/Madrid`, m�
 
 Si rotas `CRON_SECRET`, cámbialo también en estas dos tareas.
 
-> Como respaldo adicional, el proyecto ya incluye deduplicación por turno en `scripts/generate-edition.ts`, `/api/cron`, `/api/generate` y auto-catchup al abrir la portada, así que nunca habrá ediciones automáticas duplicadas en el mismo turno.
+> Como respaldo adicional, el proyecto ya incluye deduplicación por turno en `scripts/generate-edition.ts`, `/api/generate` y auto-catchup al abrir la portada, así que nunca habrá ediciones automáticas duplicadas en el mismo turno.
 
 ---
 

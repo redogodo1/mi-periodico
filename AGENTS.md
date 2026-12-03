@@ -101,8 +101,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `supabase/migrations/` | Numbered idempotent SQL migrations (`001_auth_attempts.sql`: login throttle table and functions), applied by hand. |
 | `src/lib/types.ts` | Domain types (`Article`, `Edition`, `TopicPreference`, `RepoCheckpoint`, `ArticleSurveyFeedback`, `EditionLogEntry`). |
 | `src/app/page.tsx` | Dynamic server page; passes initial data to `NewspaperApp`. |
-| `src/app/api/generate/route.ts` | Web refresh and auto-catch-up (quick mode, `maxDuration = 60`). |
-| `src/app/api/cron/route.ts` | External trigger (GET/POST, `CRON_SECRET` or session cookie; quick mode). |
+| `src/app/api/generate/route.ts` | Web refresh, auto-catch-up and external triggers with `Authorization: Bearer <CRON_SECRET>` (quick mode, `maxDuration = 60`). |
 | `src/app/api/{edition,article-feedback,logs,preferences,auth}/route.ts` | Read editions, save ratings, read logs, edit preferences, log in/out. |
 | `src/app/api/{anyps5,portwatch}/route.ts` | Header counters, cached 5 min (`revalidate = 300`). Public: they have no session check. `page.tsx` does not fetch PortWatch; the client does. |
 | `src/components/NewspaperApp.tsx` | Main UI (≈700 lines): themes, tabs, edition picker, auto-catch-up, grid, header counters. |
@@ -126,14 +125,14 @@ The main session sets up each worktree and passes these rules in the subagent's 
 5. Don't switch models or enable the `googleSearch` grounding tool without checking the quota first. Grounding returns 429 on the free tier.
 
 ### Time limits
-6. `/api/generate` and `/api/cron` set `maxDuration = 60` and run quick mode: `targetMaxTotal 25`, `articlesPerBatch 5`, `maxBatches 7`, `concurrency 4`, Gemini timeout 18 s for section batches, soft deadline 43 s. The repo batch (`buildRepoArticlesBatch`) also uses 18 s and 2 attempts in quick mode. `generateJsonWithGemini` takes an absolute `deadlineMs` (`geminiDeadlineMs`, run start + 38 s, quick mode only, which leaves room for the ~13 s repo link verification and the save) and makes no call, retry or limiter wait that would start with less than `MIN_GEMINI_WINDOW_MS` (6 s) left; skipped repo chunks mark the edition `partial`. Section batches don't get that deadline yet. The soft deadline is checked only between tasks, and `edition_logs` is written only at the end, so a timeout leaves no log.
+6. `/api/generate` is the only route with `maxDuration = 60`; it runs quick mode: `targetMaxTotal 25`, `articlesPerBatch 5`, `maxBatches 7`, `concurrency 4`, Gemini timeout 18 s for section batches, soft deadline 43 s. The repo batch (`buildRepoArticlesBatch`) also uses 18 s and 2 attempts in quick mode. `generateJsonWithGemini` takes an absolute `deadlineMs` (`geminiDeadlineMs`, run start + 38 s, quick mode only, which leaves room for the ~13 s repo link verification and the save) and makes no call, retry or limiter wait that would start with less than `MIN_GEMINI_WINDOW_MS` (6 s) left; skipped repo chunks mark the edition `partial`. Section batches don't get that deadline yet. The soft deadline is checked only between tasks, and `edition_logs` is written only at the end, so a timeout leaves no log.
 7. The 60 s is a code choice. Vercel Hobby with fluid compute allows up to 300 s (vercel.com/docs/functions/configuring-functions/duration); whether fluid compute is on for this project is unverified. Raise the limit only together with the quick-mode caps, and update this section.
 8. Full mode (`scripts/generate-edition.ts` without `--quick`): `targetMaxTotal 50`, `maxBatches 18`, `concurrency 2`, Gemini timeout 28 s. Real runs take 82–89 s and publish 25–29 articles.
 
 ### Editions and slots
 9. Slots are `morning` (06:30 Madrid), `evening` (18:40) and `manual` (any number per day). `edition_date` is the Europe/Madrid calendar date as a Postgres `date`.
-10. `(edition_date, slot)` dedup for `morning`/`evening` is check-then-insert in three places: `scripts/generate-edition.ts`, `src/app/api/cron/route.ts` and `src/app/api/generate/route.ts`. Change the three together. The client auto-catch-up in `NewspaperApp.tsx` only POSTs to `/api/generate` and relies on its check. `/api/cron?force=1` skips the check. No unique index backs it (see `docs/AUDIT.md`).
-11. The schedule (06:30/18:40, Europe/Madrid) is repeated in `daily-editions.yml` (UTC crons plus the `MADRID_HOUR` windows), `NewspaperApp.tsx` (catch-up cut-offs at 06:35/18:45 and header text), `src/app/api/cron/route.ts` (picks the slot from the Madrid hour when `?slot=` is missing) and the two cron-job.org jobs. Section 8C lists the steps.
+10. `(edition_date, slot)` dedup for `morning`/`evening` is check-then-insert in two places: `scripts/generate-edition.ts` and `src/app/api/generate/route.ts`. Change both together. The client auto-catch-up in `NewspaperApp.tsx` only POSTs to `/api/generate` and relies on its check. No unique index backs it (see `docs/AUDIT.md`).
+11. The schedule (06:30/18:40, Europe/Madrid) is repeated in `daily-editions.yml` (UTC crons plus the `MADRID_HOUR` windows), `NewspaperApp.tsx` (catch-up cut-offs at 06:35/18:45 and header text) and the two cron-job.org jobs. Section 8C lists the steps.
 
 ### Sections and content
 12. Each `slug` in `SECTIONS` needs a matching `sectionSlug` in `SECTION_SEARCH_PLANS`. A section without a plan is skipped silently. Add domain-specific rules to `getSectionDepthRules()`.
@@ -144,8 +143,8 @@ The main session sets up each worktree and passes these rules in the subagent's 
 
 ### Security and data access
 17. There is no `middleware.ts`. Each route under `src/app/api/` must call `isSessionAuthenticated()` itself; a new route without it is public.
-18. Auth fails closed in production: `getAuthConfig()` in `src/lib/auth.ts` denies every session-cookie login and check unless `APP_PIN` (6+ characters; the throttle below is what makes 6 enough) and `CRON_SECRET` are both set; `POST /api/auth` then answers 503. Login attempts are throttled per IP (5 per 15 min) and globally (30 per hour) through `auth_attempts` in Supabase (local JSON without it): the route answers 429 with `Retry-After` when blocked, and 503 ("No se puede comprobar el acceso ahora") when the throttle store fails, so the login fails closed. A correct passphrase refunds its attempt. The `CRON_SECRET` bearer on `/api/cron` and `/api/generate` and the public counter routes keep working. Outside production, an unset `APP_PIN` leaves every route open and the cookie uses a dev salt. Set both in Vercel, in Production and Preview.
-19. Don't put quota-spending or mutating work behind GET with cookie auth. The cookie is `SameSite=Lax`, so cross-site top-level GETs carry it. `/api/cron` breaks this rule today (GET with cookie auth and `?force=1`); see `docs/AUDIT.md` M10.
+18. Auth fails closed in production: `getAuthConfig()` in `src/lib/auth.ts` denies every session-cookie login and check unless `APP_PIN` (6+ characters; the throttle below is what makes 6 enough) and `CRON_SECRET` are both set; `POST /api/auth` then answers 503. Login attempts are throttled per IP (5 per 15 min) and globally (30 per hour) through `auth_attempts` in Supabase (local JSON without it): the route answers 429 with `Retry-After` when blocked, and 503 ("No se puede comprobar el acceso ahora") when the throttle store fails, so the login fails closed. A correct passphrase refunds its attempt. The `CRON_SECRET` bearer on `/api/generate` and the public counter routes keep working. Outside production, an unset `APP_PIN` leaves every route open and the cookie uses a dev salt. Set both in Vercel, in Production and Preview.
+19. Don't put quota-spending or mutating work behind GET with cookie auth. The cookie is `SameSite=Lax`, so cross-site top-level GETs carry it.
 20. The service-role key bypasses RLS. RLS is enabled with no policies on every table, which only blocks the `anon`/`authenticated` roles. Isolation between future journals must be enforced in `storage.ts` queries.
 21. Enable RLS on every new table in the same migration. Otherwise the table is readable through the Supabase Data API.
 22. `isSafeExternalUrl` and `fetchRssFeed` are not a complete SSRF guard (no DNS check, IPv6 gaps, redirects not re-checked). `fetchJsonSafe` attaches `GITHUB_TOKEN` by URL substring. Never pass user-supplied URLs to them before hardening them.
@@ -200,9 +199,8 @@ Agreed direction:
 ### C. Change the publication schedule
 1. In `.github/workflows/daily-editions.yml`, change the UTC cron hours (CET = UTC+1, CEST = UTC+2) and the `MADRID_HOUR` windows.
 2. In `src/components/NewspaperApp.tsx`, change the catch-up cut-offs (`slotStartMins`), the header subtitle and the footer.
-3. In `src/app/api/cron/route.ts`, change the hour-to-slot mapping (`spainHour`).
-4. Tell the user to move both cron-job.org jobs; they fire `workflow_dispatch` 2 minutes before the target time. Also move the two alert jobs that call `/api/health/edition` (07:30 and 19:30) so they stay about an hour after each slot.
-5. GitHub disables `schedule` triggers after 60 days without activity in a public repo. The cron-job.org dispatch is the real trigger.
+3. Tell the user to move both cron-job.org jobs; they fire `workflow_dispatch` 2 minutes before the target time. Also move the two alert jobs that call `/api/health/edition` (07:30 and 19:30) so they stay about an hour after each slot.
+4. GitHub disables `schedule` triggers after 60 days without activity in a public repo. The cron-job.org dispatch is the real trigger.
 
 ### D. Add a live header badge
 Follow AnyPS5 and PortWatch:
