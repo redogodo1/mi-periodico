@@ -81,7 +81,7 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 - **Temas semilla.** El filtro `seed-` nunca coincide en Supabase, donde los ids son UUID, así que cada tema semilla se convierte en una búsqueda extra en Bing.
 - **Parser de preferencias.** `preference-updater.ts` puede crear un tema con el mensaje entero y no pasa por el limitador de Gemini.
 - **Aprendizaje.** `learning.ts` activa la directiva de "profundidad crítica" con una sola valoración.
-- **Privilegios de base de datos.** `anon` y `authenticated` conservan privilegios sobre todas las tablas. Solo los frena RLS sin políticas. Se puede revocar.
+- **Privilegios de base de datos.** `anon` y `authenticated` conservan privilegios sobre todas las tablas. Solo los frena RLS sin políticas. Resuelto en #46 con `supabase/migrations/003_revoke_anon_privileges.sql`.
 - **Accesibilidad.** Las tarjetas no se abren con el teclado y los modales no tienen `role="dialog"`. El acento del tema oscuro con texto blanco tiene un contraste de 2,15:1.
 - **`NewspaperApp.tsx`.** Tiene unas 700 líneas y seis responsabilidades. Conviene partirlo antes de hacer multiusuario, como un refactor separado.
 - **Tema guardado.** Se aplica después de la hidratación, así que la página parpadea con el tema cálido al cargar.
