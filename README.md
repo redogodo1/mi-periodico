@@ -144,7 +144,7 @@ mi-periodico/
 │   └── schema.sql               # Tablas editions, articles, preferences, feedback y logs
 └── src/
     ├── app/
-    │   ├── api/                 # anyps5, portwatch, article-feedback, auth, cron, edition, generate, logs, preferences
+    │   ├── api/                 # anyps5, portwatch, article-feedback, auth, edition, generate, logs, preferences
     │   ├── icon.svg             # Favicon automático Next.js
     │   └── page.tsx             # Portada SSR
     ├── components/              # NewspaperApp, ArticleModal (+encuesta), LogsModal, PreferencesPanel, PinGate
