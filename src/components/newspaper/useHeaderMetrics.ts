@@ -16,19 +16,22 @@ export function useHeaderMetrics(
   // Fetch live AnyPS5 and PortWatch VI percentages in background on mount
   useEffect(() => {
     if (!authenticated) return;
-    fetch("/api/anyps5")
-      .then((r) => r.json())
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetch("/api/anyps5", { signal })
+      .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (typeof data.percent === "number") setAnyps5Percent(data.percent);
+        if (typeof data?.percent === "number") setAnyps5Percent(data.percent);
       })
       .catch(() => {});
-    fetch("/api/portwatch")
-      .then((r) => r.json())
+    fetch("/api/portwatch", { signal })
+      .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (typeof data.percent === "number") setPortwatchPercent(data.percent);
-        if (typeof data.leader === "string") setPortwatchLeader(data.leader);
+        if (typeof data?.percent === "number") setPortwatchPercent(data.percent);
+        if (typeof data?.leader === "string") setPortwatchLeader(data.leader);
       })
       .catch(() => {});
+    return () => controller.abort();
   }, [authenticated]);
 
   return { portwatchPercent, portwatchLeader };
