@@ -1,7 +1,8 @@
 import { lookup } from "node:dns/promises";
+import type { LookupAddress } from "node:dns";
 import { isIP } from "node:net";
 
-const MAX_REDIRECTS = 5;
+const MAX_REDIRECTS = 10;
 
 function normalizeHost(hostname: string): string {
   let host = hostname.toLowerCase();
@@ -11,7 +12,7 @@ function normalizeHost(hostname: string): string {
 }
 
 function isPrivateIPv4(parts: number[]): boolean {
-  const [a, b] = parts;
+  const [a, b, c] = parts;
   return (
     a === 0 ||
     a === 10 ||
@@ -20,6 +21,10 @@ function isPrivateIPv4(parts: number[]): boolean {
     (a === 169 && b === 254) ||
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
+    (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && c === 100) ||
+    (a === 203 && b === 0 && c === 113) ||
     a >= 224
   );
 }
@@ -53,7 +58,17 @@ export function isPrivateAddress(address: string): boolean {
     // IPv4-mapped (::ffff:a.b.c.d) and IPv4-compatible (::a.b.c.d), which also covers :: and ::1
     return isPrivateIPv4([g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255]);
   }
-  return (g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80;
+  // ::ffff:0:a.b.c.d (SIIT), 64:ff9b::/96 (NAT64) and 2002::/16 (6to4) embed IPv4 addresses that
+  // gateways can route to internal hosts; nothing we fetch needs them
+  if (g.slice(0, 4).every((x) => x === 0) && g[4] === 0xffff && g[5] === 0) return true;
+  if (g[0] === 0x64 && g[1] === 0xff9b) return true;
+  if (g[0] === 0x2002) return true;
+  return (
+    (g[0] & 0xfe00) === 0xfc00 || // unique local
+    (g[0] & 0xffc0) === 0xfe80 || // link-local
+    (g[0] & 0xffc0) === 0xfec0 || // site-local (deprecated)
+    (g[0] & 0xff00) === 0xff00 // multicast
+  );
 }
 
 function isBlockedHostname(host: string): boolean {
@@ -83,11 +98,16 @@ export function isSafeExternalUrl(raw: string): URL | null {
 }
 
 /** Resolves the hostname and rejects it when any address is private. DNS rebinding between this check and the connect is not covered. */
-async function resolvesToPublicAddress(url: URL): Promise<boolean> {
+async function resolvesToPublicAddress(url: URL, signal?: AbortSignal): Promise<boolean> {
   const host = normalizeHost(url.hostname);
   if (isIP(host)) return !isPrivateAddress(host);
   try {
-    const addrs = await lookup(host, { all: true });
+    // lookup() takes no AbortSignal, so race it against the caller's timeout
+    const addrs = await new Promise<LookupAddress[]>((resolve, reject) => {
+      if (signal?.aborted) return reject(signal.reason);
+      signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+      lookup(host, { all: true }).then(resolve, reject);
+    });
     return addrs.length > 0 && addrs.every((a) => !isPrivateAddress(a.address));
   } catch {
     return false;
@@ -102,14 +122,14 @@ export interface SafeFetchInit {
   headers: (url: URL) => Record<string, string>;
 }
 
-/** fetch that checks the URL before every hop and follows at most 5 redirects itself. Returns null when a hop is unsafe. */
+/** fetch that checks the URL before every hop and follows at most 10 redirects itself. Returns null when a hop is unsafe. */
 export async function safeFetch(
   rawUrl: string,
   init: SafeFetchInit
 ): Promise<{ res: Response; finalUrl: string } | null> {
   let current = isSafeExternalUrl(rawUrl);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (!current || !(await resolvesToPublicAddress(current))) return null;
+    if (!current || !(await resolvesToPublicAddress(current, init.signal))) return null;
     const res = await fetch(current.toString(), {
       method: init.method,
       signal: init.signal,
