@@ -15,8 +15,8 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 
 ### A2. Una página lenta puede colgar la edición entera
 - **Qué pasa.** `verifyWebPage` cancela su temporizador al llegar las cabeceras y después lee el cuerpo sin límite de tiempo. Todo el proceso espera con `Promise.all`.
-- **Evidencia.** `src/lib/link-verifier.ts` (`clearTimeout` antes de `res.text()`). Con un servidor local que envía un byte por segundo, la función seguía esperando a los 20 s. En Vercel la lambda muere al llegar a `maxDuration` (300 s) sin edición y sin log. En Actions el job no tiene `timeout-minutes`, así que puede quedarse hasta 6 h.
-- **Arreglo.** Mantener el temporizador hasta leer el cuerpo y limitar los bytes leídos. Añadir `timeout-minutes: 15` al job. Unas 15 líneas.
+- **Evidencia.** `src/lib/link-verifier.ts` (`clearTimeout` antes de `res.text()`). Con un servidor local que envía un byte por segundo, la función seguía esperando a los 20 s. En Vercel la lambda moría al llegar a `maxDuration` (entonces 60 s) sin edición y sin log. En Actions el job no tiene `timeout-minutes`, así que puede quedarse hasta 6 h.
+- **Arreglo.** Mantener el temporizador hasta leer el cuerpo y limitar los bytes leídos. Añadir `timeout-minutes: 15` al job. Unas 15 líneas. Hecho: `verifyWebPage` limita tiempo y bytes del cuerpo, y `daily-editions.yml` tiene `timeout-minutes`.
 
 ### A3. Una generación fallida bloquea el turno del día
 - **Qué pasa.** Hay dos casos:
