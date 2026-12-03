@@ -77,7 +77,6 @@ export async function fetchAnyPS5LibraryPercent(): Promise<number | null> {
       const res = await fetch("https://boykopovar.github.io/AnyPS5/badge-libraries.svg", {
         headers: { "User-Agent": "MiPeriodico-RepoWatcher/1.0" },
         signal,
-        cache: "no-store",
       });
       return res.ok ? readTextCapped(res, 256 * 1024) : null;
     });
