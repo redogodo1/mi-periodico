@@ -24,6 +24,63 @@ export class EditionSlotTakenError extends Error {
   }
 }
 
+export async function setArticleLike(input: {
+  articleId: string;
+  sectionSlug: string;
+  articleTitle: string;
+  liked: boolean;
+}): Promise<void> {
+  const sb = getSupabaseClient();
+
+  if (!sb) {
+    const store = readLocalStore();
+    store.articleLikes = store.articleLikes.filter((l) => l.articleId !== input.articleId);
+    if (input.liked) {
+      store.articleLikes.push({
+        articleId: input.articleId,
+        sectionSlug: input.sectionSlug,
+        articleTitle: input.articleTitle,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    writeLocalStore(store);
+    return;
+  }
+
+  if (input.liked) {
+    const { error } = await sb.from("article_likes").upsert(
+      {
+        article_id: input.articleId,
+        section_slug: input.sectionSlug,
+        article_title: input.articleTitle,
+      },
+      { onConflict: "article_id" }
+    );
+    if (error) throw new Error(`setArticleLike: ${error.message}`);
+    return;
+  }
+
+  const { error } = await sb.from("article_likes").delete().eq("article_id", input.articleId);
+  if (error) throw new Error(`setArticleLike: ${error.message}`);
+}
+
+export async function getLikedArticleIds(articleIds: string[]): Promise<string[]> {
+  if (articleIds.length === 0) return [];
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const wanted = new Set(articleIds);
+    return readLocalStore()
+      .articleLikes.map((l) => l.articleId)
+      .filter((id) => wanted.has(id));
+  }
+  const { data, error } = await sb
+    .from("article_likes")
+    .select("article_id")
+    .in("article_id", articleIds);
+  if (error || !Array.isArray(data)) throw new Error(`getLikedArticleIds: ${error?.message ?? "sin datos"}`);
+  return data.map((row) => String(row.article_id));
+}
+
 function isScheduledSlot(slot: EditionSlot): boolean {
   return slot === "morning" || slot === "evening";
 }
@@ -35,8 +92,16 @@ interface LocalStore {
   repoCheckpoints: RepoCheckpoint[];
   feedbackLog: UserFeedbackEntry[];
   articleFeedback: ArticleSurveyFeedback[];
+  articleLikes: ArticleLikeEntry[];
   editionLogs: EditionLogEntry[];
   authAttempts: Record<string, AuthAttemptEntry>;
+}
+
+interface ArticleLikeEntry {
+  articleId: string;
+  sectionSlug: string;
+  articleTitle: string;
+  createdAt: string;
 }
 
 interface AuthAttemptEntry {
@@ -85,6 +150,7 @@ function readLocalStore(): LocalStore {
         repoCheckpoints: parsed.repoCheckpoints ?? [],
         feedbackLog: parsed.feedbackLog ?? [],
         articleFeedback: parsed.articleFeedback ?? [],
+        articleLikes: parsed.articleLikes ?? [],
         editionLogs: parsed.editionLogs ?? [],
         authAttempts: parsed.authAttempts ?? {},
       };
@@ -99,6 +165,7 @@ function readLocalStore(): LocalStore {
     repoCheckpoints: [],
     feedbackLog: [],
     articleFeedback: [],
+    articleLikes: [],
     editionLogs: [],
     authAttempts: {},
   };

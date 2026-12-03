@@ -87,6 +87,14 @@ create table if not exists article_feedback (
 
 create index if not exists idx_article_feedback_section on article_feedback (section_slug, created_at desc);
 
+-- Likes on articles (#53). Also in supabase/migrations/004_article_likes.sql.
+create table if not exists article_likes (
+  article_id text primary key,
+  section_slug text not null,
+  article_title text not null default '',
+  created_at timestamptz not null default now()
+);
+
 create table if not exists edition_logs (
   id uuid primary key default gen_random_uuid(),
   edition_id uuid references editions(id) on delete set null,
@@ -111,6 +119,7 @@ alter table topic_preferences enable row level security;
 alter table repo_checkpoints enable row level security;
 alter table user_feedback_log enable row level security;
 alter table article_feedback enable row level security;
+alter table article_likes enable row level security;
 alter table edition_logs enable row level security;
 
 -- Login throttling (#25). Also in supabase/migrations/001_auth_attempts.sql.

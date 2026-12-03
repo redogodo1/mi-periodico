@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Clock,
   ExternalLink,
   Flame,
+  Heart,
   Loader2,
   Moon,
   Play,
@@ -65,6 +66,24 @@ interface InitialData {
   portwatchLeader?: string | null;
 }
 
+function LikeButton({ liked, onToggle }: { liked: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={liked}
+      aria-label="Me gusta"
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      className="p-1 -m-1 rounded-full transition hover:scale-110"
+      style={{ color: liked ? "var(--accent)" : "var(--text-muted)" }}
+    >
+      <Heart className="w-4 h-4" fill={liked ? "currentColor" : "none"} />
+    </button>
+  );
+}
+
 export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [authenticated, setAuthenticated] = useState(initial.authenticated);
   const [editions, setEditions] = useState<Edition[]>(initial.editions);
@@ -85,6 +104,9 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [logsOpen, setLogsOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
+  const pendingLikesRef = useRef<Set<string>>(new Set());
+  const touchedLikesRef = useRef<Set<string>>(new Set());
 
   // Restore saved theme on mount
   useEffect(() => {
@@ -121,6 +143,62 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
       setAnyps5Percent(data.anyps5.percent);
     }
   }, []);
+
+  useEffect(() => {
+    if (!authenticated || articles.length === 0) return;
+    let cancelled = false;
+    // hearts tapped while this GET is in flight keep their on-screen state
+    touchedLikesRef.current = new Set();
+    const ids = articles.map((a) => a.id).join(",");
+    apiFetch<{ liked?: string[] }>(`/api/article-like?ids=${encodeURIComponent(ids)}`).then((res) => {
+      if (cancelled || !res.ok) return;
+      setLikedIds((prev) => {
+        const next = new Set(res.data.liked ?? []);
+        for (const id of touchedLikesRef.current) {
+          if (prev.has(id)) next.add(id);
+          else next.delete(id);
+        }
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticated, articles]);
+
+  const toggleLike = useCallback(
+    async (art: Article) => {
+      // one request per heart at a time, so two quick taps can't reach the server out of order
+      if (pendingLikesRef.current.has(art.id)) return;
+      pendingLikesRef.current.add(art.id);
+      touchedLikesRef.current.add(art.id);
+      const liked = !likedIds.has(art.id);
+      const apply = (value: boolean) =>
+        setLikedIds((prev) => {
+          const next = new Set(prev);
+          if (value) next.add(art.id);
+          else next.delete(art.id);
+          return next;
+        });
+      apply(liked);
+      const res = await apiFetch<{ ok: boolean }>("/api/article-like", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          articleId: art.id,
+          sectionSlug: art.sectionSlug,
+          articleTitle: art.title,
+          liked,
+        }),
+      });
+      pendingLikesRef.current.delete(art.id);
+      if (!res.ok) {
+        apply(!liked);
+        if (res.status !== 401) setStatusError(`No se pudo guardar el me gusta. ${res.error}`);
+      }
+    },
+    [likedIds]
+  );
 
   useEffect(() => {
     const onUnauthorized = () => setAuthenticated(false);
@@ -610,7 +688,10 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
                 <span>
                   {new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "short" }).format(new Date(leadArticle.publishedAt))} · {leadArticle.wordCount} pal.
                 </span>
-                <span>{leadArticle.sourceLinks.length} fuentes verificadas</span>
+                <div className="flex items-center gap-3">
+                  <span>{leadArticle.sourceLinks.length} fuentes verificadas</span>
+                  <LikeButton liked={likedIds.has(leadArticle.id)} onToggle={() => toggleLike(leadArticle)} />
+                </div>
               </div>
             </div>
           </article>
@@ -677,6 +758,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
                     <div className="flex items-center gap-2">
                       {art.youtubeVideos.length > 0 && <Play className="w-3.5 h-3.5" />}
                       <span>{art.sourceLinks.length} fuentes</span>
+                      <LikeButton liked={likedIds.has(art.id)} onToggle={() => toggleLike(art)} />
                     </div>
                   </div>
                 </div>
