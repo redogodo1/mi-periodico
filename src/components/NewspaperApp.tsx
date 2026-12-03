@@ -236,8 +236,11 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
     return (
       <PinGate
         onUnlocked={async () => {
-          setAuthenticated(true);
-          await loadEdition();
+          try {
+            await loadEdition();
+          } finally {
+            setAuthenticated(true);
+          }
         }}
       />
     );
