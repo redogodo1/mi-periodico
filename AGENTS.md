@@ -95,7 +95,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/lib/repo-monitor.ts` | GitHub/Forgejo releases and commits, trivial-commit filter, 72 h recency, header metrics (`fetchAnyPS5LibraryPercent`, `fetchPortWatchVIProgress`). |
 | `src/lib/learning.ts` | Turns 1–5 ratings into section weight multipliers (0.55–1.45) and prompt directives. |
 | `src/lib/preference-updater.ts` | Turns "Mis Gustos" free text into `topic_preferences` changes via Gemini. |
-| `src/lib/storage.ts` | All persistence. Supabase when both env vars exist, otherwise `data/local-store.json`. Every function has both branches. Includes the login throttle (`beginAuthAttempt`, `refundAuthAttempt`). |
+| `src/lib/storage.ts` | All persistence. Supabase when both env vars exist, otherwise `data/local-store.json`. In production, missing env vars throw instead of using the local file. Supabase errors throw; there are no fallbacks to `user_feedback_log`. Every function has both branches. Includes the login throttle (`beginAuthAttempt`, `refundAuthAttempt`). |
 | `src/lib/auth.ts` | Passphrase gate, required in production (fails closed): HMAC cookie `mp_session`, 30 days. `getClientIpBucket()` builds the hashed per-IP bucket for the login throttle. |
 | `supabase/migrations/` | Numbered idempotent SQL migrations (`001_auth_attempts.sql`: login throttle table and functions), applied by hand. |
 | `src/lib/types.ts` | Domain types (`Article`, `Edition`, `TopicPreference`, `RepoCheckpoint`, `ArticleSurveyFeedback`, `EditionLogEntry`). |
