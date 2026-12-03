@@ -47,7 +47,7 @@ class GeminiRpmLimiter {
     this.windowMs = windowMs;
   }
 
-  async waitTurn(): Promise<void> {
+  async waitTurn(giveUpAfterMs?: number): Promise<boolean> {
     let release!: () => void;
     const prev = this.lock;
     this.lock = new Promise<void>((res) => {
@@ -61,9 +61,10 @@ class GeminiRpmLimiter {
         this.timestamps = this.timestamps.filter((t) => now - t < this.windowMs);
         if (this.timestamps.length < this.maxPerWindow) {
           this.timestamps.push(now);
-          return;
+          return true;
         }
         const waitMs = Math.max(500, this.windowMs - (now - this.timestamps[0]) + 250);
+        if (giveUpAfterMs !== undefined && now + waitMs > giveUpAfterMs) return false;
         await new Promise((r) => setTimeout(r, waitMs));
       }
     } finally {
@@ -339,15 +340,23 @@ async function generateJsonWithGemini<T>(
   prompt: string,
   timeoutMs = 26000,
   maxAttempts = 3,
-  deadlineMs?: number
+  deadlineMs?: number,
+  state?: { deadlineHit: boolean }
 ): Promise<T | null> {
+  const giveUp = () => {
+    if (state) state.deadlineHit = true;
+    return null;
+  };
   const remainingMs = () => (deadlineMs === undefined ? Infinity : deadlineMs - Date.now());
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      if (remainingMs() < MIN_GEMINI_WINDOW_MS) return null;
-      await limiter.waitTurn();
+      if (remainingMs() < MIN_GEMINI_WINDOW_MS) return giveUp();
+      const gotTurn = await limiter.waitTurn(
+        deadlineMs === undefined ? undefined : deadlineMs - MIN_GEMINI_WINDOW_MS
+      );
+      if (!gotTurn) return giveUp();
       const remaining = remainingMs();
-      if (remaining < MIN_GEMINI_WINDOW_MS) return null;
+      if (remaining < MIN_GEMINI_WINDOW_MS) return giveUp();
       const attemptTimeoutMs = Math.min(timeoutMs, remaining);
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -381,7 +390,7 @@ async function generateJsonWithGemini<T>(
         const isRateOrOverload =
           msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("503");
         const delayMs = isRateOrOverload ? 4500 : 1200;
-        if (remainingMs() - delayMs < MIN_GEMINI_WINDOW_MS) return null;
+        if (remainingMs() - delayMs < MIN_GEMINI_WINDOW_MS) return giveUp();
         await new Promise((r) => setTimeout(r, delayMs));
       }
     }
@@ -432,6 +441,7 @@ async function buildRepoArticlesBatch(
   if (!reports.length) return [];
   const timeoutMs = opts.quickMode ? 18000 : 26000;
   const maxAttempts = opts.quickMode ? 2 : 3;
+  const deadlineState = { deadlineHit: false };
 
   const chunks: RepoUpdateReport[][] = [];
   for (let i = 0; i < reports.length; i += 3) {
@@ -507,8 +517,12 @@ ${reportsText}`;
         verificationNote: string;
         importance: number;
       }>;
-    }>(ai, limiter, prompt, timeoutMs, maxAttempts, opts.deadlineMs);
+    }>(ai, limiter, prompt, timeoutMs, maxAttempts, opts.deadlineMs, deadlineState);
 
+    if (deadlineState.deadlineHit) {
+      opts.onDeadline?.(chunks.length - chunkIndex);
+      break;
+    }
     if (!parsed?.articles?.length) continue;
 
     const chunkArticles = await Promise.all(
@@ -791,7 +805,7 @@ export async function generateFullEdition(
     const ai = new GoogleGenAI({ apiKey });
     const limiter = new GeminiRpmLimiter(11, 62000);
     const softDeadlineMs = options.isQuickManual ? runStartedMs + 43000 : undefined;
-    const geminiDeadlineMs = options.isQuickManual ? runStartedMs + 44000 : undefined;
+    const geminiDeadlineMs = options.isQuickManual ? runStartedMs + 38000 : undefined;
     const now = new Date();
     const spainDate = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Europe/Madrid",
@@ -1034,6 +1048,7 @@ export async function generateFullEdition(
     }
 
     let hitSoftDeadline = false;
+    let hitRepoDeadline = false;
     const articlesPerBatch = options.isQuickManual ? 5 : 4;
     const maxBatches = options.isQuickManual ? 7 : 18;
     const concurrency = options.isQuickManual ? 4 : 2;
@@ -1046,8 +1061,8 @@ export async function generateFullEdition(
           quickMode: Boolean(options.isQuickManual),
           deadlineMs: geminiDeadlineMs,
           onDeadline: (skippedChunks) => {
-            hitSoftDeadline = true;
-            logStep(`Aviso: ${skippedChunks} trozo(s) de repos sin redactar por límite de tiempo (44s).`);
+            hitRepoDeadline = true;
+            logStep(`Aviso: ${skippedChunks} trozo(s) de repos sin redactar por límite de tiempo (38s).`);
           },
         })
       );
@@ -1169,7 +1184,7 @@ export async function generateFullEdition(
       editionId: saved.edition.id,
       slot,
       source: logSource,
-      status: hitSoftDeadline ? "partial" : "success",
+      status: hitSoftDeadline || hitRepoDeadline ? "partial" : "success",
       startedAt: startedAtIso,
       finishedAt: new Date().toISOString(),
       durationMs: Date.now() - runStartedMs,
@@ -1177,7 +1192,7 @@ export async function generateFullEdition(
       repoUpdates: repoArticles.length,
       webArticles: webArticles.length,
       steps,
-      errorMessage: hitSoftDeadline ? "Guardada parcialmente antes del límite de 60s de Vercel" : null,
+      errorMessage: hitSoftDeadline || hitRepoDeadline ? "Guardada parcialmente antes del límite de 60s de Vercel" : null,
     }).catch((logErr) => console.warn("Error guardando log de edición:", logErr));
 
     return {
