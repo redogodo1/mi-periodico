@@ -89,7 +89,8 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | Path | Responsibility |
 | :--- | :--- |
 | `src/lib/profile.ts` | Single-user config: `SECTIONS`, `TRACKED_REPOS`, `getDefaultTopicPreferences()`. **Imported by client components, so it ships to the browser. Never put secrets here.** |
-| `src/lib/news-generator.ts` | Edition orchestrator: `SECTION_SEARCH_PLANS`, `getSectionDepthRules()`, `GeminiRpmLimiter`, quota per section, batched Gemini calls, quick/full modes, `edition_logs` writes. |
+| `src/lib/gemini-limiter.ts` | `GeminiRpmLimiter`, the sliding-window limiter shared by every Gemini caller. |
+| `src/lib/news-generator.ts` | Edition orchestrator: `SECTION_SEARCH_PLANS`, `getSectionDepthRules()`, quota per section, batched Gemini calls, quick/full modes, `edition_logs` writes. |
 | `src/lib/web-search.ts` | Bing News RSS, Google News RSS, plain and keyword-filtered feeds, weekly YouTube search, image isolation per source, `looksOfficialUrl`. |
 | `src/lib/link-verifier.ts` | Fetches each candidate page: HTTP status, text, `og:image`, published date, YouTube oEmbed. Holds `isSafeExternalUrl`. |
 | `src/lib/html-entities.ts` | `decodeHtmlEntities`: named and numeric entities to plain text. Used by `web-search.ts` and `link-verifier.ts`. |
