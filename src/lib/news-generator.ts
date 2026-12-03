@@ -29,6 +29,7 @@ import type {
   Edition,
   EditionLogEntry,
   EditionSlot,
+  RepoCheckpoint,
   SectionDefinition,
   TopicPreference,
   VerificationStatus,
@@ -300,6 +301,14 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     ],
   },
 ];
+
+export function toImportance(raw: unknown, min: number, fallback: number): number {
+  const n = Math.round(Number(raw));
+  // 0 also covers null and "": like the old `|| fallback`, they get the fallback.
+  return Math.min(10, Math.max(min, Number.isFinite(n) && n !== 0 ? n : fallback));
+}
+
+const WEB_VERIFICATION_STATUSES = ["official", "corroborated", "rumor"] as const;
 
 function countWords(text: string | null | undefined): number {
   if (typeof text !== "string" || !text.trim()) return 0;
@@ -587,7 +596,7 @@ ${reportsText}`;
         youtubeVideos: verified.youtubeVideos,
         sourceLinks: verified.verifiedLinks,
         repoKey: config.repoKey,
-        importance: Math.min(10, Math.max(6, draft.importance || 8)),
+        importance: toImportance(draft.importance, 6, 8),
       };
       })
     );
@@ -745,14 +754,14 @@ Devuelve SOLO JSON válido:
       verificationStatus:
         draft.verificationStatus === "official" && !media.sourceLinks.some((l) => l.isOfficial)
           ? "corroborated"
-          : draft.verificationStatus || "corroborated",
+          : WEB_VERIFICATION_STATUSES.find((s) => s === draft.verificationStatus) ?? "corroborated",
       verificationNote: typeof draft.verificationNote === "string" ? draft.verificationNote : "",
       coverImageUrl: media.coverImageUrl,
       inlineImages: media.inlineImages,
       youtubeVideos: out.length === 0 ? media.youtubeVideos : [],
       sourceLinks: media.sourceLinks,
       repoKey: null,
-      importance: Math.min(10, Math.max(1, draft.importance || 5)),
+      importance: toImportance(draft.importance, 1, 5),
     });
   }
   return out;
@@ -858,6 +867,7 @@ export async function generateFullEdition(
 
     const nowMs = Date.now();
     const reportsToPublish: RepoUpdateReport[] = [];
+    const checkpointsToSave: RepoCheckpoint[] = [];
     for (const report of reports) {
       const latestActivityTs = Date.parse(
         report.latestRelease?.publishedAt || report.meaningfulCommits[0]?.date || ""
@@ -868,7 +878,7 @@ export async function generateFullEdition(
       if (report.hasMeaningfulUpdate || (isRecent72h && missingInLatestEdition)) {
         reportsToPublish.push(report);
       }
-      await saveRepoCheckpoint({
+      checkpointsToSave.push({
         repoKey: report.config.repoKey,
         platform: report.config.platform,
         owner: report.config.owner,
@@ -1166,6 +1176,10 @@ export async function generateFullEdition(
         ? "Edición Tarde"
         : "Edición Manual";
 
+    if (!allArticles.length) {
+      throw new Error("Gemini no devolvió ningún artículo; no se guarda una edición vacía");
+    }
+
     const topHeadline = allArticles[0]?.title ?? "Resumen personalizado del día";
 
     const saved = await saveEditionWithArticles(
@@ -1181,6 +1195,12 @@ export async function generateFullEdition(
       },
       allArticles
     );
+
+    for (const checkpoint of checkpointsToSave) {
+      await saveRepoCheckpoint(checkpoint).catch((cpErr) =>
+        console.warn("Error guardando checkpoint de repo:", cpErr)
+      );
+    }
 
     logStep(
       `Edición publicada: ${saved.articles.length} artículos (${repoArticles.length} repos, ${webArticles.length} web) a las ${actualSpainTime}`
