@@ -27,6 +27,7 @@ npx tsc --noEmit            # typecheck (must exit 0)
 npm run build               # production build (must exit 0)
 npm run dev                 # local server on :3000
 npm run generate -- manual --quick   # generate one edition
+npm run prune               # dry run of the retention cleanup (reads only); add `-- --apply` to delete
 ```
 
 - There is no test suite or linter. Typecheck plus build is the only automated check; `.github/workflows/ci.yml` runs both on every PR into `main`.
@@ -110,6 +111,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/components/MarkdownRenderer.tsx` | Hand-written Markdown → React elements. No raw HTML. |
 | `src/components/{PreferencesPanel,LogsModal,PinGate}.tsx` | "Mis Gustos" drawer, logs viewer, passphrase form. |
 | `scripts/generate-edition.ts` | CLI and Actions entry point (full mode). |
+| `scripts/prune-editions.ts` | Retention cleanup (`pruneOldEditions` in `storage.ts`). Dry run by default, deletes only with `--apply`. Runs at the end of `daily-editions.yml`. |
 | `.github/workflows/ci.yml` | `npm ci`, `tsc --noEmit` and `build` on every PR into `main`. No secrets: the build doesn't need env vars. |
 | `.github/workflows/daily-editions.yml` | Schedule + `workflow_dispatch` (`morning`, `evening`, `manual`). |
 | `supabase/schema.sql` | Full idempotent schema, pasted by hand into the Supabase SQL editor. |
@@ -134,6 +136,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 9. Slots are `morning` (06:30 Madrid), `evening` (18:40) and `manual` (any number per day). `edition_date` is the Europe/Madrid calendar date as a Postgres `date`. For `morning`/`evening` it is the date when the run started, so a run that crosses midnight keeps the date it was launched for; `manual` uses the date when it finished.
 10. `(edition_date, slot)` dedup for `morning`/`evening` is a check before generating in two places, `scripts/generate-edition.ts` and `src/app/api/generate/route.ts`, backed by the partial unique index `uq_editions_scheduled_slot` (`002_editions_slot_unique.sql`). `saveEditionWithArticles` turns Postgres 23505 (and the same case in the local JSON) into `EditionSlotTakenError`; both places treat it as "already published" (the script exits 0, the route answers 200 with `skipped: true`). Change both together. The client auto-catch-up in `NewspaperApp.tsx` only POSTs to `/api/generate` and relies on its check. A losing run still spends its Gemini calls. `daily-editions.yml` has a `concurrency` group so Actions runs go one after another.
 11. The schedule (06:30/18:40, Europe/Madrid) is repeated in `daily-editions.yml` (UTC crons plus the `MADRID_HOUR` windows), `NewspaperApp.tsx` (catch-up cut-offs at 06:35/18:45 and header text) and the two cron-job.org jobs. Section 8C lists the steps.
+11a. Retention: after each Actions run, `pruneOldEditions` deletes editions (and their articles) whose `edition_date` is older than today minus 13 days (14 days, today included), and `edition_logs` whose `finished_at` is older than 30 days. The 14 most recent editions are never deleted, and nothing outside `editions`, `articles` and `edition_logs` is touched. Deleted editions set `edition_logs.edition_id` to null first, so it works without relying on the FK actions.
 
 ### Sections and content
 12. Each `slug` in `SECTIONS` needs a matching `sectionSlug` in `SECTION_SEARCH_PLANS`. A section without a plan is skipped silently. Add domain-specific rules to `getSectionDepthRules()`.
@@ -157,7 +160,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 - Put each schema change in `supabase/migrations/NNN_<descripcion>.sql` (the folder exists since `001_auth_attempts.sql`; use the next free number). Make it idempotent (`if not exists`, `add column if not exists`, constraints in `DO` blocks). Also update `supabase/schema.sql` so a fresh install matches.
 - Migrations are applied by hand in the Supabase SQL editor. The PR description must say which file to run, and whether to run it before or after merging.
 - Index every new foreign key column. Prefer `insert ... on conflict` over select-then-insert.
-- `article_feedback.article_id` is `text` with no foreign key, so ratings survive when old articles are deleted. Keep it that way when adding retention.
+- `article_feedback.article_id` is `text` with no foreign key, so ratings survive when old articles are deleted. Keep it that way: retention (`pruneOldEditions`) never touches `article_feedback`.
 - Every function in `storage.ts` has a Supabase branch and a local-JSON branch; change both or remove the local one deliberately.
 
 ## 7. Multi-user target (not built yet)
