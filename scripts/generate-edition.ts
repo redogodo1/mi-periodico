@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { generateFullEdition } from "../src/lib/news-generator";
-import { listEditions } from "../src/lib/storage";
+import { EditionSlotTakenError, listEditions } from "../src/lib/storage";
 import type { EditionSlot } from "../src/lib/types";
 
 function loadLocalEnvIfPresent() {
@@ -47,10 +47,21 @@ async function main() {
   const isQuick = process.argv.includes("--quick");
   console.log(`[MiPeriódico] Generando edición (${slot}${isQuick ? ", quick" : ""})...`);
   const isGithubActions = process.env.GITHUB_ACTIONS === "true";
-  const result = await generateFullEdition(slot, {
-    isQuickManual: isQuick,
-    source: isGithubActions ? "github_actions" : isQuick ? "web_manual" : "cli",
-  });
+  let result;
+  try {
+    result = await generateFullEdition(slot, {
+      isQuickManual: isQuick,
+      source: isGithubActions ? "github_actions" : isQuick ? "web_manual" : "cli",
+    });
+  } catch (err) {
+    if (err instanceof EditionSlotTakenError) {
+      console.log(
+        `[MiPeriódico] La edición "${err.slot}" de ${err.editionDate} ya fue publicada por otro proceso.`
+      );
+      process.exit(0);
+    }
+    throw err;
+  }
   console.log(
     `[MiPeriódico] Edición creada: "${result.edition.title}" | Total: ${result.articles.length} | Repos: ${result.stats.repoUpdates} | Noticias web: ${result.stats.webArticles} | AnyPS5: ${
       result.stats.anyps5Percent !== null ? `${result.stats.anyps5Percent}%` : "N/A"
