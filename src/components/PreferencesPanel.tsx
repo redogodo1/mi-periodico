@@ -166,7 +166,7 @@ export function PreferencesPanel({
             <button
               type="submit"
               disabled={submitting || !instruction.trim()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-[var(--on-accent)] transition disabled:opacity-50 cursor-pointer"
               style={{ backgroundColor: "var(--accent)" }}
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}

@@ -30,7 +30,7 @@ export function EmptyState({ articlesCount, generating, onGenerate }: EmptyState
         <button
           onClick={onGenerate}
           disabled={generating}
-          className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white transition disabled:opacity-60 cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-[var(--on-accent)] transition disabled:opacity-60 cursor-pointer"
           style={{ backgroundColor: "var(--accent)" }}
         >
           {generating ? (

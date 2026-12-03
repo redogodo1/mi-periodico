@@ -384,7 +384,7 @@ export function ArticleModal({
                 className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition cursor-pointer"
                 style={{
                   backgroundColor: savedFeedback ? "var(--bg-subtle)" : "var(--accent)",
-                  color: savedFeedback ? "var(--text-primary)" : "#ffffff",
+                  color: savedFeedback ? "var(--text-primary)" : "var(--on-accent)",
                   border: savedFeedback ? "1px solid var(--border-color)" : "none",
                 }}
               >
@@ -469,7 +469,7 @@ export function ArticleModal({
                             style={{
                               backgroundColor: selected ? "var(--accent)" : "var(--bg-surface)",
                               borderColor: selected ? "var(--accent)" : "var(--border-color)",
-                              color: selected ? "#ffffff" : "var(--text-primary)",
+                              color: selected ? "var(--on-accent)" : "var(--text-primary)",
                             }}
                           >
                             {n}
@@ -519,7 +519,7 @@ export function ArticleModal({
                   <button
                     type="submit"
                     disabled={savingSurvey}
-                    className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-white transition disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold text-[var(--on-accent)] transition disabled:opacity-60 cursor-pointer"
                     style={{ backgroundColor: "var(--accent)" }}
                   >
                     {savingSurvey ? (

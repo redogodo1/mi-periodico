@@ -24,7 +24,7 @@ export function SectionFilterBar({
             className="shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer"
             style={{
               backgroundColor: selectedSection === "all" ? "var(--accent)" : "var(--bg-subtle)",
-              color: selectedSection === "all" ? "#ffffff" : "var(--text-secondary)",
+              color: selectedSection === "all" ? "var(--on-accent)" : "var(--text-secondary)",
             }}
           >
             Portada ({totalCount})
@@ -39,7 +39,7 @@ export function SectionFilterBar({
                 className="shrink-0 rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer"
                 style={{
                   backgroundColor: active ? "var(--accent)" : "var(--bg-subtle)",
-                  color: active ? "#ffffff" : "var(--text-secondary)",
+                  color: active ? "var(--on-accent)" : "var(--text-secondary)",
                   opacity: count === 0 && !active ? 0.65 : 1,
                 }}
               >

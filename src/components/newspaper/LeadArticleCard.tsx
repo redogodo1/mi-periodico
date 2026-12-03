@@ -51,7 +51,7 @@ export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadAr
           </div>
         )}
         <span
-          className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow"
+          className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--on-accent)] shadow"
           style={{ backgroundColor: "var(--accent)" }}
         >
           Destacado · {article.sectionName}
