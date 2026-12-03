@@ -201,7 +201,7 @@ Agreed direction:
 1. In `.github/workflows/daily-editions.yml`, change the UTC cron hours (CET = UTC+1, CEST = UTC+2) and the `MADRID_HOUR` windows.
 2. In `src/components/NewspaperApp.tsx`, change the catch-up cut-offs (`slotStartMins`), the header subtitle and the footer.
 3. In `src/app/api/cron/route.ts`, change the hour-to-slot mapping (`spainHour`).
-4. Tell the user to move both cron-job.org jobs; they fire `workflow_dispatch` 2 minutes before the target time.
+4. Tell the user to move both cron-job.org jobs; they fire `workflow_dispatch` 2 minutes before the target time. Also move the two alert jobs that call `/api/health/edition` (07:30 and 19:30) so they stay about an hour after each slot.
 5. GitHub disables `schedule` triggers after 60 days without activity in a public repo. The cron-job.org dispatch is the real trigger.
 
 ### D. Add a live header badge
