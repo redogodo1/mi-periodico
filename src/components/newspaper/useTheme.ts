@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import type { ThemeMode } from "@/lib/types";
+import { DEFAULT_THEME, THEME_STORAGE_KEY } from "@/lib/theme";
 
 export function useTheme() {
-  const [theme, setTheme] = useState<ThemeMode>("warm");
+  const [theme, setTheme] = useState<ThemeMode>(DEFAULT_THEME);
 
-  // Restore saved theme on mount
+  // The inline script in layout.tsx already set the attribute before paint; this syncs React state.
   useEffect(() => {
-    const saved = localStorage.getItem("mp_theme") as ThemeMode | null;
+    const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
     const chosen: ThemeMode =
-      saved === "light" || saved === "warm" || saved === "dark" ? saved : "warm";
+      saved === "light" || saved === "warm" || saved === "dark" ? saved : DEFAULT_THEME;
     setTheme(chosen);
     document.documentElement.dataset.theme = chosen;
   }, []);
@@ -16,7 +17,7 @@ export function useTheme() {
   const changeTheme = (next: ThemeMode) => {
     setTheme(next);
     document.documentElement.dataset.theme = next;
-    localStorage.setItem("mp_theme", next);
+    localStorage.setItem(THEME_STORAGE_KEY, next);
   };
 
   return { theme, changeTheme };
