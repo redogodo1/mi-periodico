@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { apiFetch } from "@/lib/client-fetch";
 
 export function useGenerateNow(
@@ -6,9 +6,11 @@ export function useGenerateNow(
   setStatusError: (message: string | null) => void
 ) {
   const [generating, setGenerating] = useState(false);
+  const inFlightRef = useRef(false);
 
   const handleGenerateNow = useCallback(async (slot: "manual" | "morning" | "evening" = "manual") => {
-    if (generating) return;
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setGenerating(true);
     setStatusError(null);
     try {
@@ -23,9 +25,10 @@ export function useGenerateNow(
       }
       await loadEdition();
     } finally {
+      inFlightRef.current = false;
       setGenerating(false);
     }
-  }, [generating, loadEdition]);
+  }, [loadEdition]);
 
   return { generating, handleGenerateNow };
 }
