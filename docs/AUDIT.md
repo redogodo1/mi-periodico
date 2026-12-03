@@ -78,9 +78,9 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 - **`looksOfficialUrl`.** Busca subcadenas en toda la URL, así que `elespanol.com/.../xiaomi-...` cuenta como oficial. Hecho (#45): ahora compara el hostname (exacto o subdominio) con la lista de dominios oficiales.
 - **SSRF.** Cubierto en `src/lib/safe-fetch.ts`: hostnames normalizados, IPs privadas/loopback/link-local IPv4 e IPv6 (incluidas las mapeadas y los rangos NAT64, 6to4 y SIIT), resolución DNS antes de cada petición, redirecciones manuales (máximo 10, cada una revalidada) y `GITHUB_TOKEN` solo para `api.github.com`. Queda el DNS rebinding entre la comprobación y la conexión.
 - **Entidades HTML.** Las entidades numéricas no se decodifican: el 37 % de los títulos de fuentes guardados muestran cosas como `construcci&#243;n`.
-- **Temas semilla.** El filtro `seed-` nunca coincide en Supabase, donde los ids son UUID, así que cada tema semilla se convierte en una búsqueda extra en Bing.
-- **Parser de preferencias.** `preference-updater.ts` puede crear un tema con el mensaje entero y no pasa por el limitador de Gemini.
-- **Aprendizaje.** `learning.ts` activa la directiva de "profundidad crítica" con una sola valoración.
+- **Temas semilla.** Hecho: el generador reconoce las semillas por su etiqueta (`SEED_TOPIC_LABELS` en `profile.ts`) y no por el id `seed-`, que nunca coincidía en Supabase (ids UUID). Eso quitó hasta 14 búsquedas extra por edición.
+- **Parser de preferencias.** Hecho: `preference-updater.ts` pasa por `GeminiRpmLimiter`, valida la salida de Gemini y, sin Gemini, solo guarda un tema de hasta 60 caracteres tras quitar las frases de silenciar; si no, responde que no entendió y no guarda nada.
+- **Aprendizaje.** Hecho: `learning.ts` exige `MIN_RATINGS_FOR_DIRECTIVES = 3` valoraciones en la sección antes de activar las directivas de profundidad y la nota "subiendo nivel técnico".
 - **Privilegios de base de datos.** `anon` y `authenticated` conservan privilegios sobre todas las tablas. Solo los frena RLS sin políticas. Resuelto en #46 con `supabase/migrations/003_revoke_anon_privileges.sql`.
 - **Accesibilidad.** Las tarjetas no se abren con el teclado y los modales no tienen `role="dialog"`. El acento del tema oscuro con texto blanco tiene un contraste de 2,15:1.
 - **`NewspaperApp.tsx`.** Tiene unas 700 líneas y seis responsabilidades. Conviene partirlo antes de hacer multiusuario, como un refactor separado.

@@ -89,14 +89,15 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | Path | Responsibility |
 | :--- | :--- |
 | `src/lib/profile.ts` | Single-user config: `SECTIONS`, `TRACKED_REPOS`, `getDefaultTopicPreferences()`. **Imported by client components, so it ships to the browser. Never put secrets here.** |
-| `src/lib/news-generator.ts` | Edition orchestrator: `SECTION_SEARCH_PLANS`, `getSectionDepthRules()`, `GeminiRpmLimiter`, quota per section, batched Gemini calls, quick/full modes, `edition_logs` writes. |
+| `src/lib/gemini-limiter.ts` | `GeminiRpmLimiter`, the sliding-window limiter shared by every Gemini caller. |
+| `src/lib/news-generator.ts` | Edition orchestrator: `SECTION_SEARCH_PLANS`, `getSectionDepthRules()`, quota per section, batched Gemini calls, quick/full modes, `edition_logs` writes. |
 | `src/lib/web-search.ts` | Bing News RSS, Google News RSS, plain and keyword-filtered feeds, weekly YouTube search, image isolation per source, `looksOfficialUrl`. |
 | `src/lib/link-verifier.ts` | Fetches each candidate page: HTTP status, text, `og:image`, published date, YouTube oEmbed. Holds `isSafeExternalUrl`. |
 | `src/lib/html-entities.ts` | `decodeHtmlEntities`: named and numeric entities to plain text. Used by `web-search.ts` and `link-verifier.ts`. |
 | `src/lib/http.ts` | `withAbortTimeout` (timer lives until the body is read) and `readTextCapped` (byte cap). Use them for every third-party fetch that reads a body. |
 | `src/lib/client-fetch.ts` | `apiFetch` for client components calling our own `/api` routes: checks `res.ok`, parses JSON only on success, and a 401 fires `UNAUTHORIZED_EVENT` so `NewspaperApp` shows the PinGate. Use it instead of raw `fetch`, except for the public counters. |
 | `src/lib/repo-monitor.ts` | GitHub/Forgejo releases and commits, trivial-commit filter, 72 h recency, header metrics (`fetchAnyPS5LibraryPercent`, `fetchPortWatchVIProgress`). |
-| `src/lib/learning.ts` | Turns 1–5 ratings into section weight multipliers (0.55–1.45) and prompt directives. |
+| `src/lib/learning.ts` | Turns 1–5 ratings into section weight multipliers (0.55–1.45) and prompt directives. Depth directives need at least `MIN_RATINGS_FOR_DIRECTIVES` (3) ratings in the section. |
 | `src/lib/preference-updater.ts` | Turns "Mis Gustos" free text into `topic_preferences` changes via Gemini. |
 | `src/lib/storage.ts` | All persistence. Supabase when both env vars exist, otherwise `data/local-store.json`. In production, missing env vars throw instead of using the local file. Supabase errors throw; there are no fallbacks to `user_feedback_log`. Every function has both branches. Includes the login throttle (`beginAuthAttempt`, `refundAuthAttempt`). |
 | `src/lib/auth.ts` | Passphrase gate, required in production (fails closed): HMAC cookie `mp_session`, 30 days. `getClientIpBucket()` builds the hashed per-IP bucket for the login throttle. |
@@ -121,7 +122,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 ## 5. Invariants (do not break these)
 
 ### Gemini quota
-1. Send every Gemini call through `GeminiRpmLimiter` (11 calls per 62 s). `preference-updater.ts` doesn't use it yet.
+1. Send every Gemini call through `GeminiRpmLimiter` (11 calls per 62 s, `src/lib/gemini-limiter.ts`). `preference-updater.ts` uses its own module-level instance (one per server process), so its calls don't count against the edition's window.
 2. The limiter lives in memory, one per `generateFullEdition` call. Two runs at the same time (Actions plus a web refresh, or two lambdas) each get their own window against one shared project quota. Don't add new parallel generation paths.
 3. Call counts: a full edition makes 14–19 calls (repo calls `ceil(repos/3)` plus one per section batch). A quick edition makes 7–8. Section batches get 3 attempts in full mode and 2 in quick mode; the repo batch gets 3 in full mode and 2 in quick mode. `edition_logs.steps` ("Redactando en N lotes") counts tasks, not attempts, and retries are not logged.
 4. Unverified: the free-tier limits for `gemini-3.5-flash-lite`. Google's rate-limit page no longer lists them; read the real numbers in the AI Studio dashboard. Limits are per project, and the daily quota resets at midnight Pacific time.

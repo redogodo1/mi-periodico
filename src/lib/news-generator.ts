@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
+import { GeminiRpmLimiter } from "./gemini-limiter";
 import { buildEditorialLearningProfile, type EditorialLearningProfile } from "./learning";
-import { SECTIONS } from "./profile";
+import { SECTIONS, SEED_TOPIC_LABELS } from "./profile";
 import { inspectAllTrackedRepos, type RepoUpdateReport } from "./repo-monitor";
 import { verifySourcesAndExtractMedia } from "./link-verifier";
 import {
@@ -36,44 +37,6 @@ import type {
 } from "./types";
 
 const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-
-// Respect Google AI Studio Free Tier limits (15 RPM for gemini-3.5-flash-lite)
-class GeminiRpmLimiter {
-  private timestamps: number[] = [];
-  private lock: Promise<void> = Promise.resolve();
-  private readonly maxPerWindow: number;
-  private readonly windowMs: number;
-
-  constructor(maxPerWindow = 11, windowMs = 62000) {
-    this.maxPerWindow = maxPerWindow;
-    this.windowMs = windowMs;
-  }
-
-  async waitTurn(giveUpAfterMs?: number): Promise<boolean> {
-    let release!: () => void;
-    const prev = this.lock;
-    this.lock = new Promise<void>((res) => {
-      release = res;
-    });
-    await prev;
-
-    try {
-      while (true) {
-        const now = Date.now();
-        this.timestamps = this.timestamps.filter((t) => now - t < this.windowMs);
-        if (this.timestamps.length < this.maxPerWindow) {
-          this.timestamps.push(now);
-          return true;
-        }
-        const waitMs = Math.max(500, this.windowMs - (now - this.timestamps[0]) + 250);
-        if (giveUpAfterMs !== undefined && now + waitMs > giveUpAfterMs) return false;
-        await new Promise((r) => setTimeout(r, waitMs));
-      }
-    } finally {
-      release();
-    }
-  }
-}
 
 interface SectionSearchPlan {
   sectionSlug: string;
@@ -908,7 +871,7 @@ export async function generateFullEdition(
 
     const customActiveBySection = new Map<string, string[]>();
     for (const p of prefs) {
-      if (p.status === "active" && !p.id.startsWith("seed-")) {
+      if (p.status === "active" && !SEED_TOPIC_LABELS.has(p.label)) {
         const arr = customActiveBySection.get(p.sectionSlug) ?? [];
         arr.push(p.label);
         customActiveBySection.set(p.sectionSlug, arr);

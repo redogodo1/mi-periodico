@@ -23,6 +23,8 @@ export interface EditorialLearningProfile {
   humanSummaryLines: string[];
 }
 
+const MIN_RATINGS_FOR_DIRECTIVES = 3;
+
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
@@ -89,11 +91,15 @@ export function buildEditorialLearningProfile(
       `Historial de encuestas del lector en esta sección (${count} valoraciones): interés ${avgInterest}/5, gusto ${avgLiked}/5, petición de tecnicismo/profundidad ${avgDepthRequested}/5, novedad ${avgNovelty}/5.`
     );
 
-    if (avgDepthRequested >= 3.6 || (globalAvgDepth >= 3.8 && avgDepthRequested >= 3.2)) {
+    const enoughRatings = count >= MIN_RATINGS_FOR_DIRECTIVES;
+    const wantsMoreDepth =
+      avgDepthRequested >= 3.6 || (globalAvgDepth >= 3.8 && avgDepthRequested >= 3.2);
+
+    if (enoughRatings && wantsMoreDepth) {
       directives.push(
         "CALIBRACIÓN CRÍTICA DE PROFUNDIDAD: el lector ya domina los fundamentos y pide MUCHO MÁS tecnicismo y rigor. Prohibido explicar conceptos básicos o quedarse en titulares superficiales; prioriza arquitectura, cifras concretas, latencias, precios, benchmarks y detalles de ingeniería."
       );
-    } else if (avgDepthRequested <= 2.3) {
+    } else if (enoughRatings && avgDepthRequested <= 2.3) {
       directives.push(
         "CALIBRACIÓN: el lector percibió demasiada densidad aquí; mantén precisión factual pero con explicación más limpia y directa."
       );
@@ -132,7 +138,7 @@ export function buildEditorialLearningProfile(
     };
 
     const noteParts = [`interés ${avgInterest}/5`, `profundidad ${avgDepthRequested}/5`, `novedad ${avgNovelty}/5`];
-    if (avgDepthRequested >= 3.6) noteParts.push("subiendo nivel técnico");
+    if (enoughRatings && avgDepthRequested >= 3.6) noteParts.push("subiendo nivel técnico");
     if (avgNovelty <= 2.8) noteParts.push("filtrando temas ya conocidos");
     humanSummaryLines.push(`${sectionName} (${count}): ${noteParts.join(" · ")}`);
   }
