@@ -97,7 +97,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/lib/http.ts` | `withAbortTimeout` (timer lives until the body is read) and `readTextCapped` (byte cap). Use them for every third-party fetch that reads a body. |
 | `src/lib/client-fetch.ts` | `apiFetch` for client components calling our own `/api` routes: checks `res.ok`, parses JSON only on success, and a 401 fires `UNAUTHORIZED_EVENT` so `NewspaperApp` shows the PinGate. Use it instead of raw `fetch`, except for the public counters. |
 | `src/lib/repo-monitor.ts` | GitHub/Forgejo releases and commits, trivial-commit filter, 72 h recency, header metrics (`fetchAnyPS5LibraryPercent`, `fetchPortWatchVIProgress`). |
-| `src/lib/learning.ts` | Turns 1–5 ratings into section weight multipliers (0.55–1.45) and prompt directives. |
+| `src/lib/learning.ts` | Turns 1–5 ratings into section weight multipliers (0.55–1.45) and prompt directives. Depth directives need at least `MIN_RATINGS_FOR_DIRECTIVES` (3) ratings in the section. |
 | `src/lib/preference-updater.ts` | Turns "Mis Gustos" free text into `topic_preferences` changes via Gemini. |
 | `src/lib/storage.ts` | All persistence. Supabase when both env vars exist, otherwise `data/local-store.json`. In production, missing env vars throw instead of using the local file. Supabase errors throw; there are no fallbacks to `user_feedback_log`. Every function has both branches. Includes the login throttle (`beginAuthAttempt`, `refundAuthAttempt`). |
 | `src/lib/auth.ts` | Passphrase gate, required in production (fails closed): HMAC cookie `mp_session`, 30 days. `getClientIpBucket()` builds the hashed per-IP bucket for the login throttle. |
