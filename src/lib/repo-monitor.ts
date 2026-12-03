@@ -285,8 +285,9 @@ export async function resolveTrackedRepo(url: string): Promise<TrackedRepoConfig
   if (!owner || !repo || rest.length > 0) return null;
   if (!REPO_SEGMENT.test(owner) || !REPO_SEGMENT.test(repo)) return null;
 
-  const isGithub = parsed.hostname === "github.com";
-  const baseUrl = isGithub ? "https://api.github.com" : `https://${parsed.host}/api/v1`;
+  const isGithub = parsed.hostname === "github.com" || parsed.hostname === "www.github.com";
+  const host = isGithub ? "github.com" : parsed.host;
+  const baseUrl = isGithub ? "https://api.github.com" : `https://${host}/api/v1`;
   const data = await fetchJsonSafe<{
     name?: string;
     description?: string | null;
@@ -295,13 +296,14 @@ export async function resolveTrackedRepo(url: string): Promise<TrackedRepoConfig
   if (!data || typeof data.name !== "string") return null;
 
   const canonicalOwner = data.owner?.login || owner;
+  if (!REPO_SEGMENT.test(canonicalOwner) || !REPO_SEGMENT.test(data.name)) return null;
   return {
     repoKey: `${canonicalOwner}/${data.name}`,
     platform: isGithub ? "github" : "forgejo",
     owner: canonicalOwner,
     repo: data.name,
     baseUrl,
-    htmlUrl: `https://${parsed.host}/${canonicalOwner}/${data.name}`,
+    htmlUrl: `https://${host}/${canonicalOwner}/${data.name}`,
     description: (data.description ?? "").trim().slice(0, 300),
   };
 }
