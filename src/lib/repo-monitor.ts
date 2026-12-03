@@ -1,6 +1,6 @@
 import { readTextCapped, withAbortTimeout } from "./http";
-import { TRACKED_REPOS } from "./profile";
 import { safeFetch } from "./safe-fetch";
+import { getTrackedRepos } from "./storage";
 import type { RepoCheckpoint, TrackedRepoConfig } from "./types";
 
 export interface RepoCommitSummary {
@@ -270,15 +270,52 @@ async function inspectSingleRepo(
   };
 }
 
+const REPO_SEGMENT = /^[A-Za-z0-9._-]+$/;
+
+export async function resolveTrackedRepo(url: string): Promise<TrackedRepoConfig | null> {
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  const [owner, rawRepo, ...rest] = parsed.pathname.split("/").filter(Boolean);
+  const repo = rawRepo?.replace(/\.git$/i, "");
+  if (!owner || !repo || rest.length > 0) return null;
+  if (!REPO_SEGMENT.test(owner) || !REPO_SEGMENT.test(repo)) return null;
+
+  const isGithub = parsed.hostname === "github.com";
+  const baseUrl = isGithub ? "https://api.github.com" : `https://${parsed.host}/api/v1`;
+  const data = await fetchJsonSafe<{
+    name?: string;
+    description?: string | null;
+    owner?: { login?: string } | null;
+  }>(`${baseUrl}/repos/${owner}/${repo}`);
+  if (!data || typeof data.name !== "string") return null;
+
+  const canonicalOwner = data.owner?.login || owner;
+  return {
+    repoKey: `${canonicalOwner}/${data.name}`,
+    platform: isGithub ? "github" : "forgejo",
+    owner: canonicalOwner,
+    repo: data.name,
+    baseUrl,
+    htmlUrl: `https://${parsed.host}/${canonicalOwner}/${data.name}`,
+    description: (data.description ?? "").trim().slice(0, 300),
+  };
+}
+
 export async function inspectAllTrackedRepos(
   checkpoints: RepoCheckpoint[]
 ): Promise<{
   reports: RepoUpdateReport[];
   anyps5Percent: number | null;
 }> {
+  const trackedRepos = await getTrackedRepos();
   const byKey = new Map(checkpoints.map((cp) => [cp.repoKey, cp]));
   const reports = await Promise.all(
-    TRACKED_REPOS.map((repo) => inspectSingleRepo(repo, byKey.get(repo.repoKey)))
+    trackedRepos.map((repo) => inspectSingleRepo(repo, byKey.get(repo.repoKey)))
   );
   const anyps5Report = reports.find((r) => r.config.repoKey === "boykopovar/AnyPS5");
   return {

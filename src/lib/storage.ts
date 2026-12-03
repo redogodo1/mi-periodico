@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { getDefaultTopicPreferences } from "./profile";
+import { DEFAULT_TRACKED_REPOS, getDefaultTopicPreferences } from "./profile";
 import type { ArticleLikeSignal } from "./learning";
 import type {
   Article,
@@ -12,6 +12,7 @@ import type {
   EditionSlot,
   RepoCheckpoint,
   TopicPreference,
+  TrackedRepoConfig,
   UserFeedbackEntry,
 } from "./types";
 
@@ -148,6 +149,7 @@ interface LocalStore {
   articles: Article[];
   topicPreferences: TopicPreference[];
   repoCheckpoints: RepoCheckpoint[];
+  trackedRepos?: TrackedRepoConfig[];
   feedbackLog: UserFeedbackEntry[];
   articleFeedback: ArticleSurveyFeedback[];
   articleLikes: ArticleLikeEntry[];
@@ -206,6 +208,7 @@ function readLocalStore(): LocalStore {
           ? parsed.topicPreferences
           : getDefaultTopicPreferences(),
         repoCheckpoints: parsed.repoCheckpoints ?? [],
+        trackedRepos: parsed.trackedRepos,
         feedbackLog: parsed.feedbackLog ?? [],
         articleFeedback: parsed.articleFeedback ?? [],
         articleLikes: parsed.articleLikes ?? [],
@@ -576,6 +579,78 @@ export async function deleteTopicPreference(id: string): Promise<void> {
   }
   const { error } = await sb.from("topic_preferences").delete().eq("id", id);
   if (error) throw new Error(`Supabase deleteTopic error: ${error.message}`);
+}
+
+function mapTrackedRepoRow(row: Record<string, unknown>): TrackedRepoConfig {
+  return {
+    repoKey: String(row.repo_key),
+    platform: row.platform === "forgejo" ? "forgejo" : "github",
+    owner: String(row.owner),
+    repo: String(row.repo),
+    baseUrl: String(row.base_url),
+    htmlUrl: String(row.html_url),
+    description: String(row.description ?? ""),
+    badgeUrl: row.badge_url ? String(row.badge_url) : undefined,
+  };
+}
+
+export async function getTrackedRepos(): Promise<TrackedRepoConfig[]> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return readLocalStore().trackedRepos ?? DEFAULT_TRACKED_REPOS;
+  }
+  const { data, error } = await sb
+    .from("tracked_repos")
+    .select("*")
+    .order("created_at", { ascending: true })
+    .order("repo_key", { ascending: true });
+  if (error) throw new Error(`Supabase getTrackedRepos error: ${error.message}`);
+  return (data ?? []).map(mapTrackedRepoRow);
+}
+
+/** Returns false when the repo was already tracked. */
+export async function addTrackedRepo(config: TrackedRepoConfig): Promise<boolean> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    const current = store.trackedRepos ?? DEFAULT_TRACKED_REPOS;
+    if (current.some((r) => r.repoKey.toLowerCase() === config.repoKey.toLowerCase())) return false;
+    store.trackedRepos = [...current, config];
+    writeLocalStore(store);
+    return true;
+  }
+  const { data, error } = await sb
+    .from("tracked_repos")
+    .upsert(
+      {
+        repo_key: config.repoKey,
+        platform: config.platform,
+        owner: config.owner,
+        repo: config.repo,
+        base_url: config.baseUrl,
+        html_url: config.htmlUrl,
+        description: config.description,
+        badge_url: config.badgeUrl ?? null,
+      },
+      { onConflict: "repo_key", ignoreDuplicates: true }
+    )
+    .select("repo_key");
+  if (error) throw new Error(`Supabase addTrackedRepo error: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
+export async function removeTrackedRepo(repoKey: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    store.trackedRepos = (store.trackedRepos ?? DEFAULT_TRACKED_REPOS).filter(
+      (r) => r.repoKey !== repoKey
+    );
+    writeLocalStore(store);
+    return;
+  }
+  const { error } = await sb.from("tracked_repos").delete().eq("repo_key", repoKey);
+  if (error) throw new Error(`Supabase removeTrackedRepo error: ${error.message}`);
 }
 
 export async function getRepoCheckpoints(): Promise<RepoCheckpoint[]> {

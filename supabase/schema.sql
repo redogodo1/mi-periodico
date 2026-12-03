@@ -115,8 +115,22 @@ create index if not exists idx_edition_logs_finished_at on edition_logs (finishe
 
 alter table editions enable row level security;
 alter table articles enable row level security;
+-- Watched repos (#59). Also in supabase/migrations/005_tracked_repos.sql, which seeds the six original ones.
+create table if not exists tracked_repos (
+  repo_key    text primary key,
+  platform    text not null check (platform in ('github', 'forgejo')),
+  owner       text not null,
+  repo        text not null,
+  base_url    text not null,
+  html_url    text not null,
+  description text not null default '',
+  badge_url   text,
+  created_at  timestamptz not null default now()
+);
+
 alter table topic_preferences enable row level security;
 alter table repo_checkpoints enable row level security;
+alter table tracked_repos enable row level security;
 alter table user_feedback_log enable row level security;
 alter table article_feedback enable row level security;
 alter table article_likes enable row level security;

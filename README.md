@@ -59,7 +59,7 @@ En la barra superior aparecen dos indicadores en tiempo real:
 | **Cine & Anime** | Creadores tech/gaming seleccionados, animes (*Haikyuu!!*, *MHA*, *HxH*, *Gachiakuta*, *OPM*, *AoT*, *Vinland Saga*) y cine/series (*Spider-Man*, *MCU*, *Project Hail Mary*, *Interstellar*, *Harry Potter*). |
 | **Política (Dosis Breve)** | Máximo 1 noticia breve y contrastada si hay actualidad relevante en España (SALF, VOX, PP). |
 
-### Repositorios bajo vigilancia directa (`TRACKED_REPOS`)
+### Repositorios bajo vigilancia directa
 
 - [`valentderah/totk-pc-recomp`](https://github.com/valentderah/totk-pc-recomp) — Recompilación estática de *Zelda: Tears of the Kingdom* para PC (Vulkan).
 - [`boykopovar/AnyPS5`](https://github.com/boykopovar/AnyPS5) — Portado de ejecutables de PS5 a Linux, Windows y macOS.
@@ -296,7 +296,7 @@ Si rotas `CRON_SECRET`, cámbialo también en estas dos tareas.
 ## Personalización rápida (para tu propia copia)
 
 - **Secciones y gustos base:** edita `SECTIONS` y `getDefaultTopicPreferences()` en [`src/lib/profile.ts`](./src/lib/profile.ts) y empareja cada `slug` en `SECTION_SEARCH_PLANS` dentro de [`src/lib/news-generator.ts`](./src/lib/news-generator.ts).
-- **Repositorios vigilados:** añade objetos a `TRACKED_REPOS` en [`src/lib/profile.ts`](./src/lib/profile.ts) (soporta GitHub y Forgejo).
+- **Repositorios vigilados:** pega el enlace del repositorio en "Tus gustos y temas" (soporta GitHub y Forgejo). Se guardan en la tabla `tracked_repos`.
 - **Canales de YouTube favoritos:** es 100% posible añadir seguimiento de canales de YouTube mediante su RSS oficial gratuito (`https://www.youtube.com/feeds/videos.xml?channel_id=...`) + extracción de transcripciones o análisis directo en Gemini; tienes los detalles técnicos y el patrón en [`AGENTS.md`](./AGENTS.md).
 - **Contadores en vivo y logs:** añade burbujas en cabecera siguiendo el patrón de `src/app/api/anyps5` y `src/app/api/portwatch` (helper en `repo-monitor.ts` + ruta API + fetch en `NewspaperApp.tsx`), y consulta cualquier fallo desde el botón **`Logs`** de la app.
 
@@ -309,7 +309,7 @@ Si haces una copia del proyecto para otra persona, ábrela en tu editor o agente
 ```text
 Lee AGENTS.md y README.md. Quiero personalizar este periódico digital para mí:
 1. Cambia SECTIONS, getDefaultTopicPreferences y SECTION_SEARCH_PLANS para cubrir estos temas: [tus temas, idiomas, RSS favoritos y nivel técnico].
-2. Añade estos repositorios a TRACKED_REPOS: [owner/repo o ninguno].
+2. Añade estos repositorios a DEFAULT_TRACKED_REPOS y a la migración 005: [owner/repo o ninguno].
 3. Añade seguimiento de mis canales de YouTube favoritos mediante su RSS + transcripción (con fallback a descripción si YouTube bloquea la IP): [URLs o channel_id].
 4. Ajusta mis horarios a [HH:MM] y [HH:MM] en zona [Europe/Madrid].
 5. Verifica que `npx tsc --noEmit` y `npm run build` pasen sin errores.

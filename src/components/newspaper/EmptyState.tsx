@@ -23,7 +23,7 @@ export function EmptyState({ articlesCount, generating, onGenerate }: EmptyState
       </h2>
       <p className="max-w-md mx-auto text-sm" style={{ color: "var(--text-secondary)" }}>
         {articlesCount === 0
-          ? "Pulsa el botón para que la IA busque noticias de hoy en tus temas, revise tus 6 repositorios y verifique los enlaces."
+          ? "Pulsa el botón para que la IA busque noticias de hoy en tus temas, revise tus repositorios y verifique los enlaces."
           : "Prueba otra sección o cambia a Portada para ver todas las noticias."}
       </p>
       {articlesCount === 0 && (

@@ -24,9 +24,9 @@ export const SECTIONS: SectionDefinition[] = [
     name: "Emulación, Recompilaciones y GitHub",
     shortName: "Repos & Emu",
     icon: "GitBranch",
-    description: "Seguimiento obligatorio de tus 6 repositorios clave, recompilaciones estáticas y emulación.",
+    description: "Seguimiento obligatorio de tus repositorios vigilados, recompilaciones estáticas y emulación.",
     editorialFocus:
-      "Reportar cada actualización técnica real (nunca commits triviales) de los 6 repositorios vigilados (totk-pc-recomp, AnyPS5, SavageWindRecomp, Lichii, VIctory, Longshot) más avances relevantes en recompilación estática y emulación de consolas.",
+      "Reportar cada actualización técnica real (nunca commits triviales) de los repositorios vigilados más avances relevantes en recompilación estática y emulación de consolas.",
   },
   {
     slug: "ia-moviles",
@@ -84,7 +84,7 @@ export const SECTIONS: SectionDefinition[] = [
   },
 ];
 
-export const TRACKED_REPOS: TrackedRepoConfig[] = [
+export const DEFAULT_TRACKED_REPOS: TrackedRepoConfig[] = [
   {
     repoKey: "valentderah/totk-pc-recomp",
     platform: "github",
