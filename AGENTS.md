@@ -22,7 +22,7 @@ The GitHub repo is **public**. Never commit `.env*` files, keys, connection stri
 ## 2. Commands
 
 ```bash
-npm ci                      # install exactly what package-lock.json pins
+npm ci                      # install exactly what package-lock.json pins (Node 26, the same as Vercel; see .nvmrc)
 npx tsc --noEmit            # typecheck (must exit 0)
 npm run build               # production build (must exit 0)
 npm run dev                 # local server on :3000

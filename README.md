@@ -106,10 +106,10 @@ flowchart TB
    La herramienta de *Google Search Grounding* requiere facturación activa (devuelve `429` en nivel gratuito). Se sustituyó por un pipeline propio que combina Bing News RSS, Google News RSS y feeds especializados rápidos (`Phoronix`, `El Chapuzas Informático`, `Ars Technica`, `Vandal`, `3DJuegos`, `VidaExtra`, `DSOGaming`, `Xataka`, `NASA`, `Motorpasión`, `Espinof`, `Ramen Para Dos`, `FAVB`) + verificación HTTP real de cada URL, fecha y metadatos OpenGraph.
 
 2. **Control estricto del nivel gratuito de Gemini (`<= 11 RPM`):**  
-   El plan gratuito de `gemini-3.5-flash-lite` permite **15 peticiones/minuto (RPM)** y **500/día (RPD)**. Se agrupan varias noticias por cada llamada JSON y un limitador de ventana deslizante (`GeminiRpmLimiter`) mantiene la cadencia por debajo de `11 RPM` con reintentos ante picos `429`/`503`.
+   Los límites del plan gratuito de `gemini-3.5-flash-lite` no están publicados; míralos en el panel de AI Studio. Se agrupan varias noticias por cada llamada JSON y un limitador de ventana deslizante (`GeminiRpmLimiter`) mantiene la cadencia por debajo de `11 RPM` con reintentos ante picos `429`/`503`.
 
-3. **De 11 noticias a rango dinámico `12–50` con redistribución automática:**  
-   Las ediciones completas (GitHub Actions) reparten dinámicamente el cupo hasta **50 noticias**: si una sección como Voleibol tiene 0–1 noticias ese día, su espacio se reasigna automáticamente a las secciones con más actualidad técnica contrastada y mejor puntuación en encuestas.
+3. **Cupo dinámico de hasta 50 noticias con redistribución automática:**  
+   Las ediciones completas (GitHub Actions) reparten dinámicamente el cupo, con un tope de **50 noticias** (las ediciones reales salen con unas **25–29**): si una sección como Voleibol tiene 0–1 noticias ese día, su espacio se reasigna automáticamente a las secciones con más actualidad técnica contrastada y mejor puntuación en encuestas.
 
 4. **Modo rápido `< 45s` para no chocar con el timeout de 60s de Vercel:**  
    Al pulsar *«Actualizar edición ahora»* desde la web, se ejecuta un modo optimizado (`maxCandidates: 5`, hasta `7` lotes con concurrencia `4` y límite preventivo a los `43s`), completando una edición en ~19–30s para no sufrir cortes `504` de Vercel.
@@ -137,14 +137,17 @@ mi-periodico/
 │   ├── logo.svg                 # Logotipo editorial
 │   └── banner.svg               # Cabecera visual del proyecto
 ├── .github/workflows/
+│   ├── ci.yml                   # Typecheck y build en cada PR
 │   └── daily-editions.yml       # Automatización diaria (06:30 y 18:40 CET/CEST)
 ├── scripts/
-│   └── generate-edition.ts      # Script CLI/Actions con deduplicación por turno
+│   ├── generate-edition.ts      # Script CLI/Actions con deduplicación por turno
+│   └── prune-editions.ts        # Limpieza de ediciones y registros antiguos
 ├── supabase/
-│   └── schema.sql               # Tablas editions, articles, preferences, feedback y logs
+│   ├── migrations/              # Migraciones SQL numeradas, aplicadas a mano
+│   └── schema.sql               # Tablas editions, articles, preferences, feedback, logs y auth_attempts
 └── src/
     ├── app/
-    │   ├── api/                 # anyps5, portwatch, article-feedback, auth, edition, generate, logs, preferences
+    │   ├── api/                 # anyps5, portwatch, article-feedback, auth, edition, generate, health, logs, preferences
     │   ├── icon.svg             # Favicon automático Next.js
     │   └── page.tsx             # Portada SSR
     ├── components/              # NewspaperApp, ArticleModal (+encuesta), LogsModal, PreferencesPanel, PinGate
@@ -155,8 +158,8 @@ mi-periodico/
 
 ## Requisitos previos (100% gratuitos)
 
-1. **Node.js 22+** y `npm`
-2. **Cuenta de GitHub** (repositorio privado recomendado)
+1. **Node.js 26** (`.nvmrc` y `engines`; es la versión de Vercel, CI y el workflow de ediciones) y `npm`
+2. **Cuenta de GitHub**. Este repositorio es público, así que nunca subas `.env*`, claves ni datos personales; tu copia puede ser pública o privada
 3. **Proyecto en [Supabase](https://supabase.com/)** (capa gratuita)
 4. **API Key gratuita de [Google AI Studio](https://aistudio.google.com/)** (`gemini-3.5-flash-lite`)
 5. **Cuenta en [Vercel](https://vercel.com/)** conectada a tu GitHub
@@ -182,7 +185,7 @@ Edita `.env.local`:
 GEMINI_API_KEY=tu_clave_de_google_ai_studio
 SUPABASE_URL=https://tuproyecto.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=tu_service_role_key_de_supabase
-APP_PIN=una_frase_de_al_menos_12_caracteres
+APP_PIN=una_frase_de_al_menos_6_caracteres
 CRON_SECRET=una_cadena_larga_aleatoria
 ```
 
@@ -205,7 +208,7 @@ npm run generate -- manual --quick
 2. Pega todo el contenido de [`supabase/schema.sql`](./supabase/schema.sql).
 3. Pulsa el botón verde **`Run` (`Ctrl + Enter`)** hasta que abajo ponga `Success. No rows returned`.
 
-Tablas incluidas: `editions`, `articles`, `topic_preferences`, `repo_checkpoints`, `user_feedback_log`, `article_feedback` y `edition_logs`.
+Tablas incluidas: `editions`, `articles`, `topic_preferences`, `repo_checkpoints`, `user_feedback_log`, `article_feedback`, `edition_logs` y `auth_attempts`.
 
 ---
 
@@ -240,9 +243,9 @@ En tu repo de GitHub → **Settings → Secrets and variables → Actions → Ne
 
 ---
 
-### Paso 5: Publicación puntual a la hora exacta en modo completo (hasta 50 noticias)
+### Paso 5: Publicación puntual a la hora exacta en modo completo
 
-Los `schedule` gratuitos de GitHub Actions suelen tener retrasos de 1 a 3 horas. Para que salga **puntual al minuto y en modo completo (hasta 50 noticias)**, la mejor combinación es usar **`cron-job.org` llamando directamente al `workflow_dispatch` de GitHub Actions**:
+Los `schedule` gratuitos de GitHub Actions suelen tener retrasos de 1 a 3 horas. Para que salga **puntual al minuto y en modo completo (tope de 50, normalmente 25–29 noticias)**, la mejor combinación es usar **`cron-job.org` llamando directamente al `workflow_dispatch` de GitHub Actions**:
 
 #### 5.1. Crear un Fine-grained Token en GitHub
 1. GitHub → **Avatar (arriba derecha) → `Settings` → `Developer settings` → `Personal access tokens` → `Fine-grained tokens` → `Generate new token`**.
