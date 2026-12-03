@@ -107,7 +107,8 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/app/api/generate/route.ts` | Web refresh, auto-catch-up and external triggers with `Authorization: Bearer <CRON_SECRET>` (quick mode, `maxDuration = 300`). |
 | `src/app/api/{edition,article-feedback,article-like,logs,preferences,auth}/route.ts` | Read editions, save ratings, like/unlike articles (`GET ?ids=` max 100, `POST` validated with zod), read logs, edit preferences, log in/out. |
 | `src/app/api/{anyps5,portwatch}/route.ts` | Header counters, cached 5 min (`revalidate = 300`). Public: they have no session check. `page.tsx` does not fetch PortWatch; the client does. |
-| `src/components/NewspaperApp.tsx` | Main UI (≈700 lines): themes, tabs, edition picker, auto-catch-up, grid, header counters. |
+| `src/components/NewspaperApp.tsx` | Main UI composition: owns the auth, section, modal and error state and wires the pieces below. |
+| `src/components/newspaper/` | Pieces of the main UI. Hooks: `useTheme`, `useEditions` (edition loading), `useArticleLikes` (likes with the `pendingLikesRef`/`touchedLikesRef` race guards), `useHeaderMetrics` (AnyPS5 and PortWatch counters), `useGenerateNow`, `useAutoCatchUp`. Components: `Header` (masthead, counters, theme switcher), `SectionFilterBar`, `EditionBar`, `EmptyState`, `LeadArticleCard`, `ArticleCard`, `LikeButton`. `types.ts` holds `InitialData`. |
 | `src/components/ArticleModal.tsx` | Article reader, sources, YouTube embeds, 1–5 survey. |
 | `src/components/MarkdownRenderer.tsx` | Hand-written Markdown → React elements. No raw HTML. |
 | `src/components/{PreferencesPanel,LogsModal,PinGate}.tsx` | "Mis Gustos" drawer, logs viewer, passphrase form. |
@@ -135,8 +136,8 @@ The main session sets up each worktree and passes these rules in the subagent's 
 
 ### Editions and slots
 9. Slots are `morning` (06:30 Madrid), `evening` (18:40) and `manual` (any number per day). `edition_date` is the Europe/Madrid calendar date as a Postgres `date`. For `morning`/`evening` it is the date when the run started, so a run that crosses midnight keeps the date it was launched for; `manual` uses the date when it finished.
-10. `(edition_date, slot)` dedup for `morning`/`evening` is a check before generating in two places, `scripts/generate-edition.ts` and `src/app/api/generate/route.ts`, backed by the partial unique index `uq_editions_scheduled_slot` (`002_editions_slot_unique.sql`). `saveEditionWithArticles` turns Postgres 23505 (and the same case in the local JSON) into `EditionSlotTakenError`; both places treat it as "already published" (the script exits 0, the route answers 200 with `skipped: true`). Change both together. The client auto-catch-up in `NewspaperApp.tsx` only POSTs to `/api/generate` and relies on its check. A losing run still spends its Gemini calls. The auto-catch-up retries a missing slot at most once per hour per browser (`localStorage` cooldown), because a run that yields no articles fails without saving an edition (`saveEditionWithArticles` also refuses an empty list), so the slot stays open. If the articles insert fails, the Supabase branch deletes the edition it just created (by id) so the slot is free to retry. Repo checkpoints are saved only after the edition is saved. `daily-editions.yml` has a `concurrency` group so Actions runs go one after another.
-11. The schedule (06:30/18:40, Europe/Madrid) is repeated in `daily-editions.yml` (UTC crons plus the `MADRID_HOUR` windows), `NewspaperApp.tsx` (catch-up cut-offs at 06:35/18:45 and header text) and the two cron-job.org jobs. Section 8C lists the steps.
+10. `(edition_date, slot)` dedup for `morning`/`evening` is a check before generating in two places, `scripts/generate-edition.ts` and `src/app/api/generate/route.ts`, backed by the partial unique index `uq_editions_scheduled_slot` (`002_editions_slot_unique.sql`). `saveEditionWithArticles` turns Postgres 23505 (and the same case in the local JSON) into `EditionSlotTakenError`; both places treat it as "already published" (the script exits 0, the route answers 200 with `skipped: true`). Change both together. The client auto-catch-up (`useAutoCatchUp.ts`) only POSTs to `/api/generate` and relies on its check. A losing run still spends its Gemini calls. The auto-catch-up retries a missing slot at most once per hour per browser (`localStorage` cooldown), because a run that yields no articles fails without saving an edition (`saveEditionWithArticles` also refuses an empty list), so the slot stays open. If the articles insert fails, the Supabase branch deletes the edition it just created (by id) so the slot is free to retry. Repo checkpoints are saved only after the edition is saved. `daily-editions.yml` has a `concurrency` group so Actions runs go one after another.
+11. The schedule (06:30/18:40, Europe/Madrid) is repeated in `daily-editions.yml` (UTC crons plus the `MADRID_HOUR` windows), `newspaper/useAutoCatchUp.ts` (catch-up cut-offs at 06:35/18:45), `newspaper/Header.tsx` (header text), `NewspaperApp.tsx` (footer) and the two cron-job.org jobs. Section 8C lists the steps.
 11a. Retention: after each Actions run, `pruneOldEditions` deletes editions (and their articles) whose `edition_date` is older than today minus 13 days (14 days, today included), and `edition_logs` whose `finished_at` is older than 30 days. The 14 most recent editions are never deleted, and nothing outside `editions`, `articles` and `edition_logs` is touched (`article_feedback` and `article_likes` are kept). Deleted editions set `edition_logs.edition_id` to null first, so it works without relying on the FK actions.
 
 ### Sections and content
@@ -203,7 +204,7 @@ Agreed direction:
 
 ### C. Change the publication schedule
 1. In `.github/workflows/daily-editions.yml`, change the UTC cron hours (CET = UTC+1, CEST = UTC+2) and the `MADRID_HOUR` windows.
-2. In `src/components/NewspaperApp.tsx`, change the catch-up cut-offs (`slotStartMins`), the header subtitle and the footer.
+2. In `src/components/newspaper/useAutoCatchUp.ts`, change the catch-up cut-offs (`slotStartMins`); in `newspaper/Header.tsx`, the header subtitle; in `NewspaperApp.tsx`, the footer.
 3. Tell the user to move both cron-job.org jobs; they fire `workflow_dispatch` 2 minutes before the target time. Also move the two alert jobs that call `/api/health/edition` (07:30 and 19:30) so they stay about an hour after each slot.
 4. GitHub disables `schedule` triggers after 60 days without activity in a public repo. The cron-job.org dispatch is the real trigger.
 
@@ -211,7 +212,7 @@ Agreed direction:
 Follow AnyPS5 and PortWatch:
 1. Add a fetch helper in `repo-monitor.ts` with a timeout of 7 s or less.
 2. Add a route in `src/app/api/<metric>/route.ts`.
-3. Render the badge in `NewspaperApp.tsx`.
+3. Render the badge in `src/components/newspaper/Header.tsx` and fetch it in `useHeaderMetrics.ts`.
 
 Give the route a cache (`export const revalidate = 300`) or a session check, as the two existing ones do, and don't await the fetch in `page.tsx`.
 

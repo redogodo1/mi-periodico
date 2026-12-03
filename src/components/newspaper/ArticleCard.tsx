@@ -1,0 +1,77 @@
+import { Play } from "lucide-react";
+import type { Article } from "@/lib/types";
+import { VerificationBadge } from "../ArticleModal";
+import { LikeButton } from "./LikeButton";
+
+interface ArticleCardProps {
+  article: Article;
+  liked: boolean;
+  onOpen: () => void;
+  onToggleLike: () => void;
+}
+
+export function ArticleCard({ article, liked, onOpen, onToggleLike }: ArticleCardProps) {
+  return (
+    <article
+      onClick={onOpen}
+      className="group cursor-pointer flex flex-col overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md"
+      style={{
+        backgroundColor: "var(--bg-surface)",
+        borderColor: "var(--border-color)",
+      }}
+    >
+      {article.coverImageUrl && (
+        <div className="aspect-[16/9] w-full overflow-hidden" style={{ backgroundColor: "var(--bg-subtle)" }}>
+          <img
+            src={article.coverImageUrl}
+            alt={article.title}
+            referrerPolicy="no-referrer"
+            loading="lazy"
+            className={`w-full h-full transition duration-300 group-hover:scale-[1.03] ${
+              article.verificationStatus === "repo_update"
+                ? "object-contain p-2 bg-white"
+                : "object-cover"
+            }`}
+            onError={(e) => {
+              (e.currentTarget.parentElement as HTMLElement | null)?.classList.add("hidden");
+            }}
+          />
+        </div>
+      )}
+
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span
+              className="text-[11px] font-bold uppercase tracking-wider"
+              style={{ color: "var(--accent-text)" }}
+            >
+              {article.sectionName}
+            </span>
+            <VerificationBadge status={article.verificationStatus} />
+          </div>
+          <h3 className="font-editorial text-lg sm:text-xl font-bold leading-snug group-hover:underline">
+            {article.title}
+          </h3>
+          <p className="text-sm line-clamp-3 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+            {article.subtitle}
+          </p>
+        </div>
+
+        <div
+          className="flex items-center justify-between text-xs pt-3 border-t"
+          style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}
+        >
+          <span>
+            {new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "short" }).format(new Date(article.publishedAt))} · {article.wordCount} pal.
+          </span>
+          <div className="flex items-center gap-2">
+            {article.youtubeVideos.length > 0 && <Play className="w-3.5 h-3.5" />}
+            <span>{article.sourceLinks.length} fuentes</span>
+            <LikeButton liked={liked} onToggle={onToggleLike} />
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
