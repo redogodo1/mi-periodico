@@ -21,6 +21,7 @@ import { ArticleModal, VerificationBadge } from "./ArticleModal";
 import { LogsModal } from "./LogsModal";
 import { PreferencesPanel } from "./PreferencesPanel";
 import { PinGate } from "./PinGate";
+import { apiFetch, UNAUTHORIZED_EVENT } from "@/lib/client-fetch";
 
 function formatEditionDropdownLabel(ed: Edition): string {
   const slotPrefix =
@@ -102,18 +103,29 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
 
   const loadEdition = useCallback(async (editionId?: string) => {
     const url = editionId ? `/api/edition?editionId=${encodeURIComponent(editionId)}` : "/api/edition";
-    const res = await fetch(url);
-    if (res.status === 401) {
-      setAuthenticated(false);
+    const res = await apiFetch<{
+      editions?: Edition[];
+      edition?: Edition | null;
+      articles?: Article[];
+      anyps5?: { percent?: number | null };
+    }>(url);
+    if (!res.ok) {
+      if (res.status !== 401) setStatusError(`No se pudo cargar la edición. ${res.error}`);
       return;
     }
-    const data = await res.json();
+    const data = res.data;
     setEditions(data.editions ?? []);
     setCurrentEdition(data.edition ?? null);
     setArticles(data.articles ?? []);
     if (data.anyps5?.percent !== null && data.anyps5?.percent !== undefined) {
       setAnyps5Percent(data.anyps5.percent);
     }
+  }, []);
+
+  useEffect(() => {
+    const onUnauthorized = () => setAuthenticated(false);
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, []);
 
   // Fetch live AnyPS5 and PortWatch VI percentages in background on mount
@@ -139,29 +151,16 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
     setGenerating(true);
     setStatusError(null);
     try {
-      const res = await fetch("/api/generate", {
+      const res = await apiFetch<unknown>("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slot }),
       });
-      const rawText = await res.text();
-      let data: { error?: string } = {};
-      try {
-        data = JSON.parse(rawText) as { error?: string };
-      } catch {
-        // Non-JSON response (e.g. 504 gateway timeout HTML/text)
-      }
       if (!res.ok) {
-        setStatusError(
-          data.error || `Error del servidor (${res.status}): ${rawText.slice(0, 140) || "Tiempo agotado"}`
-        );
+        if (res.status !== 401) setStatusError(res.error);
         return;
       }
       await loadEdition();
-    } catch (err) {
-      setStatusError(
-        `Error de conexión al generar la edición: ${err instanceof Error ? err.message : "red"}`
-      );
     } finally {
       setGenerating(false);
     }

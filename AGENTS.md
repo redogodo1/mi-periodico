@@ -93,6 +93,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/lib/link-verifier.ts` | Fetches each candidate page: HTTP status, text, `og:image`, published date, YouTube oEmbed. Holds `isSafeExternalUrl`. |
 | `src/lib/html-entities.ts` | `decodeHtmlEntities`: named and numeric entities to plain text. Used by `web-search.ts` and `link-verifier.ts`. |
 | `src/lib/http.ts` | `withAbortTimeout` (timer lives until the body is read) and `readTextCapped` (byte cap). Use them for every third-party fetch that reads a body. |
+| `src/lib/client-fetch.ts` | `apiFetch` for client components calling our own `/api` routes: checks `res.ok`, parses JSON only on success, and a 401 fires `UNAUTHORIZED_EVENT` so `NewspaperApp` shows the PinGate. Use it instead of raw `fetch`, except for the public counters. |
 | `src/lib/repo-monitor.ts` | GitHub/Forgejo releases and commits, trivial-commit filter, 72 h recency, header metrics (`fetchAnyPS5LibraryPercent`, `fetchPortWatchVIProgress`). |
 | `src/lib/learning.ts` | Turns 1–5 ratings into section weight multipliers (0.55–1.45) and prompt directives. |
 | `src/lib/preference-updater.ts` | Turns "Mis Gustos" free text into `topic_preferences` changes via Gemini. |

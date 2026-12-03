@@ -11,6 +11,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { apiFetch } from "@/lib/client-fetch";
 import type { EditionLogEntry } from "@/lib/types";
 
 function formatSpainStamp(iso: string): string {
@@ -48,13 +49,18 @@ export function LogsModal({
 }) {
   const [logs, setLogs] = useState<EditionLogEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchLogs = () => {
     setLoading(true);
-    fetch("/api/logs")
-      .then((r) => (r.ok ? r.json() : { logs: [] }))
-      .then((data) => {
-        if (Array.isArray(data.logs)) setLogs(data.logs);
+    setError(null);
+    apiFetch<{ logs?: EditionLogEntry[] }>("/api/logs")
+      .then((res) => {
+        if (!res.ok) {
+          setError(`No se pudieron cargar los registros. ${res.error}`);
+          return;
+        }
+        if (Array.isArray(res.data.logs)) setLogs(res.data.logs);
       })
       .finally(() => setLoading(false));
   };
@@ -115,6 +121,12 @@ export function LogsModal({
             </button>
           </div>
         </div>
+
+        {error && (
+          <div role="alert" className="rounded-xl px-3.5 py-2.5 text-sm border border-red-500 text-red-600">
+            {error}
+          </div>
+        )}
 
         {loading && logs.length === 0 ? (
           <div className="flex items-center gap-2 py-8 justify-center text-sm" style={{ color: "var(--text-muted)" }}>

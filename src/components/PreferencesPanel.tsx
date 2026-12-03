@@ -3,7 +3,18 @@
 import React, { useEffect, useState } from "react";
 import { Check, GitBranch, Loader2, Plus, Send, SlidersHorizontal, VolumeX, X } from "lucide-react";
 import { SECTIONS, TRACKED_REPOS } from "@/lib/profile";
+import { apiFetch } from "@/lib/client-fetch";
 import type { TopicPreference, UserFeedbackEntry } from "@/lib/types";
+
+interface PreferencesResponse {
+  topics?: TopicPreference[];
+  feedback?: UserFeedbackEntry[];
+  replyMessage?: string;
+}
+
+interface SurveyProfileResponse {
+  profile?: { totalRatings?: number; humanSummaryLines?: string[] };
+}
 
 export function PreferencesPanel({
   open,
@@ -20,20 +31,26 @@ export function PreferencesPanel({
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [replyBanner, setReplyBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setLoading(true);
+    setErrorBanner(null);
     Promise.all([
-      fetch("/api/preferences").then((r) => r.json()),
-      fetch("/api/article-feedback").then((r) => (r.ok ? r.json() : null)),
+      apiFetch<PreferencesResponse>("/api/preferences"),
+      apiFetch<SurveyProfileResponse>("/api/article-feedback"),
     ])
-      .then(([data, surveyData]) => {
-        if (Array.isArray(data.topics)) setTopics(data.topics);
-        if (Array.isArray(data.feedback)) setFeedback(data.feedback);
-        if (surveyData?.profile) {
-          setLearnedTotal(surveyData.profile.totalRatings ?? 0);
-          setLearnedLines(surveyData.profile.humanSummaryLines ?? []);
+      .then(([prefs, survey]) => {
+        if (prefs.ok) {
+          if (Array.isArray(prefs.data.topics)) setTopics(prefs.data.topics);
+          if (Array.isArray(prefs.data.feedback)) setFeedback(prefs.data.feedback);
+        } else {
+          setErrorBanner(`No se pudieron cargar tus preferencias. ${prefs.error}`);
+        }
+        if (survey.ok && survey.data.profile) {
+          setLearnedTotal(survey.data.profile.totalRatings ?? 0);
+          setLearnedLines(survey.data.profile.humanSummaryLines ?? []);
         }
       })
       .finally(() => setLoading(false));
@@ -44,13 +61,18 @@ export function PreferencesPanel({
     if (!instruction.trim() || submitting) return;
     setSubmitting(true);
     setReplyBanner(null);
+    setErrorBanner(null);
     try {
-      const res = await fetch("/api/preferences", {
+      const res = await apiFetch<PreferencesResponse>("/api/preferences", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: instruction }),
       });
-      const data = await res.json();
+      if (!res.ok) {
+        setErrorBanner(`No se pudieron aplicar los cambios. ${res.error}`);
+        return;
+      }
+      const data = res.data;
       if (data.topics) setTopics(data.topics);
       if (data.feedback) setFeedback(data.feedback);
       setReplyBanner(data.replyMessage || "Preferencias actualizadas.");
@@ -65,11 +87,18 @@ export function PreferencesPanel({
     setTopics((prev) =>
       prev.map((t) => (t.id === topic.id ? { ...t, status: nextStatus } : t))
     );
-    await fetch("/api/preferences", {
+    setErrorBanner(null);
+    const res = await apiFetch<unknown>("/api/preferences", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: topic.id, status: nextStatus }),
     });
+    if (!res.ok) {
+      setTopics((prev) =>
+        prev.map((t) => (t.id === topic.id ? { ...t, status: topic.status } : t))
+      );
+      setErrorBanner(`No se pudo cambiar "${topic.label}". ${res.error}`);
+    }
   }
 
   if (!open) return null;
@@ -136,6 +165,14 @@ export function PreferencesPanel({
               Aplicar
             </button>
           </div>
+          {errorBanner && (
+            <div
+              role="alert"
+              className="rounded-xl px-3.5 py-2.5 text-sm border border-red-500 text-red-600"
+            >
+              {errorBanner}
+            </div>
+          )}
           {replyBanner && (
             <div
               className="rounded-xl px-3.5 py-2.5 text-sm border"
