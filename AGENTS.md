@@ -32,7 +32,7 @@ npm run prune               # dry run of the retention cleanup (reads only); add
 
 - There is no test suite or linter. Typecheck plus build is the only automated check; `.github/workflows/ci.yml` runs both on every PR into `main`.
 - `npm run generate` spends real Gemini quota. If `.env.local` has the Supabase vars, it also **writes to the production database**. Without them it writes to `data/local-store.json`. Don't run it to "test" a change unless the user asks.
-- For read-only production checks, use a SELECT-only database role (`auditor`), never the service-role key.
+- For read-only production checks, use a read-only connection, never the service-role key: the Supabase MCP server with `read_only=true` (queries run as `supabase_read_only_user`) or a SELECT-only role.
 
 ## 3. How we work (git, PRs, issues)
 
@@ -76,6 +76,11 @@ The main session sets up each worktree and passes these rules in the subagent's 
 7. The main session reviews the branch, pushes, and opens the PR with `Fixes #<n>`. It doesn't rerun the checks; CI is the gate, and a red CI gets a fix commit.
 8. After the merge, reuse the worktree for the next branch (`git -C <worktree> switch -c <new-branch> origin/main`, then `npm ci` only if `package-lock.json` changed), or remove it with `git worktree remove .claude/worktrees/<branch>`.
 
+### Agent permissions
+
+- `main` is protected on GitHub: merging needs a PR and the `tsc y build` check, and force-push and deletion are blocked for non-admins.
+- Claude Code's local settings (not in the repo) let it run the whole Issue cycle, including push and squash-merge, without asking. It asks before `npm run generate`, `gh workflow run`, secrets, Vercel production or env commands, any push to `main`, and migrations that can lose data.
+
 ### Dependencies between Issues
 
 - Use GitHub's native relationships, not text in the body. Mark "blocked by" in the Issue's **Relationships** panel or with `gh issue edit <n> --add-blocked-by <m>`. Group the parts of a large feature as sub-issues of one parent (`gh issue create --parent <n>`).
@@ -101,7 +106,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/lib/preference-updater.ts` | Turns "Mis Gustos" free text into `topic_preferences` changes via Gemini. |
 | `src/lib/storage.ts` | All persistence. Supabase when both env vars exist, otherwise `data/local-store.json`. In production, missing env vars throw instead of using the local file. Supabase errors throw; there are no fallbacks to `user_feedback_log`. Every function has both branches. Includes the login throttle (`beginAuthAttempt`, `refundAuthAttempt`). |
 | `src/lib/auth.ts` | Passphrase gate, required in production (fails closed): HMAC cookie `mp_session`, 30 days. `getClientIpBucket()` builds the hashed per-IP bucket for the login throttle. |
-| `supabase/migrations/` | Numbered idempotent SQL migrations (`001_auth_attempts.sql`: login throttle table and functions; `002_editions_slot_unique.sql`: unique index on morning/evening slots; `003_revoke_anon_privileges.sql`: no privileges for `anon`/`authenticated` in `public`, now and by default; `004_article_likes.sql`: `article_likes` table; `005_tracked_repos.sql`: editable `tracked_repos` table, seeded with the original six), applied by hand. |
+| `supabase/migrations/` | Numbered idempotent SQL migrations (`001_auth_attempts.sql`: login throttle table and functions; `002_editions_slot_unique.sql`: unique index on morning/evening slots; `003_revoke_anon_privileges.sql`: no privileges for `anon`/`authenticated` in `public`, now and by default; `004_article_likes.sql`: `article_likes` table; `005_tracked_repos.sql`: editable `tracked_repos` table, seeded with the original six). Section 6 says how to apply them. |
 | `src/lib/types.ts` | Domain types (`Article`, `Edition`, `TopicPreference`, `RepoCheckpoint`, `ArticleSurveyFeedback`, `EditionLogEntry`). |
 | `src/app/page.tsx` | Dynamic server page; passes initial data to `NewspaperApp`. |
 | `src/app/api/generate/route.ts` | Web refresh, auto-catch-up and external triggers with `Authorization: Bearer <CRON_SECRET>` (quick mode, `maxDuration = 300`). |
@@ -161,7 +166,8 @@ The main session sets up each worktree and passes these rules in the subagent's 
 
 - Before writing SQL, read `.agents/skills/supabase-postgres-best-practices/SKILL.md` and the matching files in its `references/` folder.
 - Put each schema change in `supabase/migrations/NNN_<descripcion>.sql` (the folder exists since `001_auth_attempts.sql`; use the next free number). Make it idempotent (`if not exists`, `add column if not exists`, constraints in `DO` blocks). Also update `supabase/schema.sql` so a fresh install matches. In every new function, `revoke execute ... from public, anon, authenticated` and `grant execute ... to service_role` explicitly, as in `001`.
-- Migrations are applied by hand in the Supabase SQL editor. The PR description must say which file to run, and whether to run it before or after merging.
+- Apply a migration after its PR merges, unless the PR says it must run before. Use `apply_migration` from the Supabase MCP server, named like the file without `.sql`, or paste it into the SQL editor. The PR description must say which file to run and when. `001`–`005` were pasted by hand, so `list_migrations` doesn't show them.
+- An applied migration can't be undone automatically; a revert is a new migration. Additive changes (tables, columns, indexes) revert by dropping them. The free plan has no restorable backups, so a migration that drops, deletes, updates rows or changes a type first copies the affected data into `_backup_<yyyymmdd>_<table>` in the same migration (`create table ... as select ...`) and enables RLS on it (invariant 21). Drop those tables in a later migration once the change has held.
 - Index every new foreign key column. Prefer `insert ... on conflict` over select-then-insert.
 - `article_feedback.article_id` and `article_likes.article_id` are `text` with no foreign key, so ratings and likes survive when old articles are deleted. Keep it that way: retention (`pruneOldEditions`) never touches them. Likes feed `learning.ts` as a positive signal (last 14 days only, read by `listRecentLikes` and `countRecentArticlesBySection` in `storage.ts`) and cost no Gemini calls.
 - Every function in `storage.ts` has a Supabase branch and a local-JSON branch; change both or remove the local one deliberately.
