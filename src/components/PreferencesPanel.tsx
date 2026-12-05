@@ -21,6 +21,28 @@ interface SurveyProfileResponse {
   profile?: { totalRatings?: number; humanSummaryLines?: string[] };
 }
 
+function DeleteButton({
+  label,
+  className,
+  onClick,
+}: {
+  label: string;
+  className: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className={`absolute rounded-full p-0.5 cursor-pointer opacity-60 sm:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 ${className}`}
+      style={{ color: "var(--text-muted)" }}
+    >
+      <X className="w-3.5 h-3.5" />
+    </button>
+  );
+}
+
 export function PreferencesPanel({
   open,
   onClose,
@@ -293,15 +315,11 @@ export function PreferencesPanel({
                     <span>{topic.label}</span>
                     <span className="opacity-60">· {sectionNames.get(topic.sectionSlug) ?? topic.sectionSlug}</span>
                   </button>
-                  <button
-                    type="button"
+                  <DeleteButton
+                    label={`Eliminar tema ${topic.label}`}
+                    className="right-1.5 top-1/2 -translate-y-1/2"
                     onClick={() => handleDeleteTopic(topic)}
-                    aria-label={`Eliminar tema ${topic.label}`}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 cursor-pointer opacity-60 sm:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                    style={{ color: "var(--text-muted)" }}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                  />
                   </span>
                 );
               })}
@@ -356,15 +374,11 @@ export function PreferencesPanel({
                     {r.description}
                   </div>
                 </a>
-                <button
-                  type="button"
+                <DeleteButton
+                  label={`Quitar repositorio ${r.repoKey}`}
+                  className="right-2 top-2"
                   onClick={() => handleDeleteRepo(r)}
-                  aria-label={`Quitar repositorio ${r.repoKey}`}
-                  className="absolute right-2 top-2 rounded-full p-0.5 cursor-pointer opacity-60 sm:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                />
               </div>
             ))}
           </div>
