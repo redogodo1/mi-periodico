@@ -35,7 +35,7 @@ function DeleteButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`absolute rounded-full p-0.5 cursor-pointer opacity-60 sm:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 ${className}`}
+      className={`absolute rounded-full p-0.5 cursor-pointer inline-flex items-center justify-center transition-opacity pointer-fine:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 any-pointer-coarse:opacity-100 any-pointer-coarse:size-11 ${className}`}
       style={{ color: "var(--text-muted)" }}
     >
       <X className="w-3.5 h-3.5" />
@@ -299,7 +299,7 @@ export function PreferencesPanel({
                   <span key={topic.id} className="group relative inline-flex">
                   <button
                     onClick={() => handleToggle(topic)}
-                    className="inline-flex items-center gap-1.5 rounded-full border pl-3 pr-7 py-1.5 text-xs font-medium transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full border pl-3 pr-7 py-1.5 text-xs font-medium transition cursor-pointer any-pointer-coarse:min-h-11 any-pointer-coarse:pr-11"
                     style={{
                       backgroundColor: isActive ? "var(--bg-subtle)" : "transparent",
                       borderColor: isActive ? "var(--accent)" : "var(--border-color)",
@@ -317,7 +317,7 @@ export function PreferencesPanel({
                   </button>
                   <DeleteButton
                     label={`Eliminar tema ${topic.label}`}
-                    className="right-1.5 top-1/2 -translate-y-1/2"
+                    className="right-1.5 top-1/2 -translate-y-1/2 any-pointer-coarse:right-0"
                     onClick={() => handleDeleteTopic(topic)}
                   />
                   </span>
@@ -363,7 +363,7 @@ export function PreferencesPanel({
                   href={r.htmlUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block rounded-xl border p-2.5 pr-8 text-xs transition hover:opacity-80"
+                  className="block rounded-xl border p-2.5 pr-8 text-xs transition hover:opacity-80 any-pointer-coarse:pr-11"
                   style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-subtle)" }}
                 >
                   <div>
@@ -376,7 +376,7 @@ export function PreferencesPanel({
                 </a>
                 <DeleteButton
                   label={`Quitar repositorio ${r.repoKey}`}
-                  className="right-2 top-2"
+                  className="right-2 top-2 any-pointer-coarse:right-0 any-pointer-coarse:top-1/2 any-pointer-coarse:-translate-y-1/2"
                   onClick={() => handleDeleteRepo(r)}
                 />
               </div>
