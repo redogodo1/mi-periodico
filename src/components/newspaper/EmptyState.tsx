@@ -36,7 +36,7 @@ export function EmptyState({ articlesCount, generating, onGenerate }: EmptyState
           {generating ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              Generando primera edición (30-50s)...
+              Generando primera edición (1-2 min)...
             </>
           ) : (
             <>
