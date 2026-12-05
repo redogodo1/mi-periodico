@@ -28,6 +28,7 @@ npm run build               # production build (must exit 0)
 npm run dev                 # local server on :3000
 npm run generate -- manual --quick   # generate one edition
 npm run prune               # dry run of the retention cleanup (reads only); add `-- --apply` to delete
+npm run seed:local -- <dump.json>   # fill data/local-store.json with production editions
 ```
 
 - There is no test suite or linter. Typecheck plus build is the only automated check; `.github/workflows/ci.yml` runs both on every PR into `main`.
@@ -119,6 +120,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/components/MarkdownRenderer.tsx` | Hand-written Markdown → React elements. No raw HTML. |
 | `src/components/{PreferencesPanel,LogsModal,PinGate}.tsx` | "Mis Gustos" drawer, logs viewer, passphrase form. |
 | `scripts/generate-edition.ts` | CLI and Actions entry point (full mode). |
+| `scripts/seed-local-store.ts` | Writes production editions and articles into `data/local-store.json` from a JSON dump; its header has the read-only query. Replaces only `editions` and `articles`. |
 | `scripts/prune-editions.ts` | Retention cleanup (`pruneOldEditions` in `storage.ts`). Dry run by default, deletes only with `--apply`. Runs at the end of `daily-editions.yml`. |
 | `.github/workflows/ci.yml` | `npm ci`, `tsc --noEmit` and `build` on every PR into `main`. No secrets: the build doesn't need env vars. |
 | `.github/workflows/daily-editions.yml` | Schedule + `workflow_dispatch` (`morning`, `evening`, `manual`). |
@@ -230,6 +232,7 @@ Give the route a cache (`export const revalidate = 300`) or a session check, as 
 3. If you changed the schema, include the migration file and say when to run it.
 4. If you added a route, say whether it checks the session.
 5. Update this file when you change something it describes.
+6. If you changed the UI, check it in a browser at desktop and mobile width; every feature must work on mobile. Without Supabase vars, `npm run dev` reads `data/local-store.json`, so seed it first (`seed:local`). Then take screenshots, for example `npx playwright screenshot --viewport-size=1280,900 --wait-for-timeout=4000 http://localhost:3000 desk.png` and the same with `--device="Pixel 7"` instead of the viewport. Look for horizontal scroll, overlapping or cut-off elements, and controls too small to tap. Ignore the round "N" button: it is the Next.js dev indicator.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

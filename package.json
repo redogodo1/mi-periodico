@@ -10,7 +10,8 @@
     "build": "next build",
     "start": "next start",
     "generate": "tsx scripts/generate-edition.ts",
-    "prune": "tsx scripts/prune-editions.ts"
+    "prune": "tsx scripts/prune-editions.ts",
+    "seed:local": "tsx scripts/seed-local-store.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
