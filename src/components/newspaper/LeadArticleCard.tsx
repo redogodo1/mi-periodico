@@ -1,4 +1,5 @@
-import { Flame, Play } from "lucide-react";
+import { useState } from "react";
+import { Play } from "lucide-react";
 import type { Article } from "@/lib/types";
 import { VerificationBadge } from "../ArticleModal";
 import { LikeButton } from "./LikeButton";
@@ -11,18 +12,37 @@ interface LeadArticleCardProps {
 }
 
 export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadArticleCardProps) {
+  // Keyed by URL: the card is reused when the lead article changes.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showImage = Boolean(article.coverImageUrl) && article.coverImageUrl !== failedUrl;
+  const badge = (
+    <span
+      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--on-accent)] shadow"
+      style={{ backgroundColor: "var(--accent)" }}
+    >
+      Destacado · {article.sectionName}
+    </span>
+  );
+
   return (
     <article
       onClick={onOpen}
-      className="group cursor-pointer overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md grid md:grid-cols-12"
+      className={`group cursor-pointer overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md ${
+        showImage ? "grid md:grid-cols-12" : ""
+      }`}
       style={{
         backgroundColor: "var(--bg-surface)",
         borderColor: "var(--border-color)",
       }}
     >
-      <div className="md:col-span-6 relative min-h-[210px] sm:min-h-[280px] overflow-hidden" style={{ backgroundColor: "var(--bg-subtle)" }}>
-        {article.coverImageUrl ? (
+      {showImage && (
+        <div className="md:col-span-6 relative min-h-[210px] sm:min-h-[280px] overflow-hidden" style={{ backgroundColor: "var(--bg-subtle)" }}>
           <img
+            key={article.coverImageUrl}
+            // React does not replay an error that fired before hydration.
+            ref={(img) => {
+              if (img?.complete && img.naturalWidth === 0) setFailedUrl(article.coverImageUrl);
+            }}
             src={article.coverImageUrl}
             alt={article.title}
             referrerPolicy="no-referrer"
@@ -31,27 +51,16 @@ export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadAr
                 ? "object-contain p-2 bg-white"
                 : "object-cover"
             }`}
-            onError={(e) => {
-              e.currentTarget.style.display = "none";
-            }}
+            onError={() => setFailedUrl(article.coverImageUrl)}
           />
-        ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
-            <Flame className="w-10 h-10 mb-2" style={{ color: "var(--accent)" }} />
-            <span className="font-editorial text-lg font-bold">{article.sectionName}</span>
-          </div>
-        )}
-        <span
-          className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--on-accent)] shadow"
-          style={{ backgroundColor: "var(--accent)" }}
-        >
-          Destacado · {article.sectionName}
-        </span>
-      </div>
+          <div className="absolute top-3 left-3">{badge}</div>
+        </div>
+      )}
 
-      <div className="md:col-span-6 p-5 sm:p-7 flex flex-col justify-between gap-4">
+      <div className={`p-5 sm:p-7 flex flex-col justify-between gap-4 ${showImage ? "md:col-span-6" : ""}`}>
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
+            {!showImage && badge}
             <VerificationBadge status={article.verificationStatus} />
             {article.youtubeVideos.length > 0 && (
               <span
