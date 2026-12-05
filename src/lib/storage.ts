@@ -240,7 +240,7 @@ function writeLocalStore(store: LocalStore): void {
   fs.writeFileSync(LOCAL_STORE_PATH, JSON.stringify(store, null, 2), "utf-8");
 }
 
-function mapEditionRow(row: Record<string, unknown>): Edition {
+export function mapEditionRow(row: Record<string, unknown>): Edition {
   return {
     id: String(row.id),
     slot: row.slot as Edition["slot"],
@@ -256,7 +256,7 @@ function mapEditionRow(row: Record<string, unknown>): Edition {
   };
 }
 
-function mapArticleRow(row: Record<string, unknown>): Article {
+export function mapArticleRow(row: Record<string, unknown>): Article {
   return {
     id: String(row.id),
     editionId: String(row.edition_id),
