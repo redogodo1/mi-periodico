@@ -21,6 +21,28 @@ interface SurveyProfileResponse {
   profile?: { totalRatings?: number; humanSummaryLines?: string[] };
 }
 
+function DeleteButton({
+  label,
+  className,
+  onClick,
+}: {
+  label: string;
+  className: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className={`absolute rounded-full p-0.5 cursor-pointer inline-flex items-center justify-center transition-opacity pointer-fine:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 any-pointer-coarse:opacity-100 any-pointer-coarse:size-11 ${className}`}
+      style={{ color: "var(--text-muted)" }}
+    >
+      <X className="w-3.5 h-3.5" />
+    </button>
+  );
+}
+
 export function PreferencesPanel({
   open,
   onClose,
@@ -277,7 +299,7 @@ export function PreferencesPanel({
                   <span key={topic.id} className="group relative inline-flex">
                   <button
                     onClick={() => handleToggle(topic)}
-                    className="inline-flex items-center gap-1.5 rounded-full border pl-3 pr-7 py-1.5 text-xs font-medium transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full border pl-3 pr-7 py-1.5 text-xs font-medium transition cursor-pointer any-pointer-coarse:min-h-11 any-pointer-coarse:pr-11"
                     style={{
                       backgroundColor: isActive ? "var(--bg-subtle)" : "transparent",
                       borderColor: isActive ? "var(--accent)" : "var(--border-color)",
@@ -293,15 +315,11 @@ export function PreferencesPanel({
                     <span>{topic.label}</span>
                     <span className="opacity-60">· {sectionNames.get(topic.sectionSlug) ?? topic.sectionSlug}</span>
                   </button>
-                  <button
-                    type="button"
+                  <DeleteButton
+                    label={`Eliminar tema ${topic.label}`}
+                    className="right-1.5 top-1/2 -translate-y-1/2 any-pointer-coarse:right-0"
                     onClick={() => handleDeleteTopic(topic)}
-                    aria-label={`Eliminar tema ${topic.label}`}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 cursor-pointer opacity-60 sm:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                    style={{ color: "var(--text-muted)" }}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                  />
                   </span>
                 );
               })}
@@ -338,14 +356,14 @@ export function PreferencesPanel({
               Añadir
             </button>
           </form>
-          <div className="grid sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {repos.map((r) => (
               <div key={r.repoKey} className="group relative">
                 <a
                   href={r.htmlUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block rounded-xl border p-2.5 pr-8 text-xs transition hover:opacity-80"
+                  className="block rounded-xl border p-2.5 pr-8 text-xs transition hover:opacity-80 any-pointer-coarse:pr-11"
                   style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-subtle)" }}
                 >
                   <div>
@@ -356,15 +374,11 @@ export function PreferencesPanel({
                     {r.description}
                   </div>
                 </a>
-                <button
-                  type="button"
+                <DeleteButton
+                  label={`Quitar repositorio ${r.repoKey}`}
+                  className="right-2 top-2 any-pointer-coarse:right-0 any-pointer-coarse:top-1/2 any-pointer-coarse:-translate-y-1/2"
                   onClick={() => handleDeleteRepo(r)}
-                  aria-label={`Quitar repositorio ${r.repoKey}`}
-                  className="absolute right-2 top-2 rounded-full p-0.5 cursor-pointer opacity-60 sm:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                />
               </div>
             ))}
           </div>
