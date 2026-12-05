@@ -8,7 +8,7 @@ export function useAutoCatchUp(
   handleGenerateNow: (slot: "manual" | "morning" | "evening") => Promise<void>
 ) {
   // Auto-catchup: if user opens the app after 06:35 or 18:45 and today's scheduled slot wasn't published yet
-  // (e.g. GitHub Actions queue delay), automatically generate it once in ~19s (60-min cooldown, so an empty or failed run doesn't burn Gemini quota on every open tab).
+  // (e.g. GitHub Actions queue delay), automatically generate it once, in full mode (1-2 min; 60-min cooldown, so an empty or failed run doesn't burn Gemini quota on every open tab).
   useEffect(() => {
     if (!authenticated || generating) return;
     const now = new Date();

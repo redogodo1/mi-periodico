@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const result = await generateFullEdition(slot, { isQuickManual: true, source: "web_manual" });
+    const result = await generateFullEdition(slot, { webDeadline: true, source: "web_manual" });
     return NextResponse.json({
       ok: true,
       edition: result.edition,
