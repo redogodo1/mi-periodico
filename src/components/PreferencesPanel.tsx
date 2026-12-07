@@ -217,7 +217,7 @@ export function PreferencesPanel({
         <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: "var(--border-color)" }}>
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="w-5 h-5" style={{ color: "var(--accent)" }} />
-            <h2 id="prefs-panel-title" className="font-editorial text-xl font-bold">Tus gustos y temas</h2>
+            <h2 id="prefs-panel-title" className="font-editorial text-xl font-bold">Preferencias</h2>
           </div>
           <button
             onClick={onClose}
