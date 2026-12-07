@@ -112,7 +112,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         maxCandidates: 9,
       },
       {
-        q: "PC gaming performance patch DLSS FSR Minecraft Sodium Zelda",
+        q: "PC gaming performance patch Minecraft Sodium Zelda",
         mkt: "en-US",
         extraRssUrls: ["https://www.dsogaming.com/feed/"],
         maxAgeDays: 5,
@@ -144,7 +144,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         filteredRssFeeds: [
           {
             url: "https://www.xataka.com/feedburner.xml",
-            keywords: ["ia", "gemini", "openai", "claude", "chatgpt", "apple", "iphone", "xiaomi", "samsung", "huawei", "snapdragon", "modelo"],
+            keywords: ["ia", "gemini", "openai", "claude", "chatgpt", "apple", "iphone", "xiaomi", "samsung", "huawei", "snapdragon", "inteligencia artificial", "llm", "anthropic", "robot"],
             sourceLabel: "Xataka",
           },
         ],
@@ -173,7 +173,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         filteredRssFeeds: [
           {
             url: "https://www.motorpasion.com/feedburner.xml",
-            keywords: ["eléctrico", "electrico", "hiperdeportivo", "superdeportivo", "ferrari", "porsche", "lamborghini", "bugatti", "rimac", "koenigsegg", "tesla", "batería", "bateria", "cv"],
+            keywords: ["eléctrico", "electrico", "eléctrica", "electrica", "hiperdeportivo", "superdeportivo", "ferrari", "porsche", "lamborghini", "bugatti", "rimac", "koenigsegg", "tesla", "batería", "bateria", "cv"],
             sourceLabel: "Motorpasión",
           },
         ],
@@ -568,6 +568,7 @@ REGLAS ESTRICTAS:
 2. Solo usa fuentes cuya fecha sea realmente reciente (esta semana). Si una fuente trata un tráiler/evento viejo de hace semanas o meses, DESCÁRTALA.
 3. Extensión óptima por artículo: 240 a 480 palabras densas en datos reales, subtítulos Markdown (##) y viñetas con cifras. Cero relleno.
 4. NO inventes datos ni URLs, ni metas URLs de imágenes dentro de bodyMarkdown.
+5. Usa SOLO fuentes que encajen en el enfoque de esta sección. Si una fuente trata otro tema, ignórala aunque escribas menos artículos.
 
 FUENTES VERIFICADAS DE ESTA SECCIÓN:
 ${sourcesText}
