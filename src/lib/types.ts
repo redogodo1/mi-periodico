@@ -22,6 +22,13 @@ export interface YouTubeChannel {
   status: "active" | "muted";
 }
 
+export interface SeenVideo {
+  videoId: string;
+  channelId: string;
+  outcome: "article" | "merged" | "skipped" | "description";
+  secondsProcessed: number;
+}
+
 export interface SourceLink {
   title: string;
   url: string;

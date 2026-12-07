@@ -32,6 +32,12 @@ export function scheduledPublishAt(slot: Exclude<EditionSlot, "manual">, madridD
   return new Date(wallClock - madridOffsetMs(wallClock));
 }
 
+/** Deadline of the video phase in a scheduled run: 30 s before publishing, or 3 minutes when already late. */
+export function videoDeadlineMs(publishNotBefore: Date, nowMs: number): number {
+  const beforePublish = publishNotBefore.getTime() - 30_000;
+  return beforePublish > nowMs ? beforePublish : nowMs + 3 * 60_000;
+}
+
 export function publishWaitMs(publishNotBefore: Date, nowMs: number): number {
   const waitMs = publishNotBefore.getTime() - nowMs;
   return waitMs > 0 && waitMs <= MAX_PUBLISH_WAIT_MS ? waitMs : 0;

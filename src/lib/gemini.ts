@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type GenerateContentConfig, type Part } from "@google/genai";
 import { GeminiRpmLimiter } from "./gemini-limiter";
 
 export const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
@@ -50,8 +50,13 @@ export async function generateJsonWithGemini<T>(
   timeoutMs = 26000,
   maxAttempts = 3,
   deadlineMs?: number,
-  state?: { deadlineHit: boolean }
+  state?: { deadlineHit: boolean; lastStatus?: number; promptTokens?: number },
+  call: { model?: string; parts?: Part[]; config?: GenerateContentConfig; estimatedTokens?: number; minWindowMs?: number } = {}
 ): Promise<T | null> {
+  const model = call.model ?? PRIMARY_MODEL;
+  const contents = call.parts ? [{ role: "user", parts: [...call.parts, { text: prompt }] }] : prompt;
+  const tokens = call.estimatedTokens ?? Math.ceil(prompt.length / 4);
+  const minWindowMs = call.minWindowMs ?? MIN_GEMINI_WINDOW_MS;
   const giveUp = () => {
     if (state) state.deadlineHit = true;
     return null;
@@ -59,13 +64,14 @@ export async function generateJsonWithGemini<T>(
   const remainingMs = () => (deadlineMs === undefined ? Infinity : deadlineMs - Date.now());
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      if (remainingMs() < MIN_GEMINI_WINDOW_MS) return giveUp();
+      if (remainingMs() < minWindowMs) return giveUp();
       const gotTurn = await limiter.waitTurn(
-        deadlineMs === undefined ? undefined : deadlineMs - MIN_GEMINI_WINDOW_MS
+        deadlineMs === undefined ? undefined : deadlineMs - minWindowMs,
+        tokens
       );
       if (!gotTurn) return giveUp();
       const remaining = remainingMs();
-      if (remaining < MIN_GEMINI_WINDOW_MS) return giveUp();
+      if (remaining < minWindowMs) return giveUp();
       const attemptTimeoutMs = Math.min(timeoutMs, remaining);
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -73,9 +79,10 @@ export async function generateJsonWithGemini<T>(
       try {
         response = await Promise.race([
           ai.models.generateContent({
-            model: PRIMARY_MODEL,
-            contents: prompt,
+            model,
+            contents,
             config: {
+              ...call.config,
               responseMimeType: "application/json",
               abortSignal: controller.signal,
             },
@@ -83,23 +90,25 @@ export async function generateJsonWithGemini<T>(
           new Promise<never>((_, rej) => {
             timer = setTimeout(() => {
               controller.abort();
-              rej(new Error(`Timeout ${attemptTimeoutMs}ms en ${PRIMARY_MODEL}`));
+              rej(new Error(`Timeout ${attemptTimeoutMs}ms en ${model}`));
             }, attemptTimeoutMs);
           }),
         ]);
       } finally {
         clearTimeout(timer);
       }
+      if (state) state.promptTokens = (state.promptTokens ?? 0) + (response.usageMetadata?.promptTokenCount ?? 0);
       const parsed = parseJsonLoose<T>(response.text ?? "");
       if (parsed) return parsed;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      console.warn(`[Gemini ${PRIMARY_MODEL} intento ${attempt + 1}] fallo:`, msg.slice(0, 150));
+      if (state) state.lastStatus = (err as { status?: number }).status;
+      console.warn(`[Gemini ${model} intento ${attempt + 1}] fallo:`, msg.slice(0, 150));
       if (attempt < maxAttempts - 1) {
         const isRateOrOverload =
           msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("503");
         const delayMs = isRateOrOverload ? 4500 : 1200;
-        if (remainingMs() - delayMs < MIN_GEMINI_WINDOW_MS) return giveUp();
+        if (remainingMs() - delayMs < minWindowMs) return giveUp();
         await new Promise((r) => setTimeout(r, delayMs));
       }
     }

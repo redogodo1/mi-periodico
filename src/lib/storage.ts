@@ -11,6 +11,7 @@ import type {
   EditionLogEntry,
   EditionSlot,
   RepoCheckpoint,
+  SeenVideo,
   TopicPreference,
   TrackedRepoConfig,
   UserFeedbackEntry,
@@ -156,6 +157,7 @@ interface LocalStore {
   articleLikes: ArticleLikeEntry[];
   editionLogs: EditionLogEntry[];
   youtubeChannels: YouTubeChannel[];
+  youtubeSeenVideos: Array<SeenVideo & { processedAt: string }>;
   authAttempts: Record<string, AuthAttemptEntry>;
 }
 
@@ -216,6 +218,7 @@ function readLocalStore(): LocalStore {
         articleLikes: parsed.articleLikes ?? [],
         editionLogs: parsed.editionLogs ?? [],
         youtubeChannels: parsed.youtubeChannels ?? [],
+        youtubeSeenVideos: parsed.youtubeSeenVideos ?? [],
         authAttempts: parsed.authAttempts ?? {},
       };
     }
@@ -232,6 +235,7 @@ function readLocalStore(): LocalStore {
     articleLikes: [],
     editionLogs: [],
     youtubeChannels: [],
+    youtubeSeenVideos: [],
     authAttempts: {},
   };
 }
@@ -1021,6 +1025,8 @@ export async function refundAuthAttempt(ipBucket: string): Promise<void> {
 }
 
 const EDITION_LOG_RETENTION_DAYS = 30;
+// Well past the 36 h video window, so a pruned video cannot be picked up again.
+const SEEN_VIDEO_RETENTION_DAYS = 3;
 const PRUNE_CHUNK_SIZE = 100;
 
 function madridDateMinusDays(days: number): string {
@@ -1045,12 +1051,13 @@ export interface PruneResult {
   editions: Array<{ id: string; editionDate: string; slot: string }>;
   articlesDeleted: number;
   editionLogsDeleted: number;
+  seenVideosDeleted: number;
   dryRun: boolean;
 }
 
 /**
  * Deletes editions (and their articles) older than `keepDays` Madrid days, today included,
- * and edition logs older than 30 days. The `keepLatest` newest editions are never deleted.
+ * edition logs older than 30 days and processed videos older than 3 days. The `keepLatest` newest editions are never deleted.
  * Leaves article_feedback and every other table untouched.
  */
 export async function pruneOldEditions({
@@ -1061,6 +1068,9 @@ export async function pruneOldEditions({
   const cutoffDate = madridDateMinusDays(keepDays - 1);
   const logCutoff = new Date(
     Date.now() - EDITION_LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000
+  ).toISOString();
+  const videoCutoff = new Date(
+    Date.now() - SEEN_VIDEO_RETENTION_DAYS * 24 * 60 * 60 * 1000
   ).toISOString();
   const protectedIds = new Set((await listEditions(keepLatest)).map((e) => e.id));
   const sb = getSupabaseClient();
@@ -1073,12 +1083,14 @@ export async function pruneOldEditions({
     const doomedIds = new Set(doomed.map((e) => e.id));
     const doomedArticles = store.articles.filter((a) => doomedIds.has(a.editionId));
     const doomedLogs = store.editionLogs.filter((l) => l.finishedAt < logCutoff);
+    const doomedVideos = store.youtubeSeenVideos.filter((v) => v.processedAt < videoCutoff);
     if (!dryRun) {
       store.editions = store.editions.filter((e) => !doomedIds.has(e.id));
       store.articles = store.articles.filter((a) => !doomedIds.has(a.editionId));
       store.editionLogs = store.editionLogs
         .filter((l) => l.finishedAt >= logCutoff)
         .map((l) => (l.editionId && doomedIds.has(l.editionId) ? { ...l, editionId: null } : l));
+      store.youtubeSeenVideos = store.youtubeSeenVideos.filter((v) => v.processedAt >= videoCutoff);
       writeLocalStore(store);
     }
     return {
@@ -1086,6 +1098,7 @@ export async function pruneOldEditions({
       editions: doomed.map((e) => ({ id: e.id, editionDate: e.editionDate, slot: e.slot })),
       articlesDeleted: doomedArticles.length,
       editionLogsDeleted: doomedLogs.length,
+      seenVideosDeleted: doomedVideos.length,
       dryRun,
     };
   }
@@ -1149,7 +1162,12 @@ export async function pruneOldEditions({
     editionLogsDeleted = count ?? 0;
   }
 
-  return { cutoffDate, editions, articlesDeleted, editionLogsDeleted, dryRun };
+  const videos = dryRun
+    ? await sb.from("youtube_seen_videos").select("video_id", { count: "exact", head: true }).lt("processed_at", videoCutoff)
+    : await sb.from("youtube_seen_videos").delete({ count: "exact" }).lt("processed_at", videoCutoff);
+  if (videos.error) throw new Error(`Supabase pruneOldEditions error: ${videos.error.message}`);
+
+  return { cutoffDate, editions, articlesDeleted, editionLogsDeleted, seenVideosDeleted: videos.count ?? 0, dryRun };
 }
 
 export async function listYouTubeChannels(): Promise<YouTubeChannel[]> {
@@ -1209,6 +1227,57 @@ export async function removeYouTubeChannel(channelId: string): Promise<void> {
   }
   const { error } = await sb.from("youtube_channels").delete().eq("channel_id", channelId);
   if (error) throw new Error(`removeYouTubeChannel: ${error.message}`);
+}
+
+export async function listSeenVideoIds(videoIds: string[]): Promise<Set<string>> {
+  const sb = getSupabaseClient();
+  if (!sb) return new Set(readLocalStore().youtubeSeenVideos.map((v) => v.videoId));
+  const seen = new Set<string>();
+  for (const ids of chunk(videoIds, PRUNE_CHUNK_SIZE)) {
+    const { data, error } = await sb.from("youtube_seen_videos").select("video_id").in("video_id", ids);
+    if (error || !Array.isArray(data)) throw new Error(`listSeenVideoIds: ${error?.message ?? "sin datos"}`);
+    for (const row of data) seen.add(String(row.video_id));
+  }
+  return seen;
+}
+
+export async function sumSeenVideoSeconds(since: Date): Promise<number> {
+  const cutoff = since.toISOString();
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return readLocalStore()
+      .youtubeSeenVideos.filter((v) => v.processedAt >= cutoff)
+      .reduce((sum, v) => sum + v.secondsProcessed, 0);
+  }
+  const { data, error } = await sb
+    .from("youtube_seen_videos")
+    .select("seconds_processed")
+    .gte("processed_at", cutoff);
+  if (error || !Array.isArray(data)) throw new Error(`sumSeenVideoSeconds: ${error?.message ?? "sin datos"}`);
+  return data.reduce((sum, row) => sum + Number(row.seconds_processed), 0);
+}
+
+export async function saveSeenVideos(videos: SeenVideo[]): Promise<void> {
+  if (!videos.length) return;
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    const processedAt = new Date().toISOString();
+    const known = new Set(store.youtubeSeenVideos.map((v) => v.videoId));
+    store.youtubeSeenVideos.push(...videos.filter((v) => !known.has(v.videoId)).map((v) => ({ ...v, processedAt })));
+    writeLocalStore(store);
+    return;
+  }
+  const { error } = await sb.from("youtube_seen_videos").upsert(
+    videos.map((v) => ({
+      video_id: v.videoId,
+      channel_id: v.channelId,
+      outcome: v.outcome,
+      seconds_processed: v.secondsProcessed,
+    })),
+    { onConflict: "video_id", ignoreDuplicates: true }
+  );
+  if (error) throw new Error(`saveSeenVideos: ${error.message}`);
 }
 
 export async function countArticleFeedback(): Promise<number> {

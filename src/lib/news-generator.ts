@@ -5,7 +5,8 @@ import { buildEditorialLearningProfile, type EditorialLearningProfile } from "./
 import { SECTIONS, SEED_TOPIC_LABELS } from "./profile";
 import { inspectAllTrackedRepos, type RepoUpdateReport } from "./repo-monitor";
 import { verifySourcesAndExtractMedia } from "./link-verifier";
-import { publishWaitMs } from "./publish-time";
+import { publishWaitMs, videoDeadlineMs } from "./publish-time";
+import { addYouTubeVideos } from "./youtube-articles";
 import {
   buildArticleMediaFromBundle,
   formatSpainShortDate,
@@ -28,6 +29,7 @@ import {
   saveEditionWithArticles,
   EditionSlotTakenError,
   saveRepoCheckpoint,
+  saveSeenVideos,
 } from "./storage";
 import type {
   Article,
@@ -36,6 +38,7 @@ import type {
   EditionSlot,
   RepoCheckpoint,
   SectionDefinition,
+  SeenVideo,
   TopicPreference,
   VerificationStatus,
 } from "./types";
@@ -1030,9 +1033,33 @@ export async function generateFullEdition(
     const repoArticles = allDrafted.filter((a) => a.verificationStatus === "repo_update");
     const webArticles = allDrafted.filter((a) => a.verificationStatus !== "repo_update");
 
-    const allArticles = [...repoArticles, ...webArticles]
+    let allArticles = [...repoArticles, ...webArticles]
       .sort((a, b) => b.importance - a.importance)
       .slice(0, 50);
+
+    let seenVideos: SeenVideo[] = [];
+    let videoArticles = 0;
+    if (!options.isQuickManual) {
+      try {
+        const video = await addYouTubeVideos({
+          ai,
+          primaryLimiter: limiter,
+          articles: allArticles,
+          mutedLabels: prefs.filter((p) => p.status === "muted").map((p) => p.label),
+          deadlineMs:
+            geminiDeadlineMs ??
+            (options.publishNotBefore ? videoDeadlineMs(options.publishNotBefore, Date.now()) : undefined),
+        });
+        videoArticles = video.articles.length - allArticles.length;
+        seenVideos = video.seen;
+        allArticles = video.articles.sort((a, b) => b.importance - a.importance);
+        if (video.summary) logStep(video.summary);
+      } catch (err) {
+        // A YouTube failure must not cost the edition.
+        logStep(`Aviso: fase de YouTube omitida (${err instanceof Error ? err.message : String(err)})`);
+      }
+    }
+    const webCount = webArticles.length + videoArticles;
 
     const waitMs =
       options.publishNotBefore && allArticles.length
@@ -1089,8 +1116,12 @@ export async function generateFullEdition(
       );
     }
 
+    await saveSeenVideos(seenVideos).catch((seenErr) =>
+      console.warn("Error guardando vídeos procesados:", seenErr)
+    );
+
     logStep(
-      `Edición publicada: ${saved.articles.length} artículos (${repoArticles.length} repos, ${webArticles.length} web) a las ${actualSpainTime}`
+      `Edición publicada: ${saved.articles.length} artículos (${repoArticles.length} repos, ${webCount} web) a las ${actualSpainTime}`
     );
 
     await saveEditionLog({
@@ -1103,7 +1134,7 @@ export async function generateFullEdition(
       durationMs: Date.now() - runStartedMs,
       articlesCount: saved.articles.length,
       repoUpdates: repoArticles.length,
-      webArticles: webArticles.length,
+      webArticles: webCount,
       steps,
       errorMessage: hitSoftDeadline || hitRepoDeadline || hitSectionDeadline
         ? "Guardada parcialmente antes del límite de tiempo web" : null,
@@ -1114,7 +1145,7 @@ export async function generateFullEdition(
       articles: saved.articles,
       stats: {
         repoUpdates: repoArticles.length,
-        webArticles: webArticles.length,
+        webArticles: webCount,
         anyps5Percent,
       },
     };
