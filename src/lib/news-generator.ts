@@ -568,6 +568,7 @@ REGLAS ESTRICTAS:
 2. Solo usa fuentes cuya fecha sea realmente reciente (esta semana). Si una fuente trata un tráiler/evento viejo de hace semanas o meses, DESCÁRTALA.
 3. Extensión óptima por artículo: 240 a 480 palabras densas en datos reales, subtítulos Markdown (##) y viñetas con cifras. Cero relleno.
 4. NO inventes datos ni URLs, ni metas URLs de imágenes dentro de bodyMarkdown.
+5. Usa SOLO fuentes que encajen en el enfoque de esta sección. Si una fuente trata otro tema, ignórala aunque escribas menos artículos.
 
 FUENTES VERIFICADAS DE ESTA SECCIÓN:
 ${sourcesText}
