@@ -1055,7 +1055,7 @@ export async function refundAuthAttempt(ipBucket: string): Promise<void> {
 }
 
 const EDITION_LOG_RETENTION_DAYS = 30;
-// Well past the 36 h video window, so a pruned video cannot be picked up again.
+// Well past the 48 h video window, so a pruned video cannot be picked up again.
 const SEEN_VIDEO_RETENTION_DAYS = 3;
 const PRUNE_CHUNK_SIZE = 100;
 
