@@ -37,10 +37,12 @@ const CATCH_UP_DELAY_MS = 5 * 60_000;
 
 /**
  * Deadline of the video phase without a web limit. Scheduled runs: 30 s before publishing, or
- * 3 minutes when already late, never later than 60 s before the catch-up. Manual runs: 15 minutes.
+ * 3 minutes when already late, never later than 60 s before the catch-up. Manual and very early runs: 15 minutes.
  */
 export function videoDeadlineMs(publishNotBefore: Date | undefined, nowMs: number): number {
-  if (!publishNotBefore) return nowMs + 15 * 60_000;
+  if (!publishNotBefore || publishNotBefore.getTime() - nowMs > MAX_PUBLISH_WAIT_MS) {
+    return nowMs + 15 * 60_000;
+  }
   const beforePublish = publishNotBefore.getTime() - 30_000;
   if (beforePublish > nowMs) return beforePublish;
   return Math.min(nowMs + 3 * 60_000, publishNotBefore.getTime() + CATCH_UP_DELAY_MS - 60_000);
