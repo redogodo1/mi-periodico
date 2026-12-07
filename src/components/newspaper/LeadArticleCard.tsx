@@ -1,7 +1,7 @@
-import { Play } from "lucide-react";
+import { Heart, Play } from "lucide-react";
 import type { Article } from "@/lib/types";
 import { VerificationBadge } from "../ArticleModal";
-import { LikeButton } from "./LikeButton";
+import { MarkButton } from "./MarkButton";
 import { useCoverImage } from "./useCoverImage";
 
 interface LeadArticleCardProps {
@@ -87,7 +87,7 @@ export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadAr
           </span>
           <div className="flex items-center gap-3">
             <span>{article.sourceLinks.length} fuentes verificadas</span>
-            <LikeButton liked={liked} onToggle={onToggleLike} />
+            <MarkButton icon={Heart} label="Me gusta" active={liked} onToggle={onToggleLike} />
           </div>
         </div>
       </div>

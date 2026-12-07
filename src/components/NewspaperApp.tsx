@@ -11,7 +11,7 @@ import { UNAUTHORIZED_EVENT } from "@/lib/client-fetch";
 import type { InitialData } from "./newspaper/types";
 import { useTheme } from "./newspaper/useTheme";
 import { useEditions } from "./newspaper/useEditions";
-import { useArticleLikes } from "./newspaper/useArticleLikes";
+import { LIKE_MARK, useArticleMarks } from "./newspaper/useArticleMarks";
 import { useHeaderMetrics } from "./newspaper/useHeaderMetrics";
 import { useGenerateNow } from "./newspaper/useGenerateNow";
 import { useAutoCatchUp } from "./newspaper/useAutoCatchUp";
@@ -36,7 +36,12 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
     setAnyps5Percent,
     setStatusError
   );
-  const { likedIds, toggleLike } = useArticleLikes(authenticated, articles, setStatusError);
+  const { markedIds: likedIds, toggle: toggleLike } = useArticleMarks(
+    LIKE_MARK,
+    authenticated,
+    articles,
+    setStatusError
+  );
 
   useEffect(() => {
     const onUnauthorized = () => setAuthenticated(false);

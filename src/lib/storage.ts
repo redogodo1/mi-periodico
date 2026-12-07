@@ -126,19 +126,25 @@ export async function countRecentArticlesBySection(): Promise<Record<string, num
 }
 
 export async function getLikedArticleIds(articleIds: string[]): Promise<string[]> {
+  return filterMarkedIds("article_likes", "articleLikes", articleIds);
+}
+
+/** The ids among `articleIds` that have a row in the mark table (or its local-store list). */
+async function filterMarkedIds(
+  table: "article_likes",
+  localKey: "articleLikes",
+  articleIds: string[]
+): Promise<string[]> {
   if (articleIds.length === 0) return [];
   const sb = getSupabaseClient();
   if (!sb) {
     const wanted = new Set(articleIds);
     return readLocalStore()
-      .articleLikes.map((l) => l.articleId)
+      [localKey].map((m) => m.articleId)
       .filter((id) => wanted.has(id));
   }
-  const { data, error } = await sb
-    .from("article_likes")
-    .select("article_id")
-    .in("article_id", articleIds);
-  if (error || !Array.isArray(data)) throw new Error(`getLikedArticleIds: ${error?.message ?? "sin datos"}`);
+  const { data, error } = await sb.from(table).select("article_id").in("article_id", articleIds);
+  if (error || !Array.isArray(data)) throw new Error(`filterMarkedIds(${table}): ${error?.message ?? "sin datos"}`);
   return data.map((row) => String(row.article_id));
 }
 
