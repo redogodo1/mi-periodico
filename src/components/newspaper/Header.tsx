@@ -173,7 +173,7 @@ export function Header({
             }}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: "var(--accent)" }} />
-            <span>Mis Gustos</span>
+            <span>Preferencias</span>
           </button>
         </div>
       </div>

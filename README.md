@@ -30,7 +30,7 @@ Las redes sociales, YouTube y los agregadores genéricos mezclan noticias viejas
 2. **Verifica cada enlace y cada foto antes de publicar**, aislando las imágenes por fuente exacta para no mezclar miniaturas entre artículos distintos.
 3. **Exige profundidad técnica y cifras reales** (benchmarks como SWE-bench, GPQA, Arena Elo, nodos TSMC, TBP, frametimes, MSRP y precios $/1M tokens), prohibiendo el tono básico o relleno genérico.
 4. **Vigila directamente las APIs de GitHub y Forgejo** de mis 6 proyectos clave de recompilación estática y emulación, citando fechas y horas exactas en zona horaria `Europe/Madrid`.
-5. **Aprende de cada lectura** gracias a una mini encuesta de valoración (1–5) al final de cada noticia y a un panel de gustos en lenguaje natural.
+5. **Aprende de cada lectura** gracias a una mini encuesta de valoración (1–5) al final de cada noticia y a un panel de Preferencias en lenguaje natural.
 
 ---
 
@@ -89,7 +89,7 @@ flowchart TB
       WS["web-search.ts<br/>RSS especializados + Bing + Google News + YouTube semanal"]
       LV["link-verifier.ts<br/>HTTP GET real + texto + og:image aislada + fecha"]
       RM["repo-monitor.ts<br/>GitHub + Forgejo + AnyPS5 + PortWatch VI"]
-      LR["learning.ts<br/>Encuestas 1-5 + Mis Gustos"]
+      LR["learning.ts<br/>Encuestas 1-5 + Preferencias"]
     end
 
     Triggers --> NG
@@ -296,7 +296,7 @@ Si rotas `CRON_SECRET`, cámbialo también en estas dos tareas.
 ## Personalización rápida (para tu propia copia)
 
 - **Secciones y gustos base:** edita `SECTIONS` y `getDefaultTopicPreferences()` en [`src/lib/profile.ts`](./src/lib/profile.ts) y empareja cada `slug` en `SECTION_SEARCH_PLANS` dentro de [`src/lib/news-generator.ts`](./src/lib/news-generator.ts).
-- **Repositorios vigilados:** pega el enlace del repositorio en "Tus gustos y temas" (soporta GitHub y Forgejo). Se guardan en la tabla `tracked_repos`.
+- **Repositorios vigilados:** pega el enlace del repositorio en "Preferencias" (soporta GitHub y Forgejo). Se guardan en la tabla `tracked_repos`.
 - **Canales de YouTube favoritos:** es 100% posible añadir seguimiento de canales de YouTube mediante su RSS oficial gratuito (`https://www.youtube.com/feeds/videos.xml?channel_id=...`) + extracción de transcripciones o análisis directo en Gemini; tienes los detalles técnicos y el patrón en [`AGENTS.md`](./AGENTS.md).
 - **Contadores en vivo y logs:** añade burbujas en cabecera siguiendo el patrón de `src/app/api/anyps5` y `src/app/api/portwatch` (helper en `repo-monitor.ts` + ruta API + fetch en `NewspaperApp.tsx`), y consulta cualquier fallo desde el botón **`Logs`** de la app.
 
