@@ -231,7 +231,7 @@ Give the route a cache (`export const revalidate = 300`) or a session check, as 
 
 1. Run `npx tsc --noEmit` and show its exit code. Run `npm run build` too for the build-only cases in rule 5 of "Implementer subagents", whoever implements; otherwise CI's build on the PR is the check.
 2. If you changed generation, say how many Gemini calls per edition the change adds or removes.
-3. If you changed the schema, include the migration file and say when to run it.
+3. If you changed the schema, include the migration file and say whether it must merge before the code that uses it.
 4. If you added a route, say whether it checks the session.
 5. Update this file when you change something it describes.
 6. If you changed the UI, check it in a browser at desktop and mobile width; every feature must work on mobile. Without Supabase vars, `npm run dev` reads `data/local-store.json`, so seed it first (`seed:local`). Then take screenshots, for example `npx playwright screenshot --viewport-size=1280,900 --wait-for-timeout=4000 http://localhost:3000 desk.png` and the same with `--device="Pixel 7"` instead of the viewport. Look for horizontal scroll, overlapping or cut-off elements, and controls too small to tap. Ignore the round "N" button: it is the Next.js dev indicator.

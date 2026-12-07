@@ -143,7 +143,7 @@ mi-periodico/
 │   ├── generate-edition.ts      # Script CLI/Actions con deduplicación por turno
 │   └── prune-editions.ts        # Limpieza de ediciones y registros antiguos
 ├── supabase/
-│   ├── migrations/              # Migraciones SQL numeradas, aplicadas a mano
+│   ├── migrations/              # Migraciones SQL con marca de tiempo, aplicadas al fusionar en main
 │   └── schema.sql               # Tablas editions, articles, preferences, feedback, logs y auth_attempts
 └── src/
     ├── app/
