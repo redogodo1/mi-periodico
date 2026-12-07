@@ -169,6 +169,43 @@ async function filterMarkedIds(
   return data.map((row) => String(row.article_id));
 }
 
+const PAGE_SIZE = 1000;
+
+/** Reads every row of a query that Supabase would cut at PAGE_SIZE. The query needs a stable order. */
+async function readAllRows(
+  label: string,
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+): Promise<Record<string, unknown>[]> {
+  const rows: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await page(from, from + PAGE_SIZE - 1);
+    if (error || !Array.isArray(data)) throw new Error(`${label}: ${error?.message ?? "sin datos"}`);
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) return rows;
+  }
+}
+
+/** Every stored article, newest first, for the search box. */
+export async function listSearchableArticles(): Promise<Article[]> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return [...readLocalStore().articles].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  }
+  const rows = await readAllRows("listSearchableArticles", (from, to) =>
+    sb.from("articles").select("*").order("published_at", { ascending: false }).order("id").range(from, to)
+  );
+  return rows.map(mapArticleRow);
+}
+
+export async function listSavedArticleIds(): Promise<string[]> {
+  const sb = getSupabaseClient();
+  if (!sb) return readLocalStore().articleSaves.map((s) => s.articleId);
+  const rows = await readAllRows("listSavedArticleIds", (from, to) =>
+    sb.from("article_saves").select("article_id").order("article_id").range(from, to)
+  );
+  return rows.map((row) => String(row.article_id));
+}
+
 function isScheduledSlot(slot: EditionSlot): boolean {
   return slot === "morning" || slot === "evening";
 }
