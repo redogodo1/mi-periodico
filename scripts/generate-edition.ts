@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { generateFullEdition } from "../src/lib/news-generator";
+import { scheduledPublishAt } from "../src/lib/publish-time";
 import { EditionSlotTakenError, listEditions } from "../src/lib/storage";
 import type { EditionSlot } from "../src/lib/types";
 
@@ -24,6 +25,8 @@ async function main() {
   const slot: EditionSlot =
     argSlot === "morning" || argSlot === "evening" ? argSlot : "manual";
 
+  let publishNotBefore: Date | undefined;
+
   // Deduplicate scheduled runs (morning/evening) if an edition for today's slot already exists
   if (slot === "morning" || slot === "evening") {
     const todaySpain = new Intl.DateTimeFormat("en-CA", {
@@ -42,6 +45,7 @@ async function main() {
       );
       process.exit(0);
     }
+    publishNotBefore = scheduledPublishAt(slot, todaySpain);
   }
 
   const isQuick = process.argv.includes("--quick");
@@ -52,6 +56,7 @@ async function main() {
     result = await generateFullEdition(slot, {
       isQuickManual: isQuick,
       source: isGithubActions ? "github_actions" : "cli",
+      publishNotBefore,
     });
   } catch (err) {
     if (err instanceof EditionSlotTakenError) {

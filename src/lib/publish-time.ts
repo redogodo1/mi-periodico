@@ -1,0 +1,38 @@
+import type { EditionSlot } from "./types";
+
+const PUBLISH_TIMES = { morning: [6, 30], evening: [18, 40] } as const;
+
+// Covers the earliest scheduled start (18:00 for the 18:40 slot). Anything earlier is a
+// hand-made dispatch, which publishes right away instead of hitting the job timeout.
+const MAX_PUBLISH_WAIT_MS = 45 * 60_000;
+
+function madridOffsetMs(instant: number): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Europe/Madrid",
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+    })
+      .formatToParts(instant)
+      .map((p) => [p.type, Number(p.value)])
+  );
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute) - instant;
+}
+
+/** Publication instant of a scheduled slot on a Madrid calendar date (YYYY-MM-DD). */
+export function scheduledPublishAt(slot: Exclude<EditionSlot, "manual">, madridDate: string): Date {
+  const [year, month, day] = madridDate.split("-").map(Number);
+  const [hour, minute] = PUBLISH_TIMES[slot];
+  const wallClock = Date.UTC(year, month - 1, day, hour, minute);
+  // DST changes happen around 01:00 UTC, before both slots, so one offset lookup is enough.
+  return new Date(wallClock - madridOffsetMs(wallClock));
+}
+
+export function publishWaitMs(publishNotBefore: Date, nowMs: number): number {
+  const waitMs = publishNotBefore.getTime() - nowMs;
+  return waitMs > 0 && waitMs <= MAX_PUBLISH_WAIT_MS ? waitMs : 0;
+}
