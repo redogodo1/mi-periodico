@@ -4,7 +4,7 @@
 1. Entra en [supabase.com](https://supabase.com/) y abre tu proyecto (o pulsa **New Project**, ponle nombre `mi-periodico`, elige región **West EU (Ireland)** o **Central EU (Frankfurt)**, y dale a crear).
 2. En el menú de la izquierda ve a **SQL Editor** → **New query**.
 3. Abre el archivo `supabase/schema.sql` de este proyecto, copia todo su contenido, pégalo en Supabase y pulsa **Run**.
-   - Si la base de datos ya existía, ejecuta también cada archivo de `supabase/migrations/` (por ejemplo `001_auth_attempts.sql`, el límite de intentos de login) **antes** de desplegar el código que lo usa. Son idempotentes: repetirlos no hace daño.
+   - Si la base de datos ya existía, no ejecutes nada a mano: con la integración de Supabase con GitHub activada, esta aplica los archivos nuevos de `supabase/migrations/` al fusionar en `main`.
 4. Ve a **Project Settings** (rueda abajo a la izquierda) → **API Keys** (o **API**):
    - Copia **Project URL** (`https://xxxx.supabase.co`) → esto es `SUPABASE_URL`.
    - Copia **service_role** (clave secreta) → esto es `SUPABASE_SERVICE_ROLE_KEY`.

@@ -87,7 +87,7 @@ create table if not exists article_feedback (
 
 create index if not exists idx_article_feedback_section on article_feedback (section_slug, created_at desc);
 
--- Likes on articles (#53). Also in supabase/migrations/004_article_likes.sql.
+-- Likes on articles (#53). Also in supabase/migrations/20261203124310_article_likes.sql.
 create table if not exists article_likes (
   article_id text primary key,
   section_slug text not null,
@@ -115,7 +115,7 @@ create index if not exists idx_edition_logs_finished_at on edition_logs (finishe
 
 alter table editions enable row level security;
 alter table articles enable row level security;
--- Watched repos (#59). Also in supabase/migrations/005_tracked_repos.sql.
+-- Watched repos (#59). Also in supabase/migrations/20261203150950_tracked_repos.sql.
 create table if not exists tracked_repos (
   repo_key    text primary key,
   platform    text not null check (platform in ('github', 'forgejo')),
@@ -145,7 +145,7 @@ alter table article_feedback enable row level security;
 alter table article_likes enable row level security;
 alter table edition_logs enable row level security;
 
--- Login throttling (#25). Also in supabase/migrations/001_auth_attempts.sql.
+-- Login throttling (#25). Also in supabase/migrations/20261202234113_auth_attempts.sql.
 create table if not exists public.auth_attempts (
   bucket       text primary key,                 -- 'global' or 'ip:<hmac>'
   window_start timestamptz not null default now(),
@@ -242,7 +242,7 @@ grant execute on function public.auth_attempt_begin(text, integer, interval, int
 grant execute on function public.auth_attempt_refund(text)
   to service_role;
 
--- Privileges (#46). Also in supabase/migrations/003_revoke_anon_privileges.sql.
+-- Privileges (#46). Also in supabase/migrations/20261203104854_revoke_anon_privileges.sql.
 -- The app only uses service_role (server-side), which keeps its grants and bypasses RLS.
 
 -- Existing objects.
