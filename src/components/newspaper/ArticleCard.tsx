@@ -1,4 +1,4 @@
-import { Heart, Play } from "lucide-react";
+import { Bookmark, Heart, Play } from "lucide-react";
 import type { Article } from "@/lib/types";
 import { VerificationBadge } from "../ArticleModal";
 import { MarkButton } from "./MarkButton";
@@ -7,11 +7,13 @@ import { useCoverImage } from "./useCoverImage";
 interface ArticleCardProps {
   article: Article;
   liked: boolean;
+  saved: boolean;
   onOpen: () => void;
   onToggleLike: () => void;
+  onToggleSave: () => void;
 }
 
-export function ArticleCard({ article, liked, onOpen, onToggleLike }: ArticleCardProps) {
+export function ArticleCard({ article, liked, saved, onOpen, onToggleLike, onToggleSave }: ArticleCardProps) {
   const { src, imgProps } = useCoverImage(article);
 
   return (
@@ -79,6 +81,7 @@ export function ArticleCard({ article, liked, onOpen, onToggleLike }: ArticleCar
             {article.youtubeVideos.length > 0 && <Play className="w-3.5 h-3.5" />}
             <span>{article.sourceLinks.length} fuentes</span>
             <MarkButton icon={Heart} label="Me gusta" active={liked} onToggle={onToggleLike} />
+            <MarkButton icon={Bookmark} label="Guardar" active={saved} onToggle={onToggleSave} />
           </div>
         </div>
       </div>

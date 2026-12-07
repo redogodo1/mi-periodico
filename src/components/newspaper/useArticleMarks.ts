@@ -15,6 +15,12 @@ export const LIKE_MARK: ArticleMark = {
   errorMessage: "No se pudo guardar el me gusta.",
 };
 
+export const SAVE_MARK: ArticleMark = {
+  endpoint: "/api/article-save",
+  field: "saved",
+  errorMessage: "No se pudo actualizar las guardadas.",
+};
+
 export function useArticleMarks(
   { endpoint, field, errorMessage }: ArticleMark,
   authenticated: boolean,

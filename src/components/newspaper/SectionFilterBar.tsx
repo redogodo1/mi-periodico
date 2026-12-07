@@ -1,3 +1,4 @@
+import { Bookmark } from "lucide-react";
 import { SECTIONS } from "@/lib/profile";
 
 interface SectionFilterBarProps {
@@ -5,6 +6,8 @@ interface SectionFilterBarProps {
   onSelect: (slug: string) => void;
   totalCount: number;
   sectionCounts: Map<string, number>;
+  savedOnly: boolean;
+  onToggleSavedOnly: () => void;
 }
 
 export function SectionFilterBar({
@@ -12,6 +15,8 @@ export function SectionFilterBar({
   onSelect,
   totalCount,
   sectionCounts,
+  savedOnly,
+  onToggleSavedOnly,
 }: SectionFilterBarProps) {
   return (
       <div
@@ -19,6 +24,20 @@ export function SectionFilterBar({
         style={{ borderColor: "var(--border-color)" }}
       >
         <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            aria-pressed={savedOnly}
+            onClick={onToggleSavedOnly}
+            className="shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition cursor-pointer"
+            style={{
+              borderColor: "var(--accent)",
+              backgroundColor: savedOnly ? "var(--accent)" : "transparent",
+              color: savedOnly ? "var(--on-accent)" : "var(--text-secondary)",
+            }}
+          >
+            <Bookmark className="w-3 h-3" fill={savedOnly ? "currentColor" : "none"} />
+            Guardadas
+          </button>
           <button
             onClick={() => onSelect("all")}
             className="shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer"
