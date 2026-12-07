@@ -4,6 +4,7 @@ import { buildEditorialLearningProfile, type EditorialLearningProfile } from "./
 import { SECTIONS, SEED_TOPIC_LABELS } from "./profile";
 import { inspectAllTrackedRepos, type RepoUpdateReport } from "./repo-monitor";
 import { verifySourcesAndExtractMedia } from "./link-verifier";
+import { publishWaitMs } from "./publish-time";
 import {
   buildArticleMediaFromBundle,
   formatSpainShortDate,
@@ -767,7 +768,12 @@ async function runWithConcurrency<T>(
 
 export async function generateFullEdition(
   slot: EditionSlot = "manual",
-  options: { isQuickManual?: boolean; webDeadline?: boolean; source?: EditionLogEntry["source"] } = {}
+  options: {
+    isQuickManual?: boolean;
+    webDeadline?: boolean;
+    source?: EditionLogEntry["source"];
+    publishNotBefore?: Date;
+  } = {}
 ): Promise<{
   edition: Edition;
   articles: Article[];
@@ -1138,6 +1144,15 @@ export async function generateFullEdition(
     const allArticles = [...repoArticles, ...webArticles]
       .sort((a, b) => b.importance - a.importance)
       .slice(0, 50);
+
+    const waitMs =
+      options.publishNotBefore && allArticles.length
+        ? publishWaitMs(options.publishNotBefore, Date.now())
+        : 0;
+    if (waitMs > 0) {
+      logStep(`Esperando ${Math.ceil(waitMs / 1000)}s hasta la hora de publicación...`);
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
 
     const publishedDate = new Date();
     const actualSpainTime = new Intl.DateTimeFormat("es-ES", {
