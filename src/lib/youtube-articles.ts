@@ -203,9 +203,9 @@ export async function addYouTubeVideos({
       }.
 ${notes ? `Notas de los tramos anteriores:\n${notes}\n` : ""}
 ${
-isLast
-  ? `${editionContext(articles, mutedLabels)}\nDevuelve SOLO ese JSON.`
-  : 'Todavía no escribas el artículo. Devuelve SOLO JSON: {"notes":"hechos, cifras y conclusiones de este tramo"}'
+  isLast
+    ? `${editionContext(articles, mutedLabels)}\nDevuelve SOLO ese JSON.`
+    : 'Todavía no escribas el artículo. Devuelve SOLO JSON: {"notes":"hechos, cifras y conclusiones de este tramo"}'
 }`;
       const seconds = segment.end - segment.start;
       const call = {
