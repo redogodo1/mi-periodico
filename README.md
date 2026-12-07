@@ -79,7 +79,7 @@ En la barra superior aparecen dos indicadores en tiempo real:
 ```mermaid
 flowchart TB
     subgraph Triggers ["Disparadores (con deduplicación por turno)"]
-      CJ["cron-job.org (06:28 / 18:38) -> GitHub API POST"]
+      CJ["cron-job.org (06:15 / 18:25) -> GitHub API POST"]
       GA["GitHub Actions (.github/workflows/daily-editions.yml)"]
       CRON["Auto-catchup en portada / POST /api/generate"]
     end
@@ -115,7 +115,7 @@ flowchart TB
    *«Actualizar edición ahora»*, el auto-catchup y `POST /api/generate` generan una edición completa (1–2 min), con límite preventivo a los `255s`; los lotes dejan de llamar a Gemini a los `240s` y, si se llega, la edición se guarda como parcial. El modo rápido (7 lotes) queda solo en la CLI con `--quick`.
 
 5. **Triple red de seguridad para publicaciones periódicas (06:30 y 18:40 España):**  
-   - **GitHub Actions** ([`.github/workflows/daily-editions.yml`](./.github/workflows/daily-editions.yml)): ventanas amplias (`06–11` mañana y `18–23` tarde en `Europe/Madrid`) + minutos impares para absorber retrasos habituales de la cola gratuita de GitHub, con deduplicación en base de datos para no repetir turno.
+   - **GitHub Actions** ([`.github/workflows/daily-editions.yml`](./.github/workflows/daily-editions.yml)): ventanas amplias (`06–11` mañana y `18–23` tarde en `Europe/Madrid`) para absorber retrasos habituales de la cola gratuita de GitHub. Los disparos llegan 15 minutos antes y la edición se guarda a las `06:30` / `18:40`, con deduplicación en base de datos para no repetir turno.
    - **Disparo externo:** la única vía es `POST /api/generate` con `Authorization: Bearer CRON_SECRET`. Las tareas de `cron-job.org` no la usan: llaman a la API de GitHub (Paso 5).
    - **Auto-catchup en la web:** si entras a la página después de las `06:35` o `18:45` y el turno correspondiente aún no se ha publicado, la web lanza automáticamente la generación pendiente una sola vez.
 
@@ -255,11 +255,11 @@ Los `schedule` gratuitos de GitHub Actions suelen tener retrasos de 1 a 3 horas.
 5. Pulsa **`Generate token`** y copia el token (`github_pat_...`).
 
 #### 5.2. Crear las 2 tareas en `cron-job.org`
-Crea dos tareas (**`06:28`** para que termine sobre las `06:30`, y **`18:38`** para las `18:40`):
+Crea dos tareas (**`06:15`** y **`18:25`**). El workflow genera la edición y espera para publicarla a las `06:30` y `18:40`:
 
 1. Pestaña **`COMÚN`**:
    - **URL:** `https://api.github.com/repos/TU_USUARIO/TU_REPO/actions/workflows/daily-editions.yml/dispatches`
-   - **Programación:** **`Todos los días`** (`06:28` para mañana, `18:38` para tarde).
+   - **Programación:** **`Todos los días`** (`06:15` para mañana, `18:25` para tarde).
 2. Pestaña **`AVANZADO`**:
    - **Requiere autenticación HTTP:** desactivado.
    - **Encabezados** (`+ AÑADIR` 3 veces):
