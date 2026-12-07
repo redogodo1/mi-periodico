@@ -144,7 +144,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         filteredRssFeeds: [
           {
             url: "https://www.xataka.com/feedburner.xml",
-            keywords: ["ia", "gemini", "openai", "claude", "chatgpt", "apple", "iphone", "xiaomi", "samsung", "huawei", "snapdragon", "inteligencia artificial", "llm"],
+            keywords: ["ia", "gemini", "openai", "claude", "chatgpt", "apple", "iphone", "xiaomi", "samsung", "huawei", "snapdragon", "inteligencia artificial", "llm", "anthropic", "robot"],
             sourceLabel: "Xataka",
           },
         ],
