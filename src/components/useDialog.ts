@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
 
+// open dialogs, oldest first; only the last one reacts to the keyboard
+const openDialogs: object[] = [];
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -24,7 +27,11 @@ export function useDialog<T extends HTMLElement>(active: boolean, onClose: () =>
 
     (focusables()[0] ?? dialog)?.focus();
 
+    const self = {};
+    openDialogs.push(self);
+
     const onKey = (e: KeyboardEvent) => {
+      if (openDialogs[openDialogs.length - 1] !== self) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onCloseRef.current();
@@ -54,6 +61,7 @@ export function useDialog<T extends HTMLElement>(active: boolean, onClose: () =>
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
+      openDialogs.splice(openDialogs.indexOf(self), 1);
       document.body.style.overflow = previousOverflow;
       if (opener && document.contains(opener)) opener.focus();
     };
