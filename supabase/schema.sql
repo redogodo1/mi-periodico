@@ -291,7 +291,9 @@ insert into public.youtube_channels (channel_id, name, avatar_url) values
   ('UC0N6ZYT8Q9bdQkGrgl9g9Ug', 'Pinwin', 'https://yt3.ggpht.com/WqPywI5cKnI1wt7qTrO3GPlKKDvqizmpNcc9c_gpEHGNgv6TZlHS3QLDcQA8vbQAy8oZI5Qz6Q=s240-c-k-c0x00ffffff-no-rj'),
   ('UCnxubBCPlg0hHdZw_UehrTw', 'Rincón de Varo - Hardware & PC Gaming', 'https://yt3.ggpht.com/ytc/AIdro_kIs2owMY86gIEVSwzUvDM3XpuzfVAe1K_P3acR9fwlyN6_=s240-c-k-c0x00ffffff-no-rj'),
   ('UCeHLJ4KCTC9GT5afsl9DY7A', 'Jorge Marfil', 'https://yt3.ggpht.com/8ZYvGyC7Si6hjafqAkW91zMpqK8yveqtBXirBSL24T5O5nk8hg_N1qMwXyhhtvKphY6W0kaINQ=s240-c-k-c0x00ffffff-no-rj'),
-  ('UC7XQcDCPNGjNxy9HeFkqMsg', 'Pol Bertran', 'https://yt3.ggpht.com/9qR665_6QZwyQprE_CPsAvz6teqiVBt3HaTyIXniYF1r1zPGYNhfRA9D0tTN5gt_dIpuYi2O=s240-c-k-c0x00ffffff-no-rj')
+  ('UC7XQcDCPNGjNxy9HeFkqMsg', 'Pol Bertran', 'https://yt3.ggpht.com/9qR665_6QZwyQprE_CPsAvz6teqiVBt3HaTyIXniYF1r1zPGYNhfRA9D0tTN5gt_dIpuYi2O=s240-c-k-c0x00ffffff-no-rj'),
+  ('UCXazgXDIYyWH-yXLAkcrFxw', 'elrubiusOMG', 'https://yt3.ggpht.com/ytc/AIdro_ltPeeQY8CUT-owxQBm6QmY9U0XAdT29J9Y97EcwGlW50wT=s240-c-k-c0x00ffffff-no-rj'),
+  ('UCcjIvuxmWlS5IEQ0JdPV4Ng', 'Rubius Z', 'https://yt3.ggpht.com/ytc/AIdro_n0Vd8NnC3LfY79I0ddwZ5N-Dw6NYyk7cQxL3t989gGdQ4=s240-c-k-c0x00ffffff-no-rj')
 on conflict (channel_id) do nothing;
 
 -- Privileges (#46). Also in supabase/migrations/20261203104854_revoke_anon_privileges.sql.
