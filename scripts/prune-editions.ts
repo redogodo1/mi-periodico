@@ -33,7 +33,7 @@ async function main() {
 
   console.log(`[MiPeriódico] Fecha de corte: ${result.cutoffDate} (se conservan ${keepDays} días)`);
   console.log(
-    `[MiPeriódico] ${apply ? "Borradas" : "A borrar (ensayo, usa --apply)"}: ${result.editions.length} ediciones, ${result.articlesDeleted} artículos, ${result.editionLogsDeleted} registros de edición`
+    `[MiPeriódico] ${apply ? "Borradas" : "A borrar (ensayo, usa --apply)"}: ${result.editions.length} ediciones, ${result.articlesDeleted} artículos, ${result.editionLogsDeleted} registros de edición, ${result.seenVideosDeleted} vídeos procesados`
   );
   for (const e of result.editions) console.log(`  ${e.editionDate}/${e.slot}`);
 

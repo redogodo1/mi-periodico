@@ -66,12 +66,21 @@ export const SECTIONS: SectionDefinition[] = [
   },
   {
     slug: "creadores-entretenimiento",
-    name: "Creadores, Anime y Cine",
+    name: "Anime, Cine y Series",
     shortName: "Cine & Anime",
     icon: "Clapperboard",
-    description: "YouTubers/streamers seguidos, animes y sagas de cine y series.",
+    description: "Animes y sagas de cine y series.",
     editorialFocus:
-      "Novedades importantes (no relleno) de: Rubius, Vegetta777, Willyrex, DaniRep, Veritasium en español, Mrwhosetheboss, EverythingProfessor, Mark Rober, RickyEdit, Ibai, QuantumFracture, Marques Brownlee, Zach's Tech Turf, Linus Tech Tips, Nate Gentile, TechSource, Date un Vlog, Let's Game It Out, WhistlinDiesel, Vicesat, Dubidubi, Gordofriki, IlloJuan, Pinwinsillo, Rincón de Varo, Jorge Marfil, Pol Bertrán. Animes: Haikyuu!!, My Hero Academia, Hunter x Hunter, Gachiakuta, One Punch Man, Attack on Titan, Vinland Saga. Cine/Series: Spider-Man, Interstellar, Oppenheimer, Project Hail Mary, MCU, Harry Potter, Hawkeye, Cómo vender drogas online (a toda pastilla), Clarence, Gumball, Doraemon.",
+      "Novedades importantes (no relleno) de: Animes: Haikyuu!!, My Hero Academia, Hunter x Hunter, Gachiakuta, One Punch Man, Attack on Titan, Vinland Saga. Cine/Series: Spider-Man, Interstellar, Oppenheimer, Project Hail Mary, MCU, Harry Potter, Hawkeye, Cómo vender drogas online (a toda pastilla), Clarence, Gumball, Doraemon.",
+  },
+  {
+    slug: "youtube",
+    name: "YouTube",
+    shortName: "YouTube",
+    icon: "MonitorPlay",
+    description: "Vídeos recientes de los canales que sigues.",
+    editorialFocus: "Resumen de los vídeos de los canales seguidos que no son una noticia.",
+    source: "youtube",
   },
   {
     slug: "politica",
@@ -160,7 +169,6 @@ const DEFAULT_TOPIC_SEEDS: Array<Omit<TopicPreference, "id" | "updatedAt">> = [
   { label: "Voleibol Zaragoza y FAVB", sectionSlug: "voleibol", status: "active", priority: "high", note: "" },
   { label: "Animes (Haikyuu!!, MHA, HxH, Gachiakuta, OPM, AoT, Vinland Saga)", sectionSlug: "creadores-entretenimiento", status: "active", priority: "normal", note: "" },
   { label: "Cine y Series (Spider-Man, MCU, Project Hail Mary, Harry Potter, Interstellar...)", sectionSlug: "creadores-entretenimiento", status: "active", priority: "normal", note: "" },
-  { label: "YouTubers y Streamers seguidos", sectionSlug: "creadores-entretenimiento", status: "active", priority: "normal", note: "" },
   { label: "Política España (dosis breve: SALF, VOX, PP)", sectionSlug: "politica", status: "active", priority: "low", note: "Poca cantidad; solo lo más relevante." },
 ];
 

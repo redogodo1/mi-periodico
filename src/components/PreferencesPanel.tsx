@@ -6,6 +6,8 @@ import { SECTIONS } from "@/lib/profile";
 import { apiFetch } from "@/lib/client-fetch";
 import { ACCENTS, type AccentId } from "@/lib/theme";
 import { useDialog } from "./useDialog";
+import { DeleteButton } from "./DeleteButton";
+import { YouTubeChannels } from "./YouTubeChannels";
 import type { TopicPreference, TrackedRepoConfig, UserFeedbackEntry } from "@/lib/types";
 
 interface PreferencesResponse {
@@ -20,28 +22,6 @@ interface ReposResponse {
 
 interface SurveyProfileResponse {
   profile?: { totalRatings?: number; humanSummaryLines?: string[] };
-}
-
-function DeleteButton({
-  label,
-  className,
-  onClick,
-}: {
-  label: string;
-  className: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className={`absolute rounded-full p-0.5 cursor-pointer inline-flex items-center justify-center transition-opacity pointer-fine:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 any-pointer-coarse:opacity-100 any-pointer-coarse:size-11 ${className}`}
-      style={{ color: "var(--text-muted)" }}
-    >
-      <X className="w-3.5 h-3.5" />
-    </button>
-  );
 }
 
 export function PreferencesPanel({
@@ -416,6 +396,8 @@ export function PreferencesPanel({
             ))}
           </div>
         </div>
+
+        <YouTubeChannels />
 
         {/* Learned from Article Surveys */}
         {learnedLines.length > 0 && (

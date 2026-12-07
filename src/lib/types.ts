@@ -15,6 +15,20 @@ export interface YouTubeVideo {
   url: string;
 }
 
+export interface YouTubeChannel {
+  channelId: string;
+  name: string;
+  avatarUrl: string;
+  status: "active" | "muted";
+}
+
+export interface SeenVideo {
+  videoId: string;
+  channelId: string;
+  outcome: "article" | "merged" | "skipped" | "description";
+  secondsProcessed: number;
+}
+
 export interface SourceLink {
   title: string;
   url: string;
@@ -130,4 +144,6 @@ export interface SectionDefinition {
   icon: string;
   description: string;
   editorialFocus: string;
+  /** Filled from the followed channels instead of the news search. */
+  source?: "youtube";
 }

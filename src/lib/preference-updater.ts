@@ -12,6 +12,9 @@ const PRIORITIES = ["must_track", "high", "normal", "low"] as const;
 const MUTE_PHRASES = /no me interesa(?:n)?|deja(?:r)? de|quita(?:r)?|silencia(?:r)?|(?:me )?aburre(?:n)?/gi;
 const ACTIVATE_PHRASES = /a[ñn]ade|a[ñn]adir|agrega(?:r)?|sigue|seguir|quiero (?:m[aá]s )?(?:noticias )?(?:de|sobre)?|me interesa(?:n)?|m[aá]s (?:de|sobre)/gi;
 
+// The YouTube section follows the channel list, not topics.
+const TOPIC_SECTIONS = SECTIONS.filter((s) => s.source !== "youtube");
+
 // Preference edits are rare and interactive: they share one limiter per server process.
 const limiter = new GeminiRpmLimiter(11, 62000);
 
@@ -55,7 +58,7 @@ export async function applyUserPreferenceInstruction(userMessage: string): Promi
   if (apiKey) {
     try {
       const ai = new GoogleGenAI({ apiKey });
-      const sectionList = SECTIONS.map((s) => `${s.slug}: ${s.name}`).join("\n");
+      const sectionList = TOPIC_SECTIONS.map((s) => `${s.slug}: ${s.name}`).join("\n");
       const currentTopics = existing
         .map((t) => `- ${t.label} [${t.sectionSlug}] (${t.status})`)
         .join("\n");
@@ -104,7 +107,7 @@ Si coincide con un tema existente, reutiliza exactamente su label para actualiza
       if (changes.length > 0) {
         const applied: string[] = [];
         for (const ch of changes) {
-          const validSection = SECTIONS.some((s) => s.slug === ch.sectionSlug)
+          const validSection = TOPIC_SECTIONS.some((s) => s.slug === ch.sectionSlug)
             ? ch.sectionSlug
             : "ia-moviles";
           await upsertTopicPreference({

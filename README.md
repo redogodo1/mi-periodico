@@ -56,7 +56,8 @@ En la barra superior aparecen dos indicadores en tiempo real:
 | **Espacio / Motor** | NASA, SpaceX, telescopios y divulgación (Pol Bertrán, QuantumFracture), además de coches eléctricos e hiperdeportivos. |
 | **Bolsa Explicada** | Evolución de IBEX 35, Nasdaq, NVIDIA, AMD, TSMC y Apple con variaciones reales explicadas en lenguaje claro sin jerga financiera. |
 | **Voleibol** | Federación Aragonesa de Voleibol (`favb.es`), competiciones de Zaragoza/Aragón y grandes citas nacionales. |
-| **Cine & Anime** | Creadores tech/gaming seleccionados, animes (*Haikyuu!!*, *MHA*, *HxH*, *Gachiakuta*, *OPM*, *AoT*, *Vinland Saga*) y cine/series (*Spider-Man*, *MCU*, *Project Hail Mary*, *Interstellar*, *Harry Potter*). |
+| **Cine & Anime** | Animes (*Haikyuu!!*, *MHA*, *HxH*, *Gachiakuta*, *OPM*, *AoT*, *Vinland Saga*) y cine/series (*Spider-Man*, *MCU*, *Project Hail Mary*, *Interstellar*, *Harry Potter*). |
+| **YouTube** | Vídeos de las últimas 36 h de los canales que sigues (se gestionan en "Preferencias"), vistos por Gemini. Los que son noticia van a su sección o se añaden al artículo que ya la cuenta. |
 | **Política (Dosis Breve)** | Máximo 1 noticia breve y contrastada si hay actualidad relevante en España (SALF, VOX, PP). |
 
 ### Repositorios bajo vigilancia directa
@@ -187,6 +188,7 @@ SUPABASE_URL=https://tuproyecto.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=tu_service_role_key_de_supabase
 APP_PIN=una_frase_de_al_menos_6_caracteres
 CRON_SECRET=una_cadena_larga_aleatoria
+YOUTUBE_API_KEY=clave_de_YouTube_Data_API_v3
 ```
 
 > **Cuidado con `SUPABASE_URL`:** pon solo la raíz `https://tuproyecto.supabase.co` (**sin** `/rest/v1/`).  
@@ -208,7 +210,7 @@ npm run generate -- manual --quick
 2. Pega todo el contenido de [`supabase/schema.sql`](./supabase/schema.sql).
 3. Pulsa el botón verde **`Run` (`Ctrl + Enter`)** hasta que abajo ponga `Success. No rows returned`.
 
-Tablas incluidas: `editions`, `articles`, `topic_preferences`, `repo_checkpoints`, `user_feedback_log`, `article_feedback`, `article_likes`, `edition_logs` y `auth_attempts`.
+Tablas incluidas: `editions`, `articles`, `topic_preferences`, `repo_checkpoints`, `user_feedback_log`, `article_feedback`, `article_likes`, `edition_logs`, `auth_attempts`, `youtube_channels` y `youtube_seen_videos`.
 
 ---
 
@@ -227,6 +229,7 @@ En tu repo de GitHub → **Settings → Secrets and variables → Actions → Ne
 - `GEMINI_API_KEY`
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
+- `YOUTUBE_API_KEY`
 
 ---
 
@@ -237,6 +240,7 @@ En tu repo de GitHub → **Settings → Secrets and variables → Actions → Ne
    - `GEMINI_API_KEY`
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
+   - `YOUTUBE_API_KEY`
    - `APP_PIN` *(obligatoria en producción, 6 caracteres o más, mejor letras y cifras: candado al entrar con cookie HMAC de 30 días)*
    - `CRON_SECRET` *(obligatoria en producción, 32 bytes o más: firma cookies y protege `/api/generate`)*
 3. Pulsa **Save** y haz **Deploy** (o **Deployments → ... → Redeploy** si añades variables después).
@@ -297,7 +301,7 @@ Si rotas `CRON_SECRET`, cámbialo también en estas dos tareas.
 
 - **Secciones y gustos base:** edita `SECTIONS` y `getDefaultTopicPreferences()` en [`src/lib/profile.ts`](./src/lib/profile.ts) y empareja cada `slug` en `SECTION_SEARCH_PLANS` dentro de [`src/lib/news-generator.ts`](./src/lib/news-generator.ts).
 - **Repositorios vigilados:** pega el enlace del repositorio en "Preferencias" (soporta GitHub y Forgejo). Se guardan en la tabla `tracked_repos`.
-- **Canales de YouTube favoritos:** es 100% posible añadir seguimiento de canales de YouTube mediante su RSS oficial gratuito (`https://www.youtube.com/feeds/videos.xml?channel_id=...`) + extracción de transcripciones o análisis directo en Gemini; tienes los detalles técnicos y el patrón en [`AGENTS.md`](./AGENTS.md).
+- **Canales de YouTube:** añádelos en "Preferencias" con su `@handle`, URL o ID. Requiere `YOUTUBE_API_KEY` (YouTube Data API v3, cuota gratuita).
 - **Contadores en vivo y logs:** añade burbujas en cabecera siguiendo el patrón de `src/app/api/anyps5` y `src/app/api/portwatch` (helper en `repo-monitor.ts` + ruta API + fetch en `NewspaperApp.tsx`), y consulta cualquier fallo desde el botón **`Logs`** de la app.
 
 ---
@@ -310,7 +314,7 @@ Si haces una copia del proyecto para otra persona, ábrela en tu editor o agente
 Lee AGENTS.md y README.md. Quiero personalizar este periódico digital para mí:
 1. Cambia SECTIONS, getDefaultTopicPreferences y SECTION_SEARCH_PLANS para cubrir estos temas: [tus temas, idiomas, RSS favoritos y nivel técnico].
 2. Añade estos repositorios a DEFAULT_TRACKED_REPOS y a `supabase/schema.sql`: [owner/repo o ninguno].
-3. Añade seguimiento de mis canales de YouTube favoritos mediante su RSS + transcripción (con fallback a descripción si YouTube bloquea la IP): [URLs o channel_id].
+3. Sustituye los canales sembrados en `youtube_channels` (`supabase/schema.sql`) por los míos: [URLs o channel_id].
 4. Ajusta mis horarios a [HH:MM] y [HH:MM] en zona [Europe/Madrid].
 5. Verifica que `npx tsc --noEmit` y `npm run build` pasen sin errores.
 ```

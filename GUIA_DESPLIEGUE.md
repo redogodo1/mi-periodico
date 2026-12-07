@@ -12,10 +12,11 @@
 ## Paso 2: Subir el código a GitHub
 1. En [github.com](https://github.com/), crea un repositorio nuevo **privado** llamado `mi-periodico`.
 2. Sube los archivos de esta carpeta al repositorio.
-3. Dentro de tu repositorio en GitHub ve a **Settings** → **Secrets and variables** → **Actions** → **New repository secret** y añade estos 3 secretos:
+3. Dentro de tu repositorio en GitHub ve a **Settings** → **Secrets and variables** → **Actions** → **New repository secret** y añade estos 4 secretos:
    - `GEMINI_API_KEY` → tu clave de Google AI Studio
    - `SUPABASE_URL` → tu Project URL de Supabase
    - `SUPABASE_SERVICE_ROLE_KEY` → tu clave `service_role` de Supabase
+   - `YOUTUBE_API_KEY` → clave de YouTube Data API v3 (Google Cloud, gratuita)
 4. *(Opcional)* Para probar ya el reloj automático, ve a la pestaña **Actions** → **Ediciones Diarias** → **Run workflow**.
 
 ## Paso 3: Publicar la web en Vercel (para leerla en el móvil)
@@ -25,6 +26,7 @@
    - `GEMINI_API_KEY` = tu clave de IA
    - `SUPABASE_URL` = tu URL de Supabase
    - `SUPABASE_SERVICE_ROLE_KEY` = tu clave `service_role` de Supabase
+   - `YOUTUBE_API_KEY` = la misma clave de YouTube
    - `APP_PIN` = una frase de acceso de 6 caracteres o más (ej. `k7m2qa`) para que solo tú puedas entrar. Mezcla letras y cifras: 6 cifras solas son 1 millón de combinaciones, y 6 letras y cifras, más de 2000 millones
    - `CRON_SECRET` = una cadena aleatoria de 32 bytes o más (`openssl rand -hex 32`). Firma la cookie de sesión y protege `/api/generate`. Sin ella, la web no deja entrar a nadie
 4. Pulsa **Deploy**. En ~1 minuto tendrás tu enlace `https://mi-periodico-xxx.vercel.app`.
