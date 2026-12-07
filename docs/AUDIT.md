@@ -9,7 +9,7 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 ## Prioridad alta
 
 ### A1. Las ediciones rápidas pierden secciones al azar
-- **Qué pasa.** En modo rápido (botón web, auto-catch-up, `/api/cron`) caben 7 lotes. Uno es para repos, así que solo entran 6 de las 9 secciones. Las secciones se eligen en el orden en que termina su búsqueda, no por peso.
+- **Qué pasa.** En modo rápido (entonces botón web, auto-catch-up y `/api/cron`; desde #76 solo la CLI con `--quick`) caben 7 lotes. Uno es para repos, así que solo entran 6 de las 9 secciones. Las secciones se eligen en el orden en que termina su búsqueda, no por peso.
 - **Evidencia.** `src/lib/news-generator.ts` (ronda de reparto cerca de la línea 1050; el orden sale de `gatheredBySection`). Las dos ediciones rápidas del 2026-12-01 no tienen `videojuegos` (peso 7, el más alto) y sí tienen `politica` (peso 1).
 - **Arreglo.** Ordenar los lotes por `baseWeight × weightMultiplier` antes del reparto. Unas 10 líneas, sin llamadas extra a Gemini.
 
@@ -64,7 +64,7 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
   - Arreglo: un `ci.yml` en `pull_request` que ejecute `npm ci`, `tsc --noEmit` y `build`. Después, un ruleset en `main` que exija PR y ese check; es gratis en repos públicos. Instalar ESLint con `eslint-config-next`, o quitar el script.
 - **M3. Los fallbacks ocultan errores reales.** `saveArticleFeedback`, `addFeedbackLog` y `saveEditionLog` (`storage.ts`) caen a `user_feedback_log` ante cualquier error, no solo cuando falta la tabla, y devuelven éxito. Una valoración puede perderse en silencio. Si faltan las variables de Supabase en Vercel, la app usa `data/local-store.json`: las lecturas salen vacías sin error y la escritura falla al final, después de gastar las llamadas a Gemini.
   - Arreglo: quitar los fallbacks, ya que las 7 tablas existen, y fallar al arrancar si faltan las variables en producción.
-- **M4. (Resuelto) Cosas que se presentaban como límites de Vercel pero eran decisiones del código.** El README y el AGENTS.md antiguo decían que Vercel corta a los 60 s. Con fluid compute, Hobby permite hasta 300 s. El mantenedor confirmó que fluid compute está activo y `maxDuration` de `/api/generate` pasó a 300, con los topes de tiempo del modo rápido subidos a la vez (Gemini 240 s, preventivo 255 s). No hay `vercel.json`.
+- **M4. (Resuelto) Cosas que se presentaban como límites de Vercel pero eran decisiones del código.** El README y el AGENTS.md antiguo decían que Vercel corta a los 60 s. Con fluid compute, Hobby permite hasta 300 s. El mantenedor confirmó que fluid compute está activo y `maxDuration` de `/api/generate` pasó a 300, con los topes de tiempo del modo rápido subidos a la vez (Gemini 240 s, preventivo 255 s). No hay `vercel.json`. Desde #76 la web usa el modo completo con esos mismos topes.
 - **M5. (Resuelto) El repo en modo rápido ignoraba los límites del modo rápido.** `buildRepoArticlesBatch` usaba 26 s y 3 intentos. Ahora usa 18 s y 2 intentos en modo rápido, y tanto el repo como los lotes de sección reciben la misma fecha límite absoluta (240 s desde el inicio), que también corta la espera del limitador. El trabajo omitido marca la edición como `partial`.
 - **M6. El auto-catch-up se dispara al meter el PIN.** `NewspaperApp.tsx` marca la sesión como autenticada antes de cargar las ediciones, y el efecto ve una lista vacía. Si solo hay una edición `manual`, genera otra completa. Arreglo: esperar a `loadEdition()`.
 - **M7. La UI muestra éxito cuando falla.** `PreferencesPanel` no mira `res.ok` y enseña "Preferencias actualizadas" incluso con un 401. `loadEdition` hace `res.json()` sobre una página de error. Arreglo: un helper de `fetch` que trate el 401 como cierre de sesión.
@@ -111,8 +111,8 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 
 ### Coste en Gemini
 - **Por edición.** Una edición completa hace unas 15 llamadas y una rápida unas 7,5.
-- **Por diario y día.** Con 2 ediciones y 3 refrescos son unas 52–54 llamadas, unas 70 si se cuenta un 30 % de reintentos.
-- **Margen.** Si el límite diario fuese 500 (sin verificar, mírese en el panel de AI Studio), 5 diarios usarían entre el 54 % y el 70 %.
+- **Por diario y día.** Con 2 ediciones y 3 refrescos, todos completos desde #76, son unas 75 llamadas, unas 98 si se cuenta un 30 % de reintentos.
+- **Margen.** Si el límite diario fuese 500 (sin verificar, mírese en el panel de AI Studio), 5 diarios usarían entre el 75 % y el 98 %.
 - **Lo que limita.** El riesgo real son las peticiones por minuto: dos generaciones simultáneas ya superan el límite.
 
 ### Orden de migración

@@ -309,10 +309,10 @@ function parseJsonLoose<T>(rawText: string | null | undefined): T | null {
 
 const MIN_GEMINI_WINDOW_MS = 6000;
 
-// Quick mode runs under maxDuration 300 (src/app/api/generate/route.ts). The Gemini deadline leaves
-// room for the ~13 s repo link verification plus the save; the soft deadline stops new batches.
-const QUICK_GEMINI_DEADLINE_MS = 240_000;
-const QUICK_SOFT_DEADLINE_MS = 255_000;
+// The web route runs under maxDuration 300 (src/app/api/generate/route.ts); --quick uses the same limits.
+// The Gemini deadline leaves room for the ~13 s repo link verification plus the save; the soft deadline stops new batches.
+const WEB_GEMINI_DEADLINE_MS = 240_000;
+const WEB_SOFT_DEADLINE_MS = 255_000;
 
 async function generateJsonWithGemini<T>(
   ai: GoogleGenAI,
@@ -767,7 +767,7 @@ async function runWithConcurrency<T>(
 
 export async function generateFullEdition(
   slot: EditionSlot = "manual",
-  options: { isQuickManual?: boolean; source?: EditionLogEntry["source"] } = {}
+  options: { isQuickManual?: boolean; webDeadline?: boolean; source?: EditionLogEntry["source"] } = {}
 ): Promise<{
   edition: Edition;
   articles: Article[];
@@ -793,8 +793,9 @@ export async function generateFullEdition(
 
     const ai = new GoogleGenAI({ apiKey });
     const limiter = new GeminiRpmLimiter(11, 62000);
-    const softDeadlineMs = options.isQuickManual ? runStartedMs + QUICK_SOFT_DEADLINE_MS : undefined;
-    const geminiDeadlineMs = options.isQuickManual ? runStartedMs + QUICK_GEMINI_DEADLINE_MS : undefined;
+    const hasDeadline = options.isQuickManual || options.webDeadline;
+    const softDeadlineMs = hasDeadline ? runStartedMs + WEB_SOFT_DEADLINE_MS : undefined;
+    const geminiDeadlineMs = hasDeadline ? runStartedMs + WEB_GEMINI_DEADLINE_MS : undefined;
     const now = new Date();
     const spainDate = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Europe/Madrid",
@@ -809,7 +810,7 @@ export async function generateFullEdition(
     }).format(now);
 
     logStep(
-      `Inicio generación (${slot}, modo=${options.isQuickManual ? "rápido-web" : "completo"}, origen=${logSource})`
+      `Inicio generación (${slot}, modo=${options.isQuickManual ? "rápido" : options.webDeadline ? "completo-web" : "completo"}, origen=${logSource})`
     );
 
     const [prefs, checkpoints, recentEditions, feedbackLog, surveyFeedbacks, recentLikes, recentArticleCounts, recentUrls] = await Promise.all([
@@ -1055,7 +1056,7 @@ export async function generateFullEdition(
           deadlineMs: geminiDeadlineMs,
           onDeadline: (skippedChunks) => {
             hitRepoDeadline = true;
-            logStep(`Aviso: ${skippedChunks} trozo(s) de repos sin redactar por límite de tiempo (${QUICK_GEMINI_DEADLINE_MS / 1000}s).`);
+            logStep(`Aviso: ${skippedChunks} trozo(s) de repos sin redactar por límite de tiempo (${WEB_GEMINI_DEADLINE_MS / 1000}s).`);
           },
         })
       );
@@ -1128,7 +1129,7 @@ export async function generateFullEdition(
       }
     );
     if (hitSoftDeadline) {
-      logStep(`Aviso: límite preventivo de tiempo (${QUICK_SOFT_DEADLINE_MS / 1000}s) alcanzado en modo web; guardando lotes completados.`);
+      logStep(`Aviso: límite preventivo de tiempo (${WEB_SOFT_DEADLINE_MS / 1000}s) alcanzado en modo web; guardando lotes completados.`);
     }
 
     const allDrafted = nestedResults.filter(Array.isArray).flat();
@@ -1202,7 +1203,7 @@ export async function generateFullEdition(
       webArticles: webArticles.length,
       steps,
       errorMessage: hitSoftDeadline || hitRepoDeadline || hitSectionDeadline
-        ? "Guardada parcialmente antes del límite de tiempo del modo rápido" : null,
+        ? "Guardada parcialmente antes del límite de tiempo web" : null,
     }).catch((logErr) => console.warn("Error guardando log de edición:", logErr));
 
     return {
