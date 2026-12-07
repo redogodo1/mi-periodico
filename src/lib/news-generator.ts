@@ -112,7 +112,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         maxCandidates: 9,
       },
       {
-        q: "PC gaming performance patch DLSS FSR Minecraft Sodium Zelda",
+        q: "PC gaming performance patch Minecraft Sodium Zelda",
         mkt: "en-US",
         extraRssUrls: ["https://www.dsogaming.com/feed/"],
         maxAgeDays: 5,
@@ -144,7 +144,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         filteredRssFeeds: [
           {
             url: "https://www.xataka.com/feedburner.xml",
-            keywords: ["ia", "gemini", "openai", "claude", "chatgpt", "apple", "iphone", "xiaomi", "samsung", "huawei", "snapdragon", "modelo"],
+            keywords: ["ia", "gemini", "openai", "claude", "chatgpt", "apple", "iphone", "xiaomi", "samsung", "huawei", "snapdragon", "inteligencia artificial", "llm"],
             sourceLabel: "Xataka",
           },
         ],
@@ -173,7 +173,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         filteredRssFeeds: [
           {
             url: "https://www.motorpasion.com/feedburner.xml",
-            keywords: ["eléctrico", "electrico", "hiperdeportivo", "superdeportivo", "ferrari", "porsche", "lamborghini", "bugatti", "rimac", "koenigsegg", "tesla", "batería", "bateria", "cv"],
+            keywords: ["eléctrico", "electrico", "eléctrica", "electrica", "hiperdeportivo", "superdeportivo", "ferrari", "porsche", "lamborghini", "bugatti", "rimac", "koenigsegg", "tesla", "batería", "bateria", "cv"],
             sourceLabel: "Motorpasión",
           },
         ],

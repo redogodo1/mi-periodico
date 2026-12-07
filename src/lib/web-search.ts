@@ -241,6 +241,16 @@ export function looksOfficialUrl(url: string): boolean {
   );
 }
 
+/**
+ * Matches whole words (plus a plural ending), so "ia" does not match "Suecia".
+ * Digits count as a boundary: "cv" matches "300CV".
+ */
+function keywordMatcher(keywords: string[]): (text: string) => boolean {
+  const words = keywords.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const re = new RegExp(`(?<!\\p{L})(?:${words})(?:s|es)?(?!\\p{L})`, "iu");
+  return (text) => re.test(text);
+}
+
 export async function gatherVerifiedNewsForQuery(
   query: string,
   options: {
@@ -264,11 +274,8 @@ export async function gatherVerifiedNewsForQuery(
     Promise.all(
       (options.filteredRssFeeds ?? []).map(async (f) => {
         const items = await fetchRssFeed(f.url, f.sourceLabel ?? "Medio especializado");
-        const kws = f.keywords.map((k) => k.toLowerCase());
-        return items.filter((item) => {
-          const hay = `${item.title} ${item.description}`.toLowerCase();
-          return kws.some((kw) => hay.includes(kw));
-        });
+        const matches = keywordMatcher(f.keywords);
+        return items.filter((item) => matches(`${item.title} ${item.description}`));
       })
     ),
     options.includeYouTube
