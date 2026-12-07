@@ -1,5 +1,5 @@
 import type { ThemeMode } from "@/lib/types";
-import { ExternalLink, Moon, ScrollText, SlidersHorizontal, Sun, Terminal } from "lucide-react";
+import { ExternalLink, Moon, ScrollText, Search, SlidersHorizontal, Sun, Terminal } from "lucide-react";
 import { SectionFilterBar } from "./SectionFilterBar";
 
 interface HeaderProps {
@@ -8,6 +8,7 @@ interface HeaderProps {
   portwatchPercent: number | null;
   portwatchLeader: string | null;
   anyps5Percent: number | null;
+  onOpenSearch: () => void;
   onOpenLogs: () => void;
   onOpenPrefs: () => void;
   selectedSection: string;
@@ -24,6 +25,7 @@ export function Header({
   portwatchPercent,
   portwatchLeader,
   anyps5Percent,
+  onOpenSearch,
   onOpenLogs,
   onOpenPrefs,
   selectedSection,
@@ -59,7 +61,7 @@ export function Header({
           </div>
         </div>
 
-        {/* Right Controls: PortWatch VI + AnyPS5 Bubbles + Theme Switcher + Logs + Preferences */}
+        {/* Right Controls: PortWatch VI + AnyPS5 Bubbles + Theme Switcher + Search + Logs + Preferences */}
         <div className="flex items-center gap-2 flex-wrap justify-end">
           {/* PortWatch VI Live Progress Bubble */}
           <a
@@ -152,6 +154,20 @@ export function Header({
               <span className="hidden md:inline">Oscuro</span>
             </button>
           </div>
+
+          {/* Search Button */}
+          <button
+            onClick={onOpenSearch}
+            className="inline-flex items-center rounded-full border p-2 transition hover:opacity-85 cursor-pointer"
+            style={{
+              backgroundColor: "var(--bg-subtle)",
+              borderColor: "var(--border-color)",
+            }}
+            title="Buscar noticias (/)"
+            aria-label="Buscar noticias"
+          >
+            <Search className="w-3.5 h-3.5" style={{ color: "var(--accent)" }} />
+          </button>
 
           {/* Logs Button */}
           <button
