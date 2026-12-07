@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/client-fetch";
 import { ACCENTS, type AccentId } from "@/lib/theme";
 import { useDialog } from "./useDialog";
 import { DeleteButton } from "./DeleteButton";
+import { YouTubeChannels } from "./YouTubeChannels";
 import type { TopicPreference, TrackedRepoConfig, UserFeedbackEntry } from "@/lib/types";
 
 interface PreferencesResponse {
@@ -395,6 +396,8 @@ export function PreferencesPanel({
             ))}
           </div>
         </div>
+
+        <YouTubeChannels />
 
         {/* Learned from Article Surveys */}
         {learnedLines.length > 0 && (

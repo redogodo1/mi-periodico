@@ -15,6 +15,13 @@ export interface YouTubeVideo {
   url: string;
 }
 
+export interface YouTubeChannel {
+  channelId: string;
+  name: string;
+  avatarUrl: string;
+  status: "active" | "muted";
+}
+
 export interface SourceLink {
   title: string;
   url: string;

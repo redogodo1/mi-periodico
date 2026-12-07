@@ -14,6 +14,7 @@ import type {
   TopicPreference,
   TrackedRepoConfig,
   UserFeedbackEntry,
+  YouTubeChannel,
 } from "./types";
 
 export class EditionSlotTakenError extends Error {
@@ -154,6 +155,7 @@ interface LocalStore {
   articleFeedback: ArticleSurveyFeedback[];
   articleLikes: ArticleLikeEntry[];
   editionLogs: EditionLogEntry[];
+  youtubeChannels: YouTubeChannel[];
   authAttempts: Record<string, AuthAttemptEntry>;
 }
 
@@ -213,6 +215,7 @@ function readLocalStore(): LocalStore {
         articleFeedback: parsed.articleFeedback ?? [],
         articleLikes: parsed.articleLikes ?? [],
         editionLogs: parsed.editionLogs ?? [],
+        youtubeChannels: parsed.youtubeChannels ?? [],
         authAttempts: parsed.authAttempts ?? {},
       };
     }
@@ -228,6 +231,7 @@ function readLocalStore(): LocalStore {
     articleFeedback: [],
     articleLikes: [],
     editionLogs: [],
+    youtubeChannels: [],
     authAttempts: {},
   };
 }
@@ -1146,6 +1150,65 @@ export async function pruneOldEditions({
   }
 
   return { cutoffDate, editions, articlesDeleted, editionLogsDeleted, dryRun };
+}
+
+export async function listYouTubeChannels(): Promise<YouTubeChannel[]> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return [...readLocalStore().youtubeChannels].sort((a, b) => a.name.localeCompare(b.name, "es"));
+  }
+  const { data, error } = await sb.from("youtube_channels").select("*");
+  if (error || !Array.isArray(data)) throw new Error(`listYouTubeChannels: ${error?.message ?? "sin datos"}`);
+  return data
+    .map((row) => ({
+      channelId: String(row.channel_id),
+      name: String(row.name),
+      avatarUrl: String(row.avatar_url ?? ""),
+      status: row.status as YouTubeChannel["status"],
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
+/** Returns false when the channel is already followed. */
+export async function addYouTubeChannel(channel: Omit<YouTubeChannel, "status">): Promise<boolean> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    if (store.youtubeChannels.some((c) => c.channelId === channel.channelId)) return false;
+    store.youtubeChannels.push({ ...channel, status: "active" });
+    writeLocalStore(store);
+    return true;
+  }
+  const { error } = await sb
+    .from("youtube_channels")
+    .insert({ channel_id: channel.channelId, name: channel.name, avatar_url: channel.avatarUrl });
+  if (error?.code === "23505") return false;
+  if (error) throw new Error(`addYouTubeChannel: ${error.message}`);
+  return true;
+}
+
+export async function setYouTubeChannelStatus(channelId: string, status: YouTubeChannel["status"]): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    store.youtubeChannels = store.youtubeChannels.map((c) => (c.channelId === channelId ? { ...c, status } : c));
+    writeLocalStore(store);
+    return;
+  }
+  const { error } = await sb.from("youtube_channels").update({ status }).eq("channel_id", channelId);
+  if (error) throw new Error(`setYouTubeChannelStatus: ${error.message}`);
+}
+
+export async function removeYouTubeChannel(channelId: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    store.youtubeChannels = store.youtubeChannels.filter((c) => c.channelId !== channelId);
+    writeLocalStore(store);
+    return;
+  }
+  const { error } = await sb.from("youtube_channels").delete().eq("channel_id", channelId);
+  if (error) throw new Error(`removeYouTubeChannel: ${error.message}`);
 }
 
 export async function countArticleFeedback(): Promise<number> {
