@@ -218,7 +218,7 @@ Agreed direction:
 ### B. Change the YouTube summaries
 1. Channels live in `youtube_channels`; readers add, mute and delete them in "Preferencias". Nothing in code lists them.
 2. Candidates are the Atom-feed videos of the last 36 h that are not in `youtube_seen_videos`, without Shorts, live streams or scheduled premieres, oldest first.
-3. Gemini watches each video through `fileData` at low media resolution (about 100 tokens per second). `<media:description>` is the fallback, and also the path for every video when `YOUTUBE_API_KEY` or `videos.list` fails.
+3. Gemini watches each video through `fileData` at low media resolution (about 100 tokens per second). `<media:description>` is the fallback for a video Gemini cannot answer about. Without `YOUTUBE_API_KEY`, or when `videos.list` fails, the whole phase is skipped and nothing is recorded.
 4. Count any new call against the quota (invariant 3a).
 
 ### C. Change the publication schedule

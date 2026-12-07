@@ -126,6 +126,8 @@ export async function addYouTubeVideos({
   const seen: SeenVideo[] = [];
   const channels = (await listYouTubeChannels()).filter((c) => c.status === "active");
   if (!channels.length) return { articles, seen, summary: null };
+  const skip = (reason: string) => ({ articles, seen, summary: `YouTube: fase omitida (${reason})` });
+  if (!process.env.YOUTUBE_API_KEY) return skip("falta YOUTUBE_API_KEY");
 
   const now = new Date();
   let failedFeeds = 0;
@@ -148,13 +150,13 @@ export async function addYouTubeVideos({
     .filter((v) => !known.has(v.videoId))
     .sort((a, b) => Date.parse(a.publishedAt) - Date.parse(b.publishedAt));
 
-  let durations: Map<string, number> | null = null;
+  let durations: Map<string, number>;
   try {
     durations = await fetchVideoDurations(videos.map((v) => v.videoId));
-    videos = videos.filter((v) => durations!.has(v.videoId));
   } catch (err) {
-    console.warn("videos.list:", err instanceof Error ? err.message : err);
+    return skip(err instanceof Error ? err.message : String(err));
   }
+  videos = videos.filter((v) => durations.has(v.videoId));
 
   const videoLimiter = VIDEO_MODEL === PRIMARY_MODEL ? primaryLimiter : new GeminiRpmLimiter();
   const models = new Set<string>();
@@ -177,65 +179,61 @@ export async function addYouTubeVideos({
     return generateJsonWithGemini<T>(ai, limiter, prompt, VIDEO_TIMEOUT_MS, attempts, deadlineMs, state, { ...call, model });
   };
 
-  if (!durations) {
-    fallback.push(...videos.map((video) => ({ video, secondsProcessed: 0 })));
-  } else {
-    let usedSeconds = await sumSeenVideoSeconds(lastPacificMidnight(now));
-    let stopped = false;
-    for (const video of videos) {
-      const segments = segmentVideo(durations.get(video.videoId)!);
-      const length = segments[segments.length - 1].end;
-      if (stopped || usedSeconds + length > DAILY_VIDEO_SECONDS) continue;
+  let usedSeconds = await sumSeenVideoSeconds(lastPacificMidnight(now));
+  let stopped = false;
+  for (const video of videos) {
+    const segments = segmentVideo(durations.get(video.videoId)!);
+    const length = segments[segments.length - 1].end;
+    if (stopped || usedSeconds + length > DAILY_VIDEO_SECONDS) continue;
 
-      let notes = "";
-      let secondsProcessed = 0;
-      let outcome: ReturnType<typeof applyVideoDecision> = null;
-      for (const [index, segment] of segments.entries()) {
-        if (deadlineMs !== undefined && deadlineMs - Date.now() < MIN_SEGMENT_WINDOW_MS) {
-          stopped = true;
-          break;
-        }
-        const isLast = index === segments.length - 1;
-        const prompt = `Eres redactor de un periódico digital personal en español. Has visto el vídeo "${video.title}" del canal "${video.channelName}"${
-          segments.length > 1 ? ` (tramo ${index + 1} de ${segments.length})` : ""
-        }.
+    let notes = "";
+    let secondsProcessed = 0;
+    let outcome: ReturnType<typeof applyVideoDecision> = null;
+    for (const [index, segment] of segments.entries()) {
+      if (deadlineMs !== undefined && deadlineMs - Date.now() < MIN_SEGMENT_WINDOW_MS) {
+        stopped = true;
+        break;
+      }
+      const isLast = index === segments.length - 1;
+      const prompt = `Eres redactor de un periódico digital personal en español. Has visto el vídeo "${video.title}" del canal "${video.channelName}"${
+        segments.length > 1 ? ` (tramo ${index + 1} de ${segments.length})` : ""
+      }.
 ${notes ? `Notas de los tramos anteriores:\n${notes}\n` : ""}
 ${
-  isLast
-    ? `${editionContext(articles, mutedLabels)}\nDevuelve SOLO ese JSON.`
-    : 'Todavía no escribas el artículo. Devuelve SOLO JSON: {"notes":"hechos, cifras y conclusiones de este tramo"}'
+isLast
+  ? `${editionContext(articles, mutedLabels)}\nDevuelve SOLO ese JSON.`
+  : 'Todavía no escribas el artículo. Devuelve SOLO JSON: {"notes":"hechos, cifras y conclusiones de este tramo"}'
 }`;
-        const seconds = segment.end - segment.start;
-        const call = {
-          parts: [
-            {
-              fileData: { fileUri: `https://www.youtube.com/watch?v=${video.videoId}` },
-              videoMetadata: { startOffset: `${segment.start}s`, endOffset: `${segment.end}s` },
-            },
-          ],
-          config: { mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW },
-          estimatedTokens: estimateSegmentTokens(seconds),
-          minWindowMs: MIN_SEGMENT_WINDOW_MS,
-        };
-        let answer = await ask<VideoDecision & { notes?: string }>(prompt, VIDEO_MODEL, call);
-        if (!answer && VIDEO_MODEL !== PRIMARY_MODEL && MODEL_ERRORS.includes(state.lastStatus ?? 0)) {
-          answer = await ask<VideoDecision & { notes?: string }>(prompt, PRIMARY_MODEL, call);
-        }
-        if (!answer) {
-          rateLimited = state.lastStatus === 429;
-          stopped = rateLimited || state.deadlineHit;
-          break;
-        }
-        secondsProcessed += seconds;
-        usedSeconds += seconds;
-        if (isLast) outcome = applyVideoDecision(articles, video, answer);
-        else if (typeof answer.notes === "string") notes = [notes, answer.notes].filter(Boolean).join("\n");
-        else break;
+      const seconds = segment.end - segment.start;
+      const call = {
+        parts: [
+          {
+            fileData: { fileUri: `https://www.youtube.com/watch?v=${video.videoId}` },
+            videoMetadata: { startOffset: `${segment.start}s`, endOffset: `${segment.end}s` },
+          },
+        ],
+        config: { mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW },
+        estimatedTokens: estimateSegmentTokens(seconds),
+        minWindowMs: MIN_SEGMENT_WINDOW_MS,
+      };
+      let answer = await ask<VideoDecision & { notes?: string }>(prompt, VIDEO_MODEL, call);
+      if (!answer && VIDEO_MODEL !== PRIMARY_MODEL && MODEL_ERRORS.includes(state.lastStatus ?? 0)) {
+        answer = await ask<VideoDecision & { notes?: string }>(prompt, PRIMARY_MODEL, call);
       }
-      if (outcome) record(video, outcome, secondsProcessed);
-      // A video cut before Gemini watched any of it stays unseen.
-      else if (secondsProcessed > 0 || !stopped) fallback.push({ video, secondsProcessed });
+      if (!answer) {
+        rateLimited = state.lastStatus === 429;
+        stopped = rateLimited || state.deadlineHit;
+        break;
+      }
+      secondsProcessed += seconds;
+      usedSeconds += seconds;
+      if (isLast) outcome = applyVideoDecision(articles, video, answer);
+      else if (typeof answer.notes === "string") notes = [notes, answer.notes].filter(Boolean).join("\n");
+      else break;
     }
+    if (outcome) record(video, outcome, secondsProcessed);
+    // A video cut before Gemini watched any of it stays unseen.
+    else if (secondsProcessed > 0 || !stopped) fallback.push({ video, secondsProcessed });
   }
 
   // Watched videos first: they are recorded either way, so they get a place in the call.
