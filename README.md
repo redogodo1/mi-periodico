@@ -210,7 +210,7 @@ npm run generate -- manual --quick
 2. Pega todo el contenido de [`supabase/schema.sql`](./supabase/schema.sql).
 3. Pulsa el botón verde **`Run` (`Ctrl + Enter`)** hasta que abajo ponga `Success. No rows returned`.
 
-Tablas incluidas: `editions`, `articles`, `topic_preferences`, `repo_checkpoints`, `user_feedback_log`, `article_feedback`, `article_likes`, `edition_logs`, `auth_attempts`, `youtube_channels` y `youtube_seen_videos`.
+Tablas incluidas: `editions`, `articles`, `topic_preferences`, `repo_checkpoints`, `user_feedback_log`, `article_feedback`, `article_likes`, `article_saves`, `edition_logs`, `auth_attempts`, `youtube_channels` y `youtube_seen_videos`.
 
 ---
 

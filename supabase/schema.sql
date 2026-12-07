@@ -95,6 +95,12 @@ create table if not exists article_likes (
   created_at timestamptz not null default now()
 );
 
+-- Saved articles (#78). Also in supabase/migrations/20261207230301_article_saves.sql.
+create table if not exists article_saves (
+  article_id text primary key,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists edition_logs (
   id uuid primary key default gen_random_uuid(),
   edition_id uuid references editions(id) on delete set null,
@@ -143,6 +149,7 @@ alter table tracked_repos enable row level security;
 alter table user_feedback_log enable row level security;
 alter table article_feedback enable row level security;
 alter table article_likes enable row level security;
+alter table article_saves enable row level security;
 alter table edition_logs enable row level security;
 
 -- Login throttling (#25). Also in supabase/migrations/20261202234113_auth_attempts.sql.
