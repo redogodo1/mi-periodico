@@ -60,6 +60,8 @@ export function applyVideoDecision(
       ...target,
       bodyMarkdown,
       wordCount: countWords(bodyMarkdown),
+      // The video is not an official source of the added paragraph.
+      verificationStatus: target.verificationStatus === "official" ? "corroborated" : target.verificationStatus,
       youtubeVideos: [...target.youtubeVideos.filter((v) => v.videoId !== video.videoId), embed],
       sourceLinks: [...target.sourceLinks, link],
     };
@@ -251,14 +253,16 @@ isLast
     const prompt = `Eres redactor de un periódico digital personal en español. No has podido ver estos vídeos: usa solo su título y descripción, y si no dan para escribir algo concreto, "skip".
 
 ${editionContext(articles, mutedLabels)}
-Cada artículo nuevo que devuelvas recibe el siguiente número de la lista (desde ${articles.length}), así un vídeo posterior puede fusionarse con él.
+"mergeInto" solo puede apuntar a un artículo de la lista de arriba, no a otro vídeo de esta respuesta.
 
 Devuelve SOLO JSON: {"videos":[{"videoId":"...","action":"..."}]}, con una entrada por vídeo.
 
 ${list}`;
     const answer = await ask<{ videos?: Array<VideoDecision & { videoId?: string }> }>(prompt, PRIMARY_MODEL, {});
+    const listed = articles.length;
     for (const { video, secondsProcessed } of batch) {
-      const decision = answer?.videos?.find((d) => d?.videoId === video.videoId);
+      let decision = answer?.videos?.find((d) => d?.videoId === video.videoId);
+      if (decision?.action === "merge" && Number(decision.mergeInto) >= listed) decision = undefined;
       const outcome = applyVideoDecision(articles, video, decision);
       if (!outcome) continue;
       if (outcome !== "skipped") byDescription += 1;
