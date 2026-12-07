@@ -231,12 +231,6 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         maxAgeDays: 7,
         maxCandidates: 8,
       },
-      {
-        q: "YouTubers Ibai IlloJuan Linus Tech Tips Marques Brownlee",
-        mkt: "es-ES",
-        maxAgeDays: 5,
-        maxCandidates: 6,
-      },
     ],
   },
   {

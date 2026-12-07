@@ -137,4 +137,6 @@ export interface SectionDefinition {
   icon: string;
   description: string;
   editorialFocus: string;
+  /** Filled from the followed channels instead of the news search. */
+  source?: "youtube";
 }
