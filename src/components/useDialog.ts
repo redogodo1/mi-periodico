@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 // open dialogs, oldest first; only the last one reacts to the keyboard
 const openDialogs: object[] = [];
+let pageOverflow = "";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -28,6 +29,7 @@ export function useDialog<T extends HTMLElement>(active: boolean, onClose: () =>
     (focusables()[0] ?? dialog)?.focus();
 
     const self = {};
+    if (openDialogs.length === 0) pageOverflow = document.body.style.overflow;
     openDialogs.push(self);
 
     const onKey = (e: KeyboardEvent) => {
@@ -57,12 +59,12 @@ export function useDialog<T extends HTMLElement>(active: boolean, onClose: () =>
     };
 
     document.addEventListener("keydown", onKey);
-    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
       openDialogs.splice(openDialogs.indexOf(self), 1);
-      document.body.style.overflow = previousOverflow;
+      // Dialogs can unmount in any order, so only the last one restores the page.
+      if (openDialogs.length === 0) document.body.style.overflow = pageOverflow;
       if (opener && document.contains(opener)) opener.focus();
     };
   }, [active]);
