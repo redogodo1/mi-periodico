@@ -161,6 +161,7 @@ export async function addYouTubeVideos({
   const state = { deadlineHit: false, lastStatus: undefined as number | undefined, promptTokens: 0 };
   let calls = 0;
   const fallback: Array<{ video: Video; secondsProcessed: number }> = [];
+  let rateLimited = false;
 
   const record = (video: Video, outcome: SeenVideo["outcome"], secondsProcessed: number) =>
     seen.push({ videoId: video.videoId, channelId: video.channelId, outcome, secondsProcessed });
@@ -171,24 +172,27 @@ export async function addYouTubeVideos({
     state.deadlineHit = false;
     state.lastStatus = undefined;
     const limiter = model === PRIMARY_MODEL ? primaryLimiter : videoLimiter;
-    return generateJsonWithGemini<T>(ai, limiter, prompt, VIDEO_TIMEOUT_MS, 2, deadlineMs, state, { ...call, model });
+    // One attempt for video: a retry would wait for a new token window. The text call keeps two.
+    const attempts = call?.parts ? 1 : 2;
+    return generateJsonWithGemini<T>(ai, limiter, prompt, VIDEO_TIMEOUT_MS, attempts, deadlineMs, state, { ...call, model });
   };
 
   if (!durations) {
     fallback.push(...videos.map((video) => ({ video, secondsProcessed: 0 })));
   } else {
     let usedSeconds = await sumSeenVideoSeconds(lastPacificMidnight(now));
-    let outOfTime = false;
+    let stopped = false;
     for (const video of videos) {
       const segments = segmentVideo(durations.get(video.videoId)!);
       const length = segments[segments.length - 1].end;
-      if (outOfTime || usedSeconds + length > DAILY_VIDEO_SECONDS) continue;
+      if (stopped || usedSeconds + length > DAILY_VIDEO_SECONDS) continue;
 
       let notes = "";
       let secondsProcessed = 0;
+      let outcome: ReturnType<typeof applyVideoDecision> = null;
       for (const [index, segment] of segments.entries()) {
         if (deadlineMs !== undefined && deadlineMs - Date.now() < MIN_SEGMENT_WINDOW_MS) {
-          outOfTime = true;
+          stopped = true;
           break;
         }
         const isLast = index === segments.length - 1;
@@ -217,27 +221,26 @@ ${
         if (!answer && VIDEO_MODEL !== PRIMARY_MODEL && MODEL_ERRORS.includes(state.lastStatus ?? 0)) {
           answer = await ask<VideoDecision & { notes?: string }>(prompt, PRIMARY_MODEL, call);
         }
-        if (!answer && state.deadlineHit) {
-          outOfTime = true;
+        if (!answer) {
+          rateLimited = state.lastStatus === 429;
+          stopped = rateLimited || state.deadlineHit;
           break;
         }
-        if (answer) {
-          secondsProcessed += seconds;
-          usedSeconds += seconds;
-        }
-        if (answer && !isLast && typeof answer.notes === "string") {
-          notes = [notes, answer.notes].filter(Boolean).join("\n");
-          continue;
-        }
-        const outcome = isLast ? applyVideoDecision(articles, video, answer) : null;
-        if (outcome) record(video, outcome, secondsProcessed);
-        else fallback.push({ video, secondsProcessed });
-        break;
+        secondsProcessed += seconds;
+        usedSeconds += seconds;
+        if (isLast) outcome = applyVideoDecision(articles, video, answer);
+        else if (typeof answer.notes === "string") notes = [notes, answer.notes].filter(Boolean).join("\n");
+        else break;
       }
+      if (outcome) record(video, outcome, secondsProcessed);
+      // A video cut before Gemini watched any of it stays unseen.
+      else if (secondsProcessed > 0 || !stopped) fallback.push({ video, secondsProcessed });
     }
   }
 
-  const batch = fallback.slice(0, MAX_DESCRIPTION_VIDEOS);
+  // Watched videos first: they are recorded either way, so they get a place in the call.
+  fallback.sort((a, b) => Number(b.secondsProcessed > 0) - Number(a.secondsProcessed > 0));
+  const batch = rateLimited ? [] : fallback.slice(0, MAX_DESCRIPTION_VIDEOS);
   let byDescription = 0;
   if (batch.length) {
     const list = batch
@@ -264,11 +267,18 @@ ${list}`;
     }
   }
 
+  // A watched video is never paid for twice, even without a usable decision.
+  for (const { video, secondsProcessed } of fallback) {
+    if (secondsProcessed > 0 && !seen.some((s) => s.videoId === video.videoId)) {
+      record(video, "skipped", secondsProcessed);
+    }
+  }
+
   // Anything not recorded stays unseen and the next edition picks it up.
   const merged = seen.filter((v) => v.outcome === "merged").length;
   const skipped = seen.filter((v) => v.outcome === "skipped").length;
   const summary = `YouTube: ${videos.length} vídeos, ${calls} llamadas (${[...models].join(" + ") || "ninguna"}), ${merged} fusionados, ${skipped} omitidos, ${videos.length - seen.length} aplazados, ${byDescription} por descripción, ${state.promptTokens} tokens${
     failedFeeds ? ` (${failedFeeds} canales sin RSS)` : ""
-  }`;
+  }${rateLimited ? " (cortado por un 429)" : ""}`;
   return { articles, seen, summary };
 }
