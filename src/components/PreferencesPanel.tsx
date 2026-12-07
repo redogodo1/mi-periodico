@@ -296,10 +296,10 @@ export function PreferencesPanel({
               {topics.map((topic) => {
                 const isActive = topic.status === "active";
                 return (
-                  <span key={topic.id} className="group relative inline-flex">
+                  <span key={topic.id} className="group relative inline-flex max-w-full">
                   <button
                     onClick={() => handleToggle(topic)}
-                    className="inline-flex items-center gap-1.5 rounded-full border pl-3 pr-7 py-1.5 text-xs font-medium transition cursor-pointer any-pointer-coarse:min-h-11 any-pointer-coarse:pr-11"
+                    className="inline-flex items-center gap-1.5 rounded-full border text-left pl-3 pr-7 py-1.5 text-xs font-medium transition cursor-pointer any-pointer-coarse:min-h-11 any-pointer-coarse:pr-11"
                     style={{
                       backgroundColor: isActive ? "var(--bg-subtle)" : "transparent",
                       borderColor: isActive ? "var(--accent)" : "var(--border-color)",
@@ -308,12 +308,12 @@ export function PreferencesPanel({
                     }}
                   >
                     {isActive ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
                     ) : (
-                      <VolumeX className="w-3.5 h-3.5" />
+                      <VolumeX className="w-3.5 h-3.5 shrink-0" />
                     )}
-                    <span>{topic.label}</span>
-                    <span className="opacity-60">· {sectionNames.get(topic.sectionSlug) ?? topic.sectionSlug}</span>
+                    <span className="min-w-0 wrap-anywhere">{topic.label}</span>
+                    <span className="shrink-0 whitespace-nowrap opacity-60">· {sectionNames.get(topic.sectionSlug) ?? topic.sectionSlug}</span>
                   </button>
                   <DeleteButton
                     label={`Eliminar tema ${topic.label}`}

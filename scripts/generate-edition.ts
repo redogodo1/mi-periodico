@@ -51,7 +51,7 @@ async function main() {
   try {
     result = await generateFullEdition(slot, {
       isQuickManual: isQuick,
-      source: isGithubActions ? "github_actions" : isQuick ? "web_manual" : "cli",
+      source: isGithubActions ? "github_actions" : "cli",
     });
   } catch (err) {
     if (err instanceof EditionSlotTakenError) {

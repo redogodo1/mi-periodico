@@ -2,6 +2,7 @@ import { Play } from "lucide-react";
 import type { Article } from "@/lib/types";
 import { VerificationBadge } from "../ArticleModal";
 import { LikeButton } from "./LikeButton";
+import { useCoverImage } from "./useCoverImage";
 
 interface ArticleCardProps {
   article: Article;
@@ -11,6 +12,8 @@ interface ArticleCardProps {
 }
 
 export function ArticleCard({ article, liked, onOpen, onToggleLike }: ArticleCardProps) {
+  const { src, imgProps } = useCoverImage(article);
+
   return (
     <article
       onClick={onOpen}
@@ -20,10 +23,11 @@ export function ArticleCard({ article, liked, onOpen, onToggleLike }: ArticleCar
         borderColor: "var(--border-color)",
       }}
     >
-      {article.coverImageUrl && (
+      {src && (
         <div className="aspect-[16/9] w-full overflow-hidden" style={{ backgroundColor: "var(--bg-subtle)" }}>
           <img
-            src={article.coverImageUrl}
+            key={src}
+            {...imgProps}
             alt={article.title}
             referrerPolicy="no-referrer"
             loading="lazy"
@@ -32,9 +36,6 @@ export function ArticleCard({ article, liked, onOpen, onToggleLike }: ArticleCar
                 ? "object-contain p-2 bg-white"
                 : "object-cover"
             }`}
-            onError={(e) => {
-              (e.currentTarget.parentElement as HTMLElement | null)?.classList.add("hidden");
-            }}
           />
         </div>
       )}

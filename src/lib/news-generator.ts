@@ -775,8 +775,7 @@ export async function generateFullEdition(
 }> {
   const runStartedMs = Date.now();
   const startedAtIso = new Date(runStartedMs).toISOString();
-  const logSource: EditionLogEntry["source"] =
-    options.source ?? (options.isQuickManual ? "web_manual" : "cli");
+  const logSource: EditionLogEntry["source"] = options.source ?? "cli";
   const steps: string[] = [];
   const logStep = (msg: string) => {
     const elapsed = ((Date.now() - runStartedMs) / 1000).toFixed(1);
