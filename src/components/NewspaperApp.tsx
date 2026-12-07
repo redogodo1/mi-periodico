@@ -30,7 +30,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [logsOpen, setLogsOpen] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
 
-  const { theme, changeTheme } = useTheme();
+  const { theme, changeTheme, accent, changeAccent } = useTheme();
   const { editions, currentEdition, articles, loadEdition } = useEditions(
     initial,
     setAnyps5Percent,
@@ -156,7 +156,12 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
       </footer>
 
       <ArticleModal article={activeArticle} onClose={() => setActiveArticle(null)} />
-      <PreferencesPanel open={prefsOpen} onClose={() => setPrefsOpen(false)} />
+      <PreferencesPanel
+        open={prefsOpen}
+        onClose={() => setPrefsOpen(false)}
+        accent={accent}
+        onChangeAccent={changeAccent}
+      />
       <LogsModal open={logsOpen} onClose={() => setLogsOpen(false)} />
     </div>
   );

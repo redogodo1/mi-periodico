@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Check, GitBranch, Loader2, Plus, Send, SlidersHorizontal, VolumeX, X } from "lucide-react";
 import { SECTIONS } from "@/lib/profile";
 import { apiFetch } from "@/lib/client-fetch";
+import { ACCENTS, type AccentId } from "@/lib/theme";
 import { useDialog } from "./useDialog";
 import type { TopicPreference, TrackedRepoConfig, UserFeedbackEntry } from "@/lib/types";
 
@@ -46,9 +47,13 @@ function DeleteButton({
 export function PreferencesPanel({
   open,
   onClose,
+  accent,
+  onChangeAccent,
 }: {
   open: boolean;
   onClose: () => void;
+  accent: AccentId;
+  onChangeAccent: (next: AccentId) => void;
 }) {
   const [topics, setTopics] = useState<TopicPreference[]>([]);
   const [feedback, setFeedback] = useState<UserFeedbackEntry[]>([]);
@@ -227,6 +232,34 @@ export function PreferencesPanel({
           >
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+            Color secundario
+          </h3>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Color secundario">
+            {ACCENTS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                data-accent={id}
+                onClick={() => onChangeAccent(id)}
+                aria-pressed={accent === id}
+                aria-label={label}
+                title={label}
+                className="inline-flex size-11 items-center justify-center rounded-full border-2 p-1 cursor-pointer"
+                style={{ borderColor: accent === id ? "var(--text-primary)" : "transparent" }}
+              >
+                <span
+                  className="flex size-full items-center justify-center rounded-full text-[var(--on-accent)]"
+                  style={{ backgroundColor: id === "default" ? "var(--accent-default)" : "var(--accent)" }}
+                >
+                  {accent === id && <Check className="w-4 h-4" />}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Natural language instruction input */}

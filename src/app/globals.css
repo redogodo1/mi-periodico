@@ -9,7 +9,8 @@
   --text-secondary: #475569;
   --text-muted: #64748b;
   --border-color: #e2e8f0;
-  --accent: #b91c1c;
+  --accent-default: #b91c1c;
+  --accent: var(--accent-default);
   --on-accent: #ffffff;
   --accent-soft: #fee2e2;
   --accent-text: #991b1b;
@@ -25,7 +26,8 @@
   --text-secondary: #57493a;
   --text-muted: #786754;
   --border-color: #dfd1b8;
-  --accent: #9a3412;
+  --accent-default: #9a3412;
+  --accent: var(--accent-default);
   --on-accent: #ffffff;
   --accent-soft: #f5dec9;
   --accent-text: #7c2d12;
@@ -41,12 +43,55 @@
   --text-secondary: #9fb0c3;
   --text-muted: #76879b;
   --border-color: #263244;
-  --accent: #f59e0b;
+  --accent-default: #f59e0b;
+  --accent: var(--accent-default);
   --on-accent: #131a24; /* 8.14:1 on --accent */
   --accent-soft: rgba(245, 158, 11, 0.16);
   --accent-text: #fbbf24;
   --bubble-bg: #1e293b;
   --bubble-text: #f8fafc;
+}
+
+/* Secondary color presets. They follow the theme blocks so they win over them,
+   and also match the swatches in the preferences drawer. */
+[data-accent="blue"] {
+  --accent: #1d4ed8;
+  --accent-text: #1e40af;
+}
+[data-accent="green"] {
+  --accent: #166534;
+  --accent-text: #14532d;
+}
+[data-accent="purple"] {
+  --accent: #6d28d9;
+  --accent-text: #5b21b6;
+}
+[data-accent="teal"] {
+  --accent: #115e59;
+  --accent-text: #134e4a;
+}
+[data-theme="dark"][data-accent="blue"],
+[data-theme="dark"] [data-accent="blue"] {
+  --accent: #60a5fa;
+  --accent-text: #93c5fd;
+}
+[data-theme="dark"][data-accent="green"],
+[data-theme="dark"] [data-accent="green"] {
+  --accent: #4ade80;
+  --accent-text: #86efac;
+}
+[data-theme="dark"][data-accent="purple"],
+[data-theme="dark"] [data-accent="purple"] {
+  --accent: #a78bfa;
+  --accent-text: #c4b5fd;
+}
+[data-theme="dark"][data-accent="teal"],
+[data-theme="dark"] [data-accent="teal"] {
+  --accent: #2dd4bf;
+  --accent-text: #5eead4;
+}
+html[data-accent]:not([data-accent="default"]) {
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 html,
