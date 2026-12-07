@@ -14,6 +14,8 @@ interface HeaderProps {
   onSelectSection: (slug: string) => void;
   totalCount: number;
   sectionCounts: Map<string, number>;
+  savedOnly: boolean;
+  onToggleSavedOnly: () => void;
 }
 
 export function Header({
@@ -28,6 +30,8 @@ export function Header({
   onSelectSection,
   totalCount,
   sectionCounts,
+  savedOnly,
+  onToggleSavedOnly,
 }: HeaderProps) {
   return (
     <header
@@ -182,6 +186,8 @@ export function Header({
         onSelect={onSelectSection}
         totalCount={totalCount}
         sectionCounts={sectionCounts}
+        savedOnly={savedOnly}
+        onToggleSavedOnly={onToggleSavedOnly}
       />
     </header>
   );

@@ -68,6 +68,23 @@ export async function setArticleLike(input: {
   if (error) throw new Error(`setArticleLike: ${error.message}`);
 }
 
+export async function setArticleSaved(articleId: string, saved: boolean): Promise<void> {
+  const sb = getSupabaseClient();
+
+  if (!sb) {
+    const store = readLocalStore();
+    store.articleSaves = store.articleSaves.filter((s) => s.articleId !== articleId);
+    if (saved) store.articleSaves.push({ articleId, createdAt: new Date().toISOString() });
+    writeLocalStore(store);
+    return;
+  }
+
+  const { error } = saved
+    ? await sb.from("article_saves").upsert({ article_id: articleId }, { onConflict: "article_id" })
+    : await sb.from("article_saves").delete().eq("article_id", articleId);
+  if (error) throw new Error(`setArticleSaved: ${error.message}`);
+}
+
 export const LEARNING_WINDOW_DAYS = 14;
 
 /** Likes created in the last LEARNING_WINDOW_DAYS days, for learning.ts. */
@@ -126,19 +143,29 @@ export async function countRecentArticlesBySection(): Promise<Record<string, num
 }
 
 export async function getLikedArticleIds(articleIds: string[]): Promise<string[]> {
+  return filterMarkedIds("article_likes", "articleLikes", articleIds);
+}
+
+export async function getSavedArticleIds(articleIds: string[]): Promise<string[]> {
+  return filterMarkedIds("article_saves", "articleSaves", articleIds);
+}
+
+/** The ids among `articleIds` that have a row in the mark table (or its local-store list). */
+async function filterMarkedIds(
+  table: "article_likes" | "article_saves",
+  localKey: "articleLikes" | "articleSaves",
+  articleIds: string[]
+): Promise<string[]> {
   if (articleIds.length === 0) return [];
   const sb = getSupabaseClient();
   if (!sb) {
     const wanted = new Set(articleIds);
     return readLocalStore()
-      .articleLikes.map((l) => l.articleId)
+      [localKey].map((m) => m.articleId)
       .filter((id) => wanted.has(id));
   }
-  const { data, error } = await sb
-    .from("article_likes")
-    .select("article_id")
-    .in("article_id", articleIds);
-  if (error || !Array.isArray(data)) throw new Error(`getLikedArticleIds: ${error?.message ?? "sin datos"}`);
+  const { data, error } = await sb.from(table).select("article_id").in("article_id", articleIds);
+  if (error || !Array.isArray(data)) throw new Error(`filterMarkedIds(${table}): ${error?.message ?? "sin datos"}`);
   return data.map((row) => String(row.article_id));
 }
 
@@ -155,6 +182,7 @@ interface LocalStore {
   feedbackLog: UserFeedbackEntry[];
   articleFeedback: ArticleSurveyFeedback[];
   articleLikes: ArticleLikeEntry[];
+  articleSaves: Array<{ articleId: string; createdAt: string }>;
   editionLogs: EditionLogEntry[];
   youtubeChannels: YouTubeChannel[];
   youtubeSeenVideos: Array<SeenVideo & { processedAt: string }>;
@@ -216,6 +244,7 @@ function readLocalStore(): LocalStore {
         feedbackLog: parsed.feedbackLog ?? [],
         articleFeedback: parsed.articleFeedback ?? [],
         articleLikes: parsed.articleLikes ?? [],
+        articleSaves: parsed.articleSaves ?? [],
         editionLogs: parsed.editionLogs ?? [],
         youtubeChannels: parsed.youtubeChannels ?? [],
         youtubeSeenVideos: parsed.youtubeSeenVideos ?? [],
@@ -233,6 +262,7 @@ function readLocalStore(): LocalStore {
     feedbackLog: [],
     articleFeedback: [],
     articleLikes: [],
+    articleSaves: [],
     editionLogs: [],
     youtubeChannels: [],
     youtubeSeenVideos: [],

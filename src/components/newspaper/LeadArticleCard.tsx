@@ -1,17 +1,19 @@
-import { Play } from "lucide-react";
+import { Bookmark, Heart, Play } from "lucide-react";
 import type { Article } from "@/lib/types";
 import { VerificationBadge } from "../ArticleModal";
-import { LikeButton } from "./LikeButton";
+import { MarkButton } from "./MarkButton";
 import { useCoverImage } from "./useCoverImage";
 
 interface LeadArticleCardProps {
   article: Article;
   liked: boolean;
+  saved: boolean;
   onOpen: () => void;
   onToggleLike: () => void;
+  onToggleSave: () => void;
 }
 
-export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadArticleCardProps) {
+export function LeadArticleCard({ article, liked, saved, onOpen, onToggleLike, onToggleSave }: LeadArticleCardProps) {
   const { src, imgProps } = useCoverImage(article);
   const showImage = Boolean(src);
   const badge = (
@@ -87,7 +89,8 @@ export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadAr
           </span>
           <div className="flex items-center gap-3">
             <span>{article.sourceLinks.length} fuentes verificadas</span>
-            <LikeButton liked={liked} onToggle={onToggleLike} />
+            <MarkButton icon={Heart} label="Me gusta" active={liked} onToggle={onToggleLike} />
+            <MarkButton icon={Bookmark} label="Guardar" active={saved} onToggle={onToggleSave} />
           </div>
         </div>
       </div>

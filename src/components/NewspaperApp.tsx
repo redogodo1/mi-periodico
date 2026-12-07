@@ -11,7 +11,7 @@ import { UNAUTHORIZED_EVENT } from "@/lib/client-fetch";
 import type { InitialData } from "./newspaper/types";
 import { useTheme } from "./newspaper/useTheme";
 import { useEditions } from "./newspaper/useEditions";
-import { useArticleLikes } from "./newspaper/useArticleLikes";
+import { LIKE_MARK, SAVE_MARK, useArticleMarks } from "./newspaper/useArticleMarks";
 import { useHeaderMetrics } from "./newspaper/useHeaderMetrics";
 import { useGenerateNow } from "./newspaper/useGenerateNow";
 import { useAutoCatchUp } from "./newspaper/useAutoCatchUp";
@@ -25,6 +25,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [authenticated, setAuthenticated] = useState(initial.authenticated);
   const [anyps5Percent, setAnyps5Percent] = useState<number | null>(initial.anyps5Percent);
   const [selectedSection, setSelectedSection] = useState<string>("all");
+  const [savedOnly, setSavedOnly] = useState(false);
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
@@ -36,7 +37,18 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
     setAnyps5Percent,
     setStatusError
   );
-  const { likedIds, toggleLike } = useArticleLikes(authenticated, articles, setStatusError);
+  const { markedIds: likedIds, toggle: toggleLike } = useArticleMarks(
+    LIKE_MARK,
+    authenticated,
+    articles,
+    setStatusError
+  );
+  const { markedIds: savedIds, toggle: toggleSave } = useArticleMarks(
+    SAVE_MARK,
+    authenticated,
+    articles,
+    setStatusError
+  );
 
   useEffect(() => {
     const onUnauthorized = () => setAuthenticated(false);
@@ -52,18 +64,23 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const { generating, handleGenerateNow } = useGenerateNow(loadEdition, setStatusError);
   useAutoCatchUp(authenticated, editions, generating, handleGenerateNow);
 
+  const visibleArticles = useMemo(
+    () => (savedOnly ? articles.filter((a) => savedIds.has(a.id)) : articles),
+    [articles, savedOnly, savedIds]
+  );
+
   const filteredArticles = useMemo(() => {
-    if (selectedSection === "all") return articles;
-    return articles.filter((a) => a.sectionSlug === selectedSection);
-  }, [articles, selectedSection]);
+    if (selectedSection === "all") return visibleArticles;
+    return visibleArticles.filter((a) => a.sectionSlug === selectedSection);
+  }, [visibleArticles, selectedSection]);
 
   const sectionCounts = useMemo(() => {
     const map = new Map<string, number>();
-    for (const a of articles) {
+    for (const a of visibleArticles) {
       map.set(a.sectionSlug, (map.get(a.sectionSlug) ?? 0) + 1);
     }
     return map;
-  }, [articles]);
+  }, [visibleArticles]);
 
   if (!authenticated) {
     return (
@@ -94,8 +111,10 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
         onOpenPrefs={() => setPrefsOpen(true)}
         selectedSection={selectedSection}
         onSelectSection={setSelectedSection}
-        totalCount={articles.length}
+        totalCount={visibleArticles.length}
         sectionCounts={sectionCounts}
+        savedOnly={savedOnly}
+        onToggleSavedOnly={() => setSavedOnly((v) => !v)}
       />
 
       {/* Main Content */}
@@ -119,6 +138,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
         {filteredArticles.length === 0 && (
           <EmptyState
             articlesCount={articles.length}
+            savedOnly={savedOnly}
             generating={generating}
             onGenerate={() => handleGenerateNow("manual")}
           />
@@ -128,8 +148,10 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
           <LeadArticleCard
             article={leadArticle}
             liked={likedIds.has(leadArticle.id)}
+            saved={savedIds.has(leadArticle.id)}
             onOpen={() => setActiveArticle(leadArticle)}
             onToggleLike={() => toggleLike(leadArticle)}
+            onToggleSave={() => toggleSave(leadArticle)}
           />
         )}
 
@@ -140,8 +162,10 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
                 key={art.id}
                 article={art}
                 liked={likedIds.has(art.id)}
+                saved={savedIds.has(art.id)}
                 onOpen={() => setActiveArticle(art)}
                 onToggleLike={() => toggleLike(art)}
+                onToggleSave={() => toggleSave(art)}
               />
             ))}
           </div>
