@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { Play } from "lucide-react";
 import type { Article } from "@/lib/types";
 import { VerificationBadge } from "../ArticleModal";
 import { LikeButton } from "./LikeButton";
+import { useCoverImage } from "./useCoverImage";
 
 interface LeadArticleCardProps {
   article: Article;
@@ -12,9 +12,8 @@ interface LeadArticleCardProps {
 }
 
 export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadArticleCardProps) {
-  // Keyed by URL: the card is reused when the lead article changes.
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const showImage = Boolean(article.coverImageUrl) && article.coverImageUrl !== failedUrl;
+  const { src, imgProps } = useCoverImage(article);
+  const showImage = Boolean(src);
   const badge = (
     <span
       className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--on-accent)] shadow"
@@ -38,12 +37,8 @@ export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadAr
       {showImage && (
         <div className="md:col-span-6 relative min-h-[210px] sm:min-h-[280px] overflow-hidden" style={{ backgroundColor: "var(--bg-subtle)" }}>
           <img
-            key={article.coverImageUrl}
-            // React does not replay an error that fired before hydration.
-            ref={(img) => {
-              if (img?.complete && img.naturalWidth === 0) setFailedUrl(article.coverImageUrl);
-            }}
-            src={article.coverImageUrl}
+            key={src}
+            {...imgProps}
             alt={article.title}
             referrerPolicy="no-referrer"
             className={`w-full h-full transition duration-300 group-hover:scale-[1.02] ${
@@ -51,7 +46,6 @@ export function LeadArticleCard({ article, liked, onOpen, onToggleLike }: LeadAr
                 ? "object-contain p-2 bg-white"
                 : "object-cover"
             }`}
-            onError={() => setFailedUrl(article.coverImageUrl)}
           />
           <div className="absolute top-3 left-3">{badge}</div>
         </div>
