@@ -2,9 +2,10 @@ name: Ediciones Diarias (06:30 y 18:40 España)
 
 on:
   schedule:
-    # Minutos impares para evitar atascos de cola en GitHub; cubre invierno/verano y retrasos de horas
-    - cron: "17 4,5,6 * * *"
-    - cron: "37 16,17,18 * * *"
+    # Reserva de cron-job.org, 15 min antes de cada turno; cubre invierno/verano y retrasos de horas.
+    # El script espera a las 06:30 / 18:40 para publicar.
+    - cron: "15 4,5,6 * * *"
+    - cron: "25 16,17,18 * * *"
   workflow_dispatch:
     inputs:
       slot:
@@ -24,7 +25,8 @@ concurrency:
 jobs:
   generate-edition:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Incluye hasta 45 min de espera a la hora de publicación (src/lib/publish-time.ts)
+    timeout-minutes: 60
     steps:
       - name: Comprobar ventana horaria en España (Europe/Madrid)
         id: check_time
