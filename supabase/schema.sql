@@ -265,3 +265,5 @@ alter default privileges for role postgres revoke execute on functions from publ
 
 -- Refresh the Data API schema cache (harmless if nothing changed).
 notify pgrst, 'reload schema';
+
+comment on table public.tracked_repos is 'Watched GitHub/Forgejo repositories.';
