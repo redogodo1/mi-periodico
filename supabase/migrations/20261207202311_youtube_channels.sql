@@ -21,7 +21,11 @@ create index if not exists idx_youtube_seen_videos_processed_at
   on public.youtube_seen_videos (processed_at);
 
 alter table public.youtube_channels enable row level security;
+revoke all on table public.youtube_channels from anon, authenticated;
+grant all on table public.youtube_channels to service_role;
 alter table public.youtube_seen_videos enable row level security;
+revoke all on table public.youtube_seen_videos from anon, authenticated;
+grant all on table public.youtube_seen_videos to service_role;
 
 insert into public.youtube_channels (channel_id, name, avatar_url) values
   ('UCam8T03EOFBsNdR0thrFHdQ', 'VEGETTA777', 'https://yt3.ggpht.com/hHrNKyAZYQuWOeu4ta8bkV12DXH7ytaR1HOaC3MTUcT9rLjuut-AZs909zoC0s3pgCUJKUgGhw=s240-c-k-c0x00ffffff-no-rj'),
@@ -55,5 +59,7 @@ on conflict (channel_id) do nothing;
 create table if not exists public._backup_20261207_topic_preferences as
   select * from public.topic_preferences where label = 'YouTubers y Streamers seguidos';
 alter table public._backup_20261207_topic_preferences enable row level security;
+revoke all on table public._backup_20261207_topic_preferences from anon, authenticated;
+grant all on table public._backup_20261207_topic_preferences to service_role;
 
 delete from public.topic_preferences where label = 'YouTubers y Streamers seguidos';
