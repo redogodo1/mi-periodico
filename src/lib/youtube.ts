@@ -38,7 +38,7 @@ async function youtubeApi<T>(resource: "channels" | "videos", params: Record<str
   });
 }
 
-export const VIDEO_WINDOW_HOURS = 36;
+export const VIDEO_WINDOW_HOURS = 48;
 /** Gemini's free tier takes at most 8 hours of YouTube video per day. */
 export const DAILY_VIDEO_SECONDS = 8 * 3600;
 const MAX_VIDEO_SECONDS = 3600;

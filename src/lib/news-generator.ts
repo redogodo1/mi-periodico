@@ -1039,7 +1039,8 @@ export async function generateFullEdition(
 
     let seenVideos: SeenVideo[] = [];
     let videoArticles = 0;
-    if (!options.isQuickManual) {
+    // Videos only once a day: they take far longer than the rest of the edition.
+    if (slot === "morning" && !options.isQuickManual) {
       try {
         const video = await addYouTubeVideos({
           ai,
