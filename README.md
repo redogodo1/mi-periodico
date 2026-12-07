@@ -309,7 +309,7 @@ Si haces una copia del proyecto para otra persona, ábrela en tu editor o agente
 ```text
 Lee AGENTS.md y README.md. Quiero personalizar este periódico digital para mí:
 1. Cambia SECTIONS, getDefaultTopicPreferences y SECTION_SEARCH_PLANS para cubrir estos temas: [tus temas, idiomas, RSS favoritos y nivel técnico].
-2. Añade estos repositorios a DEFAULT_TRACKED_REPOS y a la migración 005: [owner/repo o ninguno].
+2. Añade estos repositorios a DEFAULT_TRACKED_REPOS y a `supabase/schema.sql`: [owner/repo o ninguno].
 3. Añade seguimiento de mis canales de YouTube favoritos mediante su RSS + transcripción (con fallback a descripción si YouTube bloquea la IP): [URLs o channel_id].
 4. Ajusta mis horarios a [HH:MM] y [HH:MM] en zona [Europe/Madrid].
 5. Verifica que `npx tsc --noEmit` y `npm run build` pasen sin errores.
