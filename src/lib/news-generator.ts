@@ -1046,9 +1046,7 @@ export async function generateFullEdition(
           primaryLimiter: limiter,
           articles: allArticles,
           mutedLabels: prefs.filter((p) => p.status === "muted").map((p) => p.label),
-          deadlineMs:
-            geminiDeadlineMs ??
-            (options.publishNotBefore ? videoDeadlineMs(options.publishNotBefore, Date.now()) : undefined),
+          deadlineMs: geminiDeadlineMs ?? videoDeadlineMs(options.publishNotBefore, Date.now()),
         });
         videoArticles = video.articles.length - allArticles.length;
         seenVideos = video.seen;

@@ -120,7 +120,7 @@ export async function addYouTubeVideos({
   primaryLimiter: GeminiRpmLimiter;
   articles: DraftArticle[];
   mutedLabels: string[];
-  deadlineMs?: number;
+  deadlineMs: number;
 }): Promise<{ articles: DraftArticle[]; seen: SeenVideo[]; summary: string | null }> {
   const articles = [...sectionArticles];
   const seen: SeenVideo[] = [];
@@ -128,6 +128,7 @@ export async function addYouTubeVideos({
   if (!channels.length) return { articles, seen, summary: null };
   const skip = (reason: string) => ({ articles, seen, summary: `YouTube: fase omitida (${reason})` });
   if (!process.env.YOUTUBE_API_KEY) return skip("falta YOUTUBE_API_KEY");
+  if (deadlineMs - Date.now() < MIN_SEGMENT_WINDOW_MS) return skip("sin tiempo");
 
   const now = new Date();
   let failedFeeds = 0;
@@ -190,7 +191,7 @@ export async function addYouTubeVideos({
     let secondsProcessed = 0;
     let outcome: ReturnType<typeof applyVideoDecision> = null;
     for (const [index, segment] of segments.entries()) {
-      if (deadlineMs !== undefined && deadlineMs - Date.now() < MIN_SEGMENT_WINDOW_MS) {
+      if (deadlineMs - Date.now() < MIN_SEGMENT_WINDOW_MS) {
         stopped = true;
         break;
       }
