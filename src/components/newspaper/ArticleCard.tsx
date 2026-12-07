@@ -35,7 +35,8 @@ export function ArticleCard({ article, liked, onOpen, onToggleLike }: ArticleCar
               article.verificationStatus === "repo_update"
                 ? "object-contain p-2 bg-white"
                 : "object-cover"
-            }`}          />
+            }`}
+          />
         </div>
       )}
 
