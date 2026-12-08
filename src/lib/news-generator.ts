@@ -1,5 +1,13 @@
 import { GoogleGenAI } from "@google/genai";
-import { countWords, generateJsonWithGemini, MIN_GEMINI_WINDOW_MS, toImportance } from "./gemini";
+import {
+  countWords,
+  draftArticlesWithGemini,
+  FALLBACK_MODEL,
+  MIN_GEMINI_WINDOW_MS,
+  PRIMARY_MODEL,
+  toImportance,
+  type DraftingGemini,
+} from "./gemini";
 import { GeminiRpmLimiter } from "./gemini-limiter";
 import { buildEditorialLearningProfile, type EditorialLearningProfile } from "./learning";
 import { SECTIONS, SEED_TOPIC_LABELS } from "./profile";
@@ -68,7 +76,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
       {
         q: "NVIDIA AMD GPU DLSS FSR Radeon RTX benchmark",
         mkt: "en-US",
-        extraRssUrls: ["https://www.phoronix.com/rss.php"],
+        extraRssUrls: ["https://www.techpowerup.com/rss/news"],
         filteredRssFeeds: [
           {
             url: "https://arstechnica.com/feed/",
@@ -82,14 +90,14 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         maxCandidates: 10,
       },
       {
-        q: "tarjetas graficas AMD NVIDIA Ryzen monitores OLED modding PC",
+        q: "tarjetas graficas AMD NVIDIA",
         mkt: "es-ES",
-        extraRssUrls: ["https://elchapuzasinformatico.com/feed/"],
+        extraRssUrls: ["https://hardzone.es/feed/"],
         maxAgeDays: 5,
         maxCandidates: 10,
       },
       {
-        q: "TSMC semiconductor GPU architecture Ray Tracing Path Tracing",
+        q: "TSMC semiconductor GPU",
         mkt: "en-US",
         maxAgeDays: 6,
         maxCandidates: 7,
@@ -112,14 +120,14 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         maxCandidates: 9,
       },
       {
-        q: "PC gaming performance patch Minecraft Sodium Zelda",
+        q: "PC gaming performance patch",
         mkt: "en-US",
-        extraRssUrls: ["https://www.dsogaming.com/feed/"],
+        extraRssUrls: ["https://www.rockpapershotgun.com/feed"],
         maxAgeDays: 5,
         maxCandidates: 9,
       },
       {
-        q: "videojuegos PC Steam Silksong Forza Horizon",
+        q: "Steam juegos",
         mkt: "es-ES",
         extraRssUrls: ["https://www.vidaextra.com/feedburner.xml"],
         maxAgeDays: 5,
@@ -133,13 +141,13 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     maxCap: 9,
     queries: [
       {
-        q: "AI model LLM benchmark SWE-bench GPQA Gemini OpenAI Anthropic Claude",
+        q: "OpenAI Anthropic Gemini",
         mkt: "en-US",
         maxAgeDays: 5,
         maxCandidates: 9,
       },
       {
-        q: "inteligencia artificial Apple Xiaomi Samsung Huawei smartphone",
+        q: "inteligencia artificial smartphone",
         mkt: "es-ES",
         filteredRssFeeds: [
           {
@@ -168,7 +176,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         maxCandidates: 8,
       },
       {
-        q: "hiperdeportivos superdeportivos coches electricos bateria",
+        q: "coche electrico",
         mkt: "es-ES",
         filteredRssFeeds: [
           {
@@ -188,10 +196,16 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     maxCap: 4,
     queries: [
       {
-        q: "IBEX 35 Nasdaq bolsa acciones NVIDIA AMD TSMC Apple",
+        q: "IBEX 35",
         mkt: "es-ES",
         maxAgeDays: 4,
-        maxCandidates: 8,
+        maxCandidates: 5,
+      },
+      {
+        q: "Nasdaq NVIDIA acciones",
+        mkt: "es-ES",
+        maxAgeDays: 4,
+        maxCandidates: 5,
       },
     ],
   },
@@ -201,7 +215,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     maxCap: 4,
     queries: [
       {
-        q: "voleibol Aragon Zaragoza FAVB Superliga",
+        q: "voleibol Superliga",
         mkt: "es-ES",
         extraRssUrls: ["https://favb.es/feed/"],
         maxAgeDays: 12,
@@ -215,7 +229,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     maxCap: 8,
     queries: [
       {
-        q: "Spider-Man Marvel MCU estreno cine ciencia ficcion",
+        q: "Marvel estreno",
         mkt: "es-ES",
         filteredRssFeeds: [
           {
@@ -228,7 +242,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         maxCandidates: 8,
       },
       {
-        q: "anime Haikyuu My Hero Academia One Punch Man Hunter x Hunter",
+        q: "anime temporada",
         mkt: "es-ES",
         extraRssUrls: ["https://ramenparados.com/feed/"],
         maxAgeDays: 7,
@@ -255,10 +269,16 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     maxCap: 3,
     queries: [
       {
-        q: "PS5 Switch 2 emulator static recompilation PC GitHub release",
+        q: "PS5 emulator",
         mkt: "en-US",
         maxAgeDays: 6,
-        maxCandidates: 7,
+        maxCandidates: 5,
+      },
+      {
+        q: "static recompilation",
+        mkt: "en-US",
+        maxAgeDays: 6,
+        maxCandidates: 5,
       },
     ],
   },
@@ -305,8 +325,7 @@ function areTitlesSimilar(a: string, b: string): boolean {
 const WEB_VERIFICATION_STATUSES = ["official", "corroborated", "rumor"] as const;
 
 async function buildRepoArticlesBatch(
-  ai: GoogleGenAI,
-  limiter: GeminiRpmLimiter,
+  gemini: DraftingGemini,
   reports: RepoUpdateReport[],
   repoLearningDirective: string | undefined,
   opts: { quickMode: boolean; deadlineMs?: number; onDeadline?: (skippedChunks: number) => void }
@@ -380,17 +399,15 @@ REGLAS:
 Repositorios reales:
 ${reportsText}`;
 
-    const parsed = await generateJsonWithGemini<{
-      articles: Array<{
-        repoKey: string;
-        shouldPublish: boolean;
-        title: string;
-        subtitle: string;
-        bodyMarkdown: string;
-        verificationNote: string;
-        importance: number;
-      }>;
-    }>(ai, limiter, prompt, timeoutMs, maxAttempts, opts.deadlineMs, deadlineState);
+    const parsed = await draftArticlesWithGemini<{
+      repoKey: string;
+      shouldPublish: boolean;
+      title: string;
+      subtitle: string;
+      bodyMarkdown: string;
+      verificationNote: string;
+      importance: number;
+    }>(gemini, prompt, timeoutMs, maxAttempts, opts.deadlineMs, deadlineState);
 
     if (deadlineState.deadlineHit) {
       opts.onDeadline?.(chunks.length - chunkIndex);
@@ -501,8 +518,7 @@ function getSectionDepthRules(sectionSlug: string): string {
 }
 
 async function draftChunkFromSources(
-  ai: GoogleGenAI,
-  limiter: GeminiRpmLimiter,
+  gemini: DraftingGemini,
   section: SectionDefinition,
   sources: GatheredSource[],
   youtubeVideos: GatheredStoryBundle["youtubeVideos"],
@@ -589,9 +605,8 @@ Devuelve SOLO JSON válido:
 }`;
 
   const deadlineState = { deadlineHit: false };
-  const parsed = await generateJsonWithGemini<{ articles: DraftFromChunk[] }>(
-    ai,
-    limiter,
+  const parsed = await draftArticlesWithGemini<DraftFromChunk>(
+    gemini,
     prompt,
     quickMode ? 18000 : 28000,
     quickMode ? 2 : 3,
@@ -599,7 +614,7 @@ Devuelve SOLO JSON válido:
     deadlineState
   );
   if (deadlineState.deadlineHit) onDeadline?.();
-  if (!parsed?.articles || !Array.isArray(parsed.articles)) return [];
+  if (!parsed) return [];
 
   const out: Array<Omit<Article, "id" | "editionId" | "publishedAt">> = [];
   for (const draft of parsed.articles.slice(0, targetCount)) {
@@ -691,6 +706,9 @@ export async function generateFullEdition(
 
     const ai = new GoogleGenAI({ apiKey });
     const limiter = new GeminiRpmLimiter(11, 62000);
+    // One per model: drafting retries and videos share the fallback model's window.
+    const fallbackLimiter = FALLBACK_MODEL === PRIMARY_MODEL ? limiter : new GeminiRpmLimiter(11, 62000);
+    const gemini: DraftingGemini = { ai, limiter, fallbackLimiter, lostBatches: 0, rescuedBatches: 0 };
     const hasDeadline = options.isQuickManual || options.webDeadline;
     const softDeadlineMs = hasDeadline ? runStartedMs + WEB_SOFT_DEADLINE_MS : undefined;
     const geminiDeadlineMs = hasDeadline ? runStartedMs + WEB_GEMINI_DEADLINE_MS : undefined;
@@ -949,7 +967,7 @@ export async function generateFullEdition(
     if (reportsToPublish.length > 0) {
       const repoLearning = learning.bySection["repos-emulacion"]?.promptDirective;
       draftTasks.push(() =>
-        buildRepoArticlesBatch(ai, limiter, reportsToPublish, repoLearning, {
+        buildRepoArticlesBatch(gemini, reportsToPublish, repoLearning, {
           quickMode: Boolean(options.isQuickManual),
           deadlineMs: geminiDeadlineMs,
           onDeadline: (skippedChunks) => {
@@ -977,8 +995,7 @@ export async function generateFullEdition(
           if (batchTarget <= 0 || batchSources.length === 0) continue;
           list.push(() =>
             draftChunkFromSources(
-              ai,
-              limiter,
+              gemini,
               sec,
               batchSources,
               b === 0 ? data.youtubeVideos : [],
@@ -1030,6 +1047,13 @@ export async function generateFullEdition(
       logStep(`Aviso: límite preventivo de tiempo (${WEB_SOFT_DEADLINE_MS / 1000}s) alcanzado en modo web; guardando lotes completados.`);
     }
 
+    if (gemini.rescuedBatches) {
+      logStep(`Modelo de reserva (${FALLBACK_MODEL}): ${gemini.rescuedBatches} lote(s) rescatado(s).`);
+    }
+    if (gemini.lostBatches) {
+      logStep(`Aviso: ${gemini.lostBatches} lote(s) de redacción perdido(s) por fallos de Gemini.`);
+    }
+
     const allDrafted = nestedResults.filter(Array.isArray).flat();
     const repoArticles = allDrafted.filter((a) => a.verificationStatus === "repo_update");
     const webArticles = allDrafted.filter((a) => a.verificationStatus !== "repo_update");
@@ -1046,6 +1070,7 @@ export async function generateFullEdition(
         const video = await addYouTubeVideos({
           ai,
           primaryLimiter: limiter,
+          videoLimiter: fallbackLimiter,
           articles: allArticles,
           mutedLabels: prefs.filter((p) => p.status === "muted").map((p) => p.label),
           deadlineMs: geminiDeadlineMs ?? videoDeadlineMs(options.publishNotBefore, Date.now()),
@@ -1124,11 +1149,12 @@ export async function generateFullEdition(
       `Edición publicada: ${saved.articles.length} artículos (${repoArticles.length} repos, ${webCount} web) a las ${actualSpainTime}`
     );
 
+    const timedOut = hitSoftDeadline || hitRepoDeadline || hitSectionDeadline;
     await saveEditionLog({
       editionId: saved.edition.id,
       slot,
       source: logSource,
-      status: hitSoftDeadline || hitRepoDeadline || hitSectionDeadline ? "partial" : "success",
+      status: timedOut || gemini.lostBatches ? "partial" : "success",
       startedAt: startedAtIso,
       finishedAt: new Date().toISOString(),
       durationMs: Date.now() - runStartedMs,
@@ -1136,8 +1162,11 @@ export async function generateFullEdition(
       repoUpdates: repoArticles.length,
       webArticles: webCount,
       steps,
-      errorMessage: hitSoftDeadline || hitRepoDeadline || hitSectionDeadline
-        ? "Guardada parcialmente antes del límite de tiempo web" : null,
+      errorMessage: timedOut
+        ? "Guardada parcialmente antes del límite de tiempo web"
+        : gemini.lostBatches
+        ? `Guardada parcialmente: Gemini falló en ${gemini.lostBatches} lote(s)`
+        : null,
     }).catch((logErr) => console.warn("Error guardando log de edición:", logErr));
 
     return {
