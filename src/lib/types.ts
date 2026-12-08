@@ -22,6 +22,28 @@ export interface YouTubeChannel {
   status: "active" | "muted";
 }
 
+export type NewsletterPublishSlot = "morning" | "evening";
+
+export interface NewsletterSource {
+  id: string;
+  name: string;
+  senderHint: string;
+  status: "active" | "muted";
+}
+
+export interface NewsletterEmail {
+  id: string;
+  dedupeKey: string;
+  senderEmail: string;
+  senderName: string;
+  subject: string;
+  bodyText: string;
+  webUrl: string;
+  receivedAt: string;
+  processedAt: string | null;
+  outcome: "article" | "skipped" | null;
+}
+
 export interface SeenVideo {
   videoId: string;
   channelId: string;
@@ -144,6 +166,6 @@ export interface SectionDefinition {
   icon: string;
   description: string;
   editorialFocus: string;
-  /** Filled from the followed channels instead of the news search. */
-  source?: "youtube";
+  /** Filled from the followed channels or newsletters instead of the news search. */
+  source?: "youtube" | "newsletter";
 }

@@ -303,6 +303,53 @@ insert into public.youtube_channels (channel_id, name, avatar_url) values
   ('UCcjIvuxmWlS5IEQ0JdPV4Ng', 'Rubius Z', 'https://yt3.ggpht.com/ytc/AIdro_n0Vd8NnC3LfY79I0ddwZ5N-Dw6NYyk7cQxL3t989gGdQ4=s240-c-k-c0x00ffffff-no-rj')
 on conflict (channel_id) do nothing;
 
+-- Newsletters (#66). Also in supabase/migrations/20261208173000_newsletters.sql.
+create table if not exists public.newsletter_sources (
+  id          text primary key,
+  name        text not null,
+  sender_hint text not null default '',
+  status      text not null default 'active' check (status in ('active', 'muted')),
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists public.newsletter_inbox (
+  id           uuid primary key default gen_random_uuid(),
+  dedupe_key   text not null unique,
+  sender_email text not null,
+  sender_name  text not null default '',
+  subject      text not null,
+  body_text    text not null,
+  web_url      text not null default '',
+  received_at  timestamptz not null default now(),
+  processed_at timestamptz,
+  outcome      text check (outcome in ('article', 'skipped'))
+);
+
+create index if not exists idx_newsletter_inbox_pending
+  on public.newsletter_inbox (received_at)
+  where processed_at is null;
+
+create index if not exists idx_newsletter_inbox_received_at
+  on public.newsletter_inbox (received_at);
+
+create table if not exists public.app_settings (
+  key        text primary key,
+  value      text not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.newsletter_sources enable row level security;
+alter table public.newsletter_inbox enable row level security;
+alter table public.app_settings enable row level security;
+
+insert into public.newsletter_sources (id, name, sender_hint) values
+  ('nate-gentile', 'Nate Gentile', 'nategentile.com')
+on conflict (id) do nothing;
+
+insert into public.app_settings (key, value) values
+  ('newsletter_slot', 'morning')
+on conflict (key) do nothing;
+
 -- Privileges (#46). Also in supabase/migrations/20261203104854_revoke_anon_privileges.sql.
 -- The app only uses service_role (server-side), which keeps its grants and bypasses RLS.
 

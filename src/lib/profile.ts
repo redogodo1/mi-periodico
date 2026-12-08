@@ -83,6 +83,15 @@ export const SECTIONS: SectionDefinition[] = [
     source: "youtube",
   },
   {
+    slug: "newsletters",
+    name: "Newsletters",
+    shortName: "Newsletters",
+    icon: "Mail",
+    description: "Resúmenes de las newsletters recibidas por correo.",
+    editorialFocus: "Resumen claro y estructurado de cada newsletter recibida.",
+    source: "newsletter",
+  },
+  {
     slug: "politica",
     name: "Política (Dosis Breve)",
     shortName: "Política",

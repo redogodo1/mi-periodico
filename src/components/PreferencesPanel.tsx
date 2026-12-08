@@ -8,6 +8,7 @@ import { ACCENTS, type AccentId } from "@/lib/theme";
 import { useDialog } from "./useDialog";
 import { DeleteButton } from "./DeleteButton";
 import { YouTubeChannels } from "./YouTubeChannels";
+import { NewsletterSources } from "./NewsletterSources";
 import type { TopicPreference, TrackedRepoConfig, UserFeedbackEntry } from "@/lib/types";
 
 interface PreferencesResponse {
@@ -398,6 +399,8 @@ export function PreferencesPanel({
         </div>
 
         <YouTubeChannels />
+
+        <NewsletterSources />
 
         {/* Learned from Article Surveys */}
         {learnedLines.length > 0 && (
