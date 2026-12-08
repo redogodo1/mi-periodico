@@ -7,6 +7,7 @@ import { ArticleModal } from "./ArticleModal";
 import { LogsModal } from "./LogsModal";
 import { PreferencesPanel } from "./PreferencesPanel";
 import { PinGate } from "./PinGate";
+import { SearchModal } from "./SearchModal";
 import { UNAUTHORIZED_EVENT } from "@/lib/client-fetch";
 import type { InitialData } from "./newspaper/types";
 import { useTheme } from "./newspaper/useTheme";
@@ -29,6 +30,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
 
   const { theme, changeTheme, accent, changeAccent } = useTheme();
@@ -55,6 +57,19 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, []);
+
+  useEffect(() => {
+    if (!authenticated) return;
+    const onSlash = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const typing = (e.target as Element).closest("input, textarea, select, [contenteditable]");
+      if (typing || document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      setSearchOpen(true);
+    };
+    window.addEventListener("keydown", onSlash);
+    return () => window.removeEventListener("keydown", onSlash);
+  }, [authenticated]);
 
   const { portwatchPercent, portwatchLeader } = useHeaderMetrics(
     initial,
@@ -107,6 +122,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
         portwatchPercent={portwatchPercent}
         portwatchLeader={portwatchLeader}
         anyps5Percent={anyps5Percent}
+        onOpenSearch={() => setSearchOpen(true)}
         onOpenLogs={() => setLogsOpen(true)}
         onOpenPrefs={() => setPrefsOpen(true)}
         selectedSection={selectedSection}
@@ -179,6 +195,8 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
         El Diario Personal · Edición automática a las 06:30 y 18:40 (hora de España) · Enlaces e imágenes verificados antes de publicar
       </footer>
 
+      {/* before ArticleModal, so an article opened from a result is painted on top */}
+      {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} onOpenArticle={setActiveArticle} />}
       <ArticleModal article={activeArticle} onClose={() => setActiveArticle(null)} />
       <PreferencesPanel
         open={prefsOpen}
