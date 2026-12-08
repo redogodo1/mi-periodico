@@ -146,6 +146,7 @@ export async function draftArticlesWithGemini<T>(
   });
   if (Array.isArray(first?.articles)) return first;
   // The primary may have given up only because its retry wait did not fit.
+  const primaryHitDeadline = state.deadlineHit;
   state.deadlineHit = false;
   const second = await generateJsonWithGemini<Draft>(ai, fallbackLimiter, prompt, timeoutMs, 1, deadlineMs, state, {
     model: FALLBACK_MODEL,
@@ -155,6 +156,7 @@ export async function draftArticlesWithGemini<T>(
     return second;
   }
   // Batches cut by the deadline are reported as such, not as Gemini failures.
+  state.deadlineHit ||= primaryHitDeadline;
   if (!state.deadlineHit) gemini.lostBatches += 1;
   return null;
 }
