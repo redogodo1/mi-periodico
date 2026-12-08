@@ -696,7 +696,7 @@ export async function generateFullEdition(
     const limiter = new GeminiRpmLimiter(11, 62000);
     // One per model: drafting retries and videos share the fallback model's window.
     const fallbackLimiter = FALLBACK_MODEL === PRIMARY_MODEL ? limiter : new GeminiRpmLimiter(11, 62000);
-    const gemini: DraftingGemini = { ai, limiter, fallbackLimiter };
+    const gemini: DraftingGemini = { ai, limiter, fallbackLimiter, lostBatches: 0, rescuedBatches: 0 };
     const hasDeadline = options.isQuickManual || options.webDeadline;
     const softDeadlineMs = hasDeadline ? runStartedMs + WEB_SOFT_DEADLINE_MS : undefined;
     const geminiDeadlineMs = hasDeadline ? runStartedMs + WEB_GEMINI_DEADLINE_MS : undefined;
@@ -1035,6 +1035,13 @@ export async function generateFullEdition(
       logStep(`Aviso: límite preventivo de tiempo (${WEB_SOFT_DEADLINE_MS / 1000}s) alcanzado en modo web; guardando lotes completados.`);
     }
 
+    if (gemini.rescuedBatches) {
+      logStep(`Modelo de reserva (${FALLBACK_MODEL}): ${gemini.rescuedBatches} lote(s) rescatado(s).`);
+    }
+    if (gemini.lostBatches) {
+      logStep(`Aviso: ${gemini.lostBatches} lote(s) de redacción perdido(s) por fallos de Gemini.`);
+    }
+
     const allDrafted = nestedResults.filter(Array.isArray).flat();
     const repoArticles = allDrafted.filter((a) => a.verificationStatus === "repo_update");
     const webArticles = allDrafted.filter((a) => a.verificationStatus !== "repo_update");
@@ -1130,11 +1137,12 @@ export async function generateFullEdition(
       `Edición publicada: ${saved.articles.length} artículos (${repoArticles.length} repos, ${webCount} web) a las ${actualSpainTime}`
     );
 
+    const timedOut = hitSoftDeadline || hitRepoDeadline || hitSectionDeadline;
     await saveEditionLog({
       editionId: saved.edition.id,
       slot,
       source: logSource,
-      status: hitSoftDeadline || hitRepoDeadline || hitSectionDeadline ? "partial" : "success",
+      status: timedOut || gemini.lostBatches ? "partial" : "success",
       startedAt: startedAtIso,
       finishedAt: new Date().toISOString(),
       durationMs: Date.now() - runStartedMs,
@@ -1142,8 +1150,11 @@ export async function generateFullEdition(
       repoUpdates: repoArticles.length,
       webArticles: webCount,
       steps,
-      errorMessage: hitSoftDeadline || hitRepoDeadline || hitSectionDeadline
-        ? "Guardada parcialmente antes del límite de tiempo web" : null,
+      errorMessage: timedOut
+        ? "Guardada parcialmente antes del límite de tiempo web"
+        : gemini.lostBatches
+        ? `Guardada parcialmente: Gemini falló en ${gemini.lostBatches} lote(s)`
+        : null,
     }).catch((logErr) => console.warn("Error guardando log de edición:", logErr));
 
     return {

@@ -123,6 +123,8 @@ export interface DraftingGemini {
   ai: GoogleGenAI;
   limiter: GeminiRpmLimiter;
   fallbackLimiter: GeminiRpmLimiter;
+  lostBatches: number;
+  rescuedBatches: number;
 }
 
 /**
@@ -130,7 +132,7 @@ export interface DraftingGemini {
  * and the last one to FALLBACK_MODEL. An empty `articles` list is a valid answer.
  */
 export async function draftArticlesWithGemini<T>(
-  { ai, limiter, fallbackLimiter }: DraftingGemini,
+  gemini: DraftingGemini,
   prompt: string,
   timeoutMs: number,
   maxAttempts: number,
@@ -138,6 +140,7 @@ export async function draftArticlesWithGemini<T>(
   state: { deadlineHit: boolean }
 ): Promise<{ articles: T[] } | null> {
   type Draft = { articles: T[] };
+  const { ai, limiter, fallbackLimiter } = gemini;
   const first = await generateJsonWithGemini<Draft>(ai, limiter, prompt, timeoutMs, maxAttempts - 1, deadlineMs, state, {
     overloadDelayMs: OVERLOAD_RETRY_DELAY_MS,
   });
@@ -147,5 +150,11 @@ export async function draftArticlesWithGemini<T>(
   const second = await generateJsonWithGemini<Draft>(ai, fallbackLimiter, prompt, timeoutMs, 1, deadlineMs, state, {
     model: FALLBACK_MODEL,
   });
-  return Array.isArray(second?.articles) ? second : null;
+  if (Array.isArray(second?.articles)) {
+    gemini.rescuedBatches += 1;
+    return second;
+  }
+  // Batches cut by the deadline are reported as such, not as Gemini failures.
+  if (!state.deadlineHit) gemini.lostBatches += 1;
+  return null;
 }
