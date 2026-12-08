@@ -76,7 +76,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
       {
         q: "NVIDIA AMD GPU DLSS FSR Radeon RTX benchmark",
         mkt: "en-US",
-        extraRssUrls: ["https://www.phoronix.com/rss.php"],
+        extraRssUrls: ["https://www.techpowerup.com/rss/news"],
         filteredRssFeeds: [
           {
             url: "https://arstechnica.com/feed/",
@@ -90,14 +90,14 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         maxCandidates: 10,
       },
       {
-        q: "tarjetas graficas AMD NVIDIA Ryzen monitores OLED modding PC",
+        q: "tarjetas graficas AMD NVIDIA",
         mkt: "es-ES",
-        extraRssUrls: ["https://elchapuzasinformatico.com/feed/"],
+        extraRssUrls: ["https://hardzone.es/feed/"],
         maxAgeDays: 5,
         maxCandidates: 10,
       },
       {
-        q: "TSMC semiconductor GPU architecture Ray Tracing Path Tracing",
+        q: "TSMC semiconductor GPU",
         mkt: "en-US",
         maxAgeDays: 6,
         maxCandidates: 7,
@@ -120,14 +120,14 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         maxCandidates: 9,
       },
       {
-        q: "PC gaming performance patch Minecraft Sodium Zelda",
+        q: "PC gaming performance patch",
         mkt: "en-US",
-        extraRssUrls: ["https://www.dsogaming.com/feed/"],
+        extraRssUrls: ["https://www.rockpapershotgun.com/feed"],
         maxAgeDays: 5,
         maxCandidates: 9,
       },
       {
-        q: "videojuegos PC Steam Silksong Forza Horizon",
+        q: "Steam juegos",
         mkt: "es-ES",
         extraRssUrls: ["https://www.vidaextra.com/feedburner.xml"],
         maxAgeDays: 5,
@@ -141,13 +141,13 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     maxCap: 9,
     queries: [
       {
-        q: "AI model LLM benchmark SWE-bench GPQA Gemini OpenAI Anthropic Claude",
+        q: "OpenAI Anthropic Gemini",
         mkt: "en-US",
         maxAgeDays: 5,
         maxCandidates: 9,
       },
       {
-        q: "inteligencia artificial Apple Xiaomi Samsung Huawei smartphone",
+        q: "inteligencia artificial smartphone",
         mkt: "es-ES",
         filteredRssFeeds: [
           {
@@ -176,7 +176,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         maxCandidates: 8,
       },
       {
-        q: "hiperdeportivos superdeportivos coches electricos bateria",
+        q: "coche electrico",
         mkt: "es-ES",
         filteredRssFeeds: [
           {
@@ -196,7 +196,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     maxCap: 4,
     queries: [
       {
-        q: "IBEX 35 Nasdaq bolsa acciones NVIDIA AMD TSMC Apple",
+        q: "IBEX 35",
         mkt: "es-ES",
         maxAgeDays: 4,
         maxCandidates: 8,
@@ -209,7 +209,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     maxCap: 4,
     queries: [
       {
-        q: "voleibol Aragon Zaragoza FAVB Superliga",
+        q: "voleibol Superliga",
         mkt: "es-ES",
         extraRssUrls: ["https://favb.es/feed/"],
         maxAgeDays: 12,
@@ -223,7 +223,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     maxCap: 8,
     queries: [
       {
-        q: "Spider-Man Marvel MCU estreno cine ciencia ficcion",
+        q: "Marvel estreno",
         mkt: "es-ES",
         filteredRssFeeds: [
           {
@@ -236,7 +236,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
         maxCandidates: 8,
       },
       {
-        q: "anime Haikyuu My Hero Academia One Punch Man Hunter x Hunter",
+        q: "anime temporada",
         mkt: "es-ES",
         extraRssUrls: ["https://ramenparados.com/feed/"],
         maxAgeDays: 7,
@@ -263,7 +263,7 @@ const SECTION_SEARCH_PLANS: SectionSearchPlan[] = [
     maxCap: 3,
     queries: [
       {
-        q: "PS5 Switch 2 emulator static recompilation PC GitHub release",
+        q: "PS5 emulator",
         mkt: "en-US",
         maxAgeDays: 6,
         maxCandidates: 7,

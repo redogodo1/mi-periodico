@@ -212,7 +212,7 @@ Agreed direction:
 ### A. Change sections, topics or feeds
 1. Edit `SECTIONS` and `getDefaultTopicPreferences()` in `src/lib/profile.ts`.
 2. Update `SECTION_SEARCH_PLANS` and `getSectionDepthRules()` in `src/lib/news-generator.ts`.
-3. Test each new feed URL for HTTP 200 first; some sites block cloud IPs.
+3. Test each new feed URL for HTTP 200 first, and check that its article pages pass `verifyWebPage`; some sites serve the feed and block the pages, or block cloud IPs. Keep Bing queries to a few words and check them with `searchBingNews`: long ones often return nothing.
 4. For broad feeds that cover many topics, use `filteredRssFeeds: [{ url, keywords, sourceLabel }]` instead of `extraRssUrls`.
 5. Tell the user to refresh `topic_preferences` in Supabase if the defaults changed (invariant 13).
 
