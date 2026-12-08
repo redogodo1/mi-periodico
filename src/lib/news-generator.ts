@@ -1,5 +1,13 @@
 import { GoogleGenAI } from "@google/genai";
-import { countWords, generateJsonWithGemini, MIN_GEMINI_WINDOW_MS, toImportance } from "./gemini";
+import {
+  countWords,
+  draftArticlesWithGemini,
+  FALLBACK_MODEL,
+  MIN_GEMINI_WINDOW_MS,
+  PRIMARY_MODEL,
+  toImportance,
+  type DraftingGemini,
+} from "./gemini";
 import { GeminiRpmLimiter } from "./gemini-limiter";
 import { buildEditorialLearningProfile, type EditorialLearningProfile } from "./learning";
 import { SECTIONS, SEED_TOPIC_LABELS } from "./profile";
@@ -305,8 +313,7 @@ function areTitlesSimilar(a: string, b: string): boolean {
 const WEB_VERIFICATION_STATUSES = ["official", "corroborated", "rumor"] as const;
 
 async function buildRepoArticlesBatch(
-  ai: GoogleGenAI,
-  limiter: GeminiRpmLimiter,
+  gemini: DraftingGemini,
   reports: RepoUpdateReport[],
   repoLearningDirective: string | undefined,
   opts: { quickMode: boolean; deadlineMs?: number; onDeadline?: (skippedChunks: number) => void }
@@ -380,17 +387,15 @@ REGLAS:
 Repositorios reales:
 ${reportsText}`;
 
-    const parsed = await generateJsonWithGemini<{
-      articles: Array<{
-        repoKey: string;
-        shouldPublish: boolean;
-        title: string;
-        subtitle: string;
-        bodyMarkdown: string;
-        verificationNote: string;
-        importance: number;
-      }>;
-    }>(ai, limiter, prompt, timeoutMs, maxAttempts, opts.deadlineMs, deadlineState);
+    const parsed = await draftArticlesWithGemini<{
+      repoKey: string;
+      shouldPublish: boolean;
+      title: string;
+      subtitle: string;
+      bodyMarkdown: string;
+      verificationNote: string;
+      importance: number;
+    }>(gemini, prompt, timeoutMs, maxAttempts, opts.deadlineMs, deadlineState);
 
     if (deadlineState.deadlineHit) {
       opts.onDeadline?.(chunks.length - chunkIndex);
@@ -501,8 +506,7 @@ function getSectionDepthRules(sectionSlug: string): string {
 }
 
 async function draftChunkFromSources(
-  ai: GoogleGenAI,
-  limiter: GeminiRpmLimiter,
+  gemini: DraftingGemini,
   section: SectionDefinition,
   sources: GatheredSource[],
   youtubeVideos: GatheredStoryBundle["youtubeVideos"],
@@ -589,9 +593,8 @@ Devuelve SOLO JSON válido:
 }`;
 
   const deadlineState = { deadlineHit: false };
-  const parsed = await generateJsonWithGemini<{ articles: DraftFromChunk[] }>(
-    ai,
-    limiter,
+  const parsed = await draftArticlesWithGemini<DraftFromChunk>(
+    gemini,
     prompt,
     quickMode ? 18000 : 28000,
     quickMode ? 2 : 3,
@@ -599,7 +602,7 @@ Devuelve SOLO JSON válido:
     deadlineState
   );
   if (deadlineState.deadlineHit) onDeadline?.();
-  if (!parsed?.articles || !Array.isArray(parsed.articles)) return [];
+  if (!parsed) return [];
 
   const out: Array<Omit<Article, "id" | "editionId" | "publishedAt">> = [];
   for (const draft of parsed.articles.slice(0, targetCount)) {
@@ -691,6 +694,9 @@ export async function generateFullEdition(
 
     const ai = new GoogleGenAI({ apiKey });
     const limiter = new GeminiRpmLimiter(11, 62000);
+    // One per model: drafting retries and videos share the fallback model's window.
+    const fallbackLimiter = FALLBACK_MODEL === PRIMARY_MODEL ? limiter : new GeminiRpmLimiter(11, 62000);
+    const gemini: DraftingGemini = { ai, limiter, fallbackLimiter };
     const hasDeadline = options.isQuickManual || options.webDeadline;
     const softDeadlineMs = hasDeadline ? runStartedMs + WEB_SOFT_DEADLINE_MS : undefined;
     const geminiDeadlineMs = hasDeadline ? runStartedMs + WEB_GEMINI_DEADLINE_MS : undefined;
@@ -949,7 +955,7 @@ export async function generateFullEdition(
     if (reportsToPublish.length > 0) {
       const repoLearning = learning.bySection["repos-emulacion"]?.promptDirective;
       draftTasks.push(() =>
-        buildRepoArticlesBatch(ai, limiter, reportsToPublish, repoLearning, {
+        buildRepoArticlesBatch(gemini, reportsToPublish, repoLearning, {
           quickMode: Boolean(options.isQuickManual),
           deadlineMs: geminiDeadlineMs,
           onDeadline: (skippedChunks) => {
@@ -977,8 +983,7 @@ export async function generateFullEdition(
           if (batchTarget <= 0 || batchSources.length === 0) continue;
           list.push(() =>
             draftChunkFromSources(
-              ai,
-              limiter,
+              gemini,
               sec,
               batchSources,
               b === 0 ? data.youtubeVideos : [],
@@ -1046,6 +1051,7 @@ export async function generateFullEdition(
         const video = await addYouTubeVideos({
           ai,
           primaryLimiter: limiter,
+          videoLimiter: fallbackLimiter,
           articles: allArticles,
           mutedLabels: prefs.filter((p) => p.status === "muted").map((p) => p.label),
           deadlineMs: geminiDeadlineMs ?? videoDeadlineMs(options.publishNotBefore, Date.now()),

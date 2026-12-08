@@ -1,6 +1,6 @@
 import { MediaResolution, type GoogleGenAI } from "@google/genai";
-import { countWords, generateJsonWithGemini, PRIMARY_MODEL, toImportance } from "./gemini";
-import { GeminiRpmLimiter } from "./gemini-limiter";
+import { countWords, FALLBACK_MODEL, generateJsonWithGemini, PRIMARY_MODEL, toImportance } from "./gemini";
+import type { GeminiRpmLimiter } from "./gemini-limiter";
 import { SECTIONS } from "./profile";
 import { listSeenVideoIds, listYouTubeChannels, sumSeenVideoSeconds } from "./storage";
 import type { Article, SeenVideo } from "./types";
@@ -15,7 +15,7 @@ import {
   type FeedVideo,
 } from "./youtube";
 
-const VIDEO_MODEL = process.env.GEMINI_VIDEO_MODEL || "gemini-3.1-flash-lite";
+const VIDEO_MODEL = FALLBACK_MODEL;
 const MODEL_ERRORS = [400, 404, 503];
 const VIDEO_TIMEOUT_MS = 90_000;
 const MIN_SEGMENT_WINDOW_MS = 30_000;
@@ -114,12 +114,14 @@ No inventes datos ni pongas URLs.`;
 export async function addYouTubeVideos({
   ai,
   primaryLimiter,
+  videoLimiter,
   articles: sectionArticles,
   mutedLabels,
   deadlineMs,
 }: {
   ai: GoogleGenAI;
   primaryLimiter: GeminiRpmLimiter;
+  videoLimiter: GeminiRpmLimiter;
   articles: DraftArticle[];
   mutedLabels: string[];
   deadlineMs: number;
@@ -161,7 +163,6 @@ export async function addYouTubeVideos({
   }
   videos = videos.filter((v) => durations.has(v.videoId));
 
-  const videoLimiter = VIDEO_MODEL === PRIMARY_MODEL ? primaryLimiter : new GeminiRpmLimiter();
   const models = new Set<string>();
   const state = { deadlineHit: false, lastStatus: undefined as number | undefined, promptTokens: 0 };
   let calls = 0;

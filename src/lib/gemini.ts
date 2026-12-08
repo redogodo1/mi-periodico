@@ -2,6 +2,9 @@ import { GoogleGenAI, type GenerateContentConfig, type Part } from "@google/gena
 import { GeminiRpmLimiter } from "./gemini-limiter";
 
 export const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+// Watches the videos and takes over a drafting batch the primary model could not write.
+export const FALLBACK_MODEL = process.env.GEMINI_VIDEO_MODEL || "gemini-3.1-flash-lite";
+const OVERLOAD_RETRY_DELAY_MS = 15_000;
 
 export function toImportance(raw: unknown, min: number, fallback: number): number {
   const n = Math.round(Number(raw));
@@ -51,7 +54,7 @@ export async function generateJsonWithGemini<T>(
   maxAttempts = 3,
   deadlineMs?: number,
   state?: { deadlineHit: boolean; lastStatus?: number; promptTokens?: number },
-  call: { model?: string; parts?: Part[]; config?: GenerateContentConfig; estimatedTokens?: number; minWindowMs?: number } = {}
+  call: { model?: string; parts?: Part[]; config?: GenerateContentConfig; estimatedTokens?: number; minWindowMs?: number; overloadDelayMs?: number } = {}
 ): Promise<T | null> {
   const model = call.model ?? PRIMARY_MODEL;
   const contents = call.parts ? [{ role: "user", parts: [...call.parts, { text: prompt }] }] : prompt;
@@ -105,13 +108,44 @@ export async function generateJsonWithGemini<T>(
       if (state) state.lastStatus = (err as { status?: number }).status;
       console.warn(`[Gemini ${model} intento ${attempt + 1}] fallo:`, msg.slice(0, 150));
       if (attempt < maxAttempts - 1) {
-        const isRateOrOverload =
-          msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("503");
-        const delayMs = isRateOrOverload ? 4500 : 1200;
+        const isOverload = msg.includes("503");
+        const isRateOrOverload = isOverload || msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED");
+        const delayMs = (isOverload && call.overloadDelayMs) || (isRateOrOverload ? 4500 : 1200);
         if (remainingMs() - delayMs < minWindowMs) return giveUp();
         await new Promise((r) => setTimeout(r, delayMs));
       }
     }
   }
   return null;
+}
+
+export interface DraftingGemini {
+  ai: GoogleGenAI;
+  limiter: GeminiRpmLimiter;
+  fallbackLimiter: GeminiRpmLimiter;
+}
+
+/**
+ * Drafts one batch of articles in at most `maxAttempts` calls: all but the last go to PRIMARY_MODEL
+ * and the last one to FALLBACK_MODEL. An empty `articles` list is a valid answer.
+ */
+export async function draftArticlesWithGemini<T>(
+  { ai, limiter, fallbackLimiter }: DraftingGemini,
+  prompt: string,
+  timeoutMs: number,
+  maxAttempts: number,
+  deadlineMs: number | undefined,
+  state: { deadlineHit: boolean }
+): Promise<{ articles: T[] } | null> {
+  type Draft = { articles: T[] };
+  const first = await generateJsonWithGemini<Draft>(ai, limiter, prompt, timeoutMs, maxAttempts - 1, deadlineMs, state, {
+    overloadDelayMs: OVERLOAD_RETRY_DELAY_MS,
+  });
+  if (Array.isArray(first?.articles)) return first;
+  // The primary may have given up only because its retry wait did not fit.
+  state.deadlineHit = false;
+  const second = await generateJsonWithGemini<Draft>(ai, fallbackLimiter, prompt, timeoutMs, 1, deadlineMs, state, {
+    model: FALLBACK_MODEL,
+  });
+  return Array.isArray(second?.articles) ? second : null;
 }
