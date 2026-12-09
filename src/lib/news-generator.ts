@@ -15,6 +15,7 @@ import { inspectAllTrackedRepos, type RepoUpdateReport } from "./repo-monitor";
 import { verifySourcesAndExtractMedia } from "./link-verifier";
 import { publishWaitMs, videoDeadlineMs } from "./publish-time";
 import { addYouTubeVideos } from "./youtube-articles";
+import { addNewsletterArticles } from "./newsletter-articles";
 import {
   buildArticleMediaFromBundle,
   formatSpainShortDate,
@@ -38,6 +39,7 @@ import {
   EditionSlotTakenError,
   saveRepoCheckpoint,
   saveSeenVideos,
+  markNewsletterEmailsProcessed,
 } from "./storage";
 import type {
   Article,
@@ -1084,7 +1086,27 @@ export async function generateFullEdition(
         logStep(`Aviso: fase de YouTube omitida (${err instanceof Error ? err.message : String(err)})`);
       }
     }
-    const webCount = webArticles.length + videoArticles;
+    let newsletterUpdates: Array<{ id: string; outcome: "article" | "skipped" }> = [];
+    let newsletterArticlesCount = 0;
+    if (!options.isQuickManual) {
+      try {
+        const nl = await addNewsletterArticles({
+          ai,
+          primaryLimiter: limiter,
+          fallbackLimiter,
+          slot,
+          articles: allArticles,
+          deadlineMs: geminiDeadlineMs,
+        });
+        newsletterArticlesCount = nl.articles.length - allArticles.length;
+        newsletterUpdates = nl.processedUpdates;
+        allArticles = nl.articles.sort((a, b) => b.importance - a.importance);
+        if (nl.summary) logStep(nl.summary);
+      } catch (err) {
+        logStep(`Aviso: fase de newsletters omitida (${err instanceof Error ? err.message : String(err)})`);
+      }
+    }
+    const webCount = webArticles.length + videoArticles + newsletterArticlesCount;
 
     const waitMs =
       options.publishNotBefore && allArticles.length
@@ -1143,6 +1165,10 @@ export async function generateFullEdition(
 
     await saveSeenVideos(seenVideos).catch((seenErr) =>
       console.warn("Error guardando vídeos procesados:", seenErr)
+    );
+
+    await markNewsletterEmailsProcessed(newsletterUpdates).catch((nlErr) =>
+      console.warn("Error marcando newsletters procesadas:", nlErr)
     );
 
     logStep(

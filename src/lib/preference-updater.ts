@@ -13,7 +13,7 @@ const MUTE_PHRASES = /no me interesa(?:n)?|deja(?:r)? de|quita(?:r)?|silencia(?:
 const ACTIVATE_PHRASES = /a[ñn]ade|a[ñn]adir|agrega(?:r)?|sigue|seguir|quiero (?:m[aá]s )?(?:noticias )?(?:de|sobre)?|me interesa(?:n)?|m[aá]s (?:de|sobre)/gi;
 
 // The YouTube section follows the channel list, not topics.
-const TOPIC_SECTIONS = SECTIONS.filter((s) => s.source !== "youtube");
+const TOPIC_SECTIONS = SECTIONS.filter((s) => !s.source);
 
 // Preference edits are rare and interactive: they share one limiter per server process.
 const limiter = new GeminiRpmLimiter(11, 62000);

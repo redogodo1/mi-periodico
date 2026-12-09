@@ -10,6 +10,9 @@ import type {
   Edition,
   EditionLogEntry,
   EditionSlot,
+  NewsletterEmail,
+  NewsletterPublishSlot,
+  NewsletterSource,
   RepoCheckpoint,
   SeenVideo,
   TopicPreference,
@@ -223,6 +226,9 @@ interface LocalStore {
   editionLogs: EditionLogEntry[];
   youtubeChannels: YouTubeChannel[];
   youtubeSeenVideos: Array<SeenVideo & { processedAt: string }>;
+  newsletterSources: NewsletterSource[];
+  newsletterInbox: NewsletterEmail[];
+  newsletterSlot: NewsletterPublishSlot;
   authAttempts: Record<string, AuthAttemptEntry>;
 }
 
@@ -250,6 +256,10 @@ export interface AuthAttemptLimits {
   globalLimit: number;
   globalWindowSeconds: number;
 }
+
+const DEFAULT_NEWSLETTER_SOURCES: NewsletterSource[] = [
+  { id: "nate-gentile", name: "Nate Gentile", senderHint: "nategentile.com", status: "active" },
+];
 
 const LOCAL_STORE_PATH = path.join(process.cwd(), "data", "local-store.json");
 
@@ -285,6 +295,9 @@ function readLocalStore(): LocalStore {
         editionLogs: parsed.editionLogs ?? [],
         youtubeChannels: parsed.youtubeChannels ?? [],
         youtubeSeenVideos: parsed.youtubeSeenVideos ?? [],
+        newsletterSources: parsed.newsletterSources ?? [...DEFAULT_NEWSLETTER_SOURCES],
+        newsletterInbox: parsed.newsletterInbox ?? [],
+        newsletterSlot: parsed.newsletterSlot === "evening" ? "evening" : "morning",
         authAttempts: parsed.authAttempts ?? {},
       };
     }
@@ -303,6 +316,9 @@ function readLocalStore(): LocalStore {
     editionLogs: [],
     youtubeChannels: [],
     youtubeSeenVideos: [],
+    newsletterSources: [...DEFAULT_NEWSLETTER_SOURCES],
+    newsletterInbox: [],
+    newsletterSlot: "morning",
     authAttempts: {},
   };
 }
@@ -1158,6 +1174,7 @@ export async function pruneOldEditions({
         .filter((l) => l.finishedAt >= logCutoff)
         .map((l) => (l.editionId && doomedIds.has(l.editionId) ? { ...l, editionId: null } : l));
       store.youtubeSeenVideos = store.youtubeSeenVideos.filter((v) => v.processedAt >= videoCutoff);
+      store.newsletterInbox = store.newsletterInbox.filter((m) => m.receivedAt >= videoCutoff);
       writeLocalStore(store);
     }
     return {
@@ -1233,6 +1250,11 @@ export async function pruneOldEditions({
     ? await sb.from("youtube_seen_videos").select("video_id", { count: "exact", head: true }).lt("processed_at", videoCutoff)
     : await sb.from("youtube_seen_videos").delete({ count: "exact" }).lt("processed_at", videoCutoff);
   if (videos.error) throw new Error(`Supabase pruneOldEditions error: ${videos.error.message}`);
+
+  const inbox = dryRun
+    ? await sb.from("newsletter_inbox").select("id", { count: "exact", head: true }).lt("received_at", videoCutoff)
+    : await sb.from("newsletter_inbox").delete({ count: "exact" }).lt("received_at", videoCutoff);
+  if (inbox.error) throw new Error(`Supabase pruneOldEditions error: ${inbox.error.message}`);
 
   return { cutoffDate, editions, articlesDeleted, editionLogsDeleted, seenVideosDeleted: videos.count ?? 0, dryRun };
 }
@@ -1355,4 +1377,221 @@ export async function countArticleFeedback(): Promise<number> {
     .select("article_id", { count: "exact", head: true });
   if (error) throw new Error(`Supabase countArticleFeedback error: ${error.message}`);
   return count ?? 0;
+}
+
+function slugifyNewsletterId(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64) || `nl-${crypto.randomBytes(4).toString("hex")}`;
+}
+
+export async function listNewsletterSources(): Promise<NewsletterSource[]> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return [...readLocalStore().newsletterSources].sort((a, b) => a.name.localeCompare(b.name, "es"));
+  }
+  const { data, error } = await sb.from("newsletter_sources").select("*");
+  if (error || !Array.isArray(data)) throw new Error(`listNewsletterSources: ${error?.message ?? "sin datos"}`);
+  return data
+    .map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      senderHint: String(row.sender_hint ?? ""),
+      status: row.status as NewsletterSource["status"],
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
+/** Returns false when a source with the same slug/id already exists. */
+export async function addNewsletterSource(input: { name: string; senderHint?: string }): Promise<boolean> {
+  const name = input.name.trim();
+  const senderHint = (input.senderHint ?? "").trim();
+  const id = slugifyNewsletterId(name);
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    if (store.newsletterSources.some((s) => s.id === id)) return false;
+    store.newsletterSources.push({ id, name, senderHint, status: "active" });
+    writeLocalStore(store);
+    return true;
+  }
+  const { error } = await sb
+    .from("newsletter_sources")
+    .insert({ id, name, sender_hint: senderHint });
+  if (error?.code === "23505") return false;
+  if (error) throw new Error(`addNewsletterSource: ${error.message}`);
+  return true;
+}
+
+export async function setNewsletterSourceStatus(id: string, status: NewsletterSource["status"]): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    store.newsletterSources = store.newsletterSources.map((s) => (s.id === id ? { ...s, status } : s));
+    writeLocalStore(store);
+    return;
+  }
+  const { error } = await sb.from("newsletter_sources").update({ status }).eq("id", id);
+  if (error) throw new Error(`setNewsletterSourceStatus: ${error.message}`);
+}
+
+export async function removeNewsletterSource(id: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    store.newsletterSources = store.newsletterSources.filter((s) => s.id !== id);
+    writeLocalStore(store);
+    return;
+  }
+  const { error } = await sb.from("newsletter_sources").delete().eq("id", id);
+  if (error) throw new Error(`removeNewsletterSource: ${error.message}`);
+}
+
+export async function getNewsletterSlot(): Promise<NewsletterPublishSlot> {
+  const sb = getSupabaseClient();
+  if (!sb) return readLocalStore().newsletterSlot;
+  const { data, error } = await sb
+    .from("app_settings")
+    .select("value")
+    .eq("key", "newsletter_slot")
+    .maybeSingle();
+  if (error) throw new Error(`getNewsletterSlot: ${error.message}`);
+  return data?.value === "evening" ? "evening" : "morning";
+}
+
+export async function setNewsletterSlot(slot: NewsletterPublishSlot): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    store.newsletterSlot = slot;
+    writeLocalStore(store);
+    return;
+  }
+  const { error } = await sb
+    .from("app_settings")
+    .upsert({ key: "newsletter_slot", value: slot, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  if (error) throw new Error(`setNewsletterSlot: ${error.message}`);
+}
+
+/** Returns false if an email with the same dedupeKey was already stored. */
+export async function enqueueNewsletterEmail(input: {
+  dedupeKey: string;
+  senderEmail: string;
+  senderName: string;
+  subject: string;
+  bodyText: string;
+  webUrl: string;
+  receivedAt?: string;
+}): Promise<boolean> {
+  const receivedAt = input.receivedAt ?? new Date().toISOString();
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    if (store.newsletterInbox.some((m) => m.dedupeKey === input.dedupeKey)) return false;
+    store.newsletterInbox.push({
+      id: crypto.randomUUID(),
+      dedupeKey: input.dedupeKey,
+      senderEmail: input.senderEmail,
+      senderName: input.senderName,
+      subject: input.subject,
+      bodyText: input.bodyText,
+      webUrl: input.webUrl,
+      receivedAt,
+      processedAt: null,
+      outcome: null,
+    });
+    writeLocalStore(store);
+    return true;
+  }
+  const { error } = await sb.from("newsletter_inbox").insert({
+    dedupe_key: input.dedupeKey,
+    sender_email: input.senderEmail,
+    sender_name: input.senderName,
+    subject: input.subject,
+    body_text: input.bodyText,
+    web_url: input.webUrl,
+    received_at: receivedAt,
+  });
+  if (error?.code === "23505") return false;
+  if (error) throw new Error(`enqueueNewsletterEmail: ${error.message}`);
+  return true;
+}
+
+function mapNewsletterEmailRow(row: Record<string, unknown>): NewsletterEmail {
+  return {
+    id: String(row.id),
+    dedupeKey: String(row.dedupe_key),
+    senderEmail: String(row.sender_email ?? ""),
+    senderName: String(row.sender_name ?? ""),
+    subject: String(row.subject ?? ""),
+    bodyText: String(row.body_text ?? ""),
+    webUrl: String(row.web_url ?? ""),
+    receivedAt: String(row.received_at),
+    processedAt: row.processed_at ? String(row.processed_at) : null,
+    outcome: (row.outcome as NewsletterEmail["outcome"]) ?? null,
+  };
+}
+
+export async function listPendingNewsletterEmails(sinceHours = 72): Promise<NewsletterEmail[]> {
+  const cutoff = new Date(Date.now() - sinceHours * 60 * 60 * 1000).toISOString();
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return readLocalStore()
+      .newsletterInbox.filter((m) => m.processedAt === null && m.receivedAt >= cutoff)
+      .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+  }
+  const { data, error } = await sb
+    .from("newsletter_inbox")
+    .select("*")
+    .is("processed_at", null)
+    .gte("received_at", cutoff)
+    .order("received_at", { ascending: true });
+  if (error || !Array.isArray(data)) throw new Error(`listPendingNewsletterEmails: ${error?.message ?? "sin datos"}`);
+  return data.map((r) => mapNewsletterEmailRow(r as Record<string, unknown>));
+}
+
+export async function listRecentNewsletterEmails(limit = 10): Promise<NewsletterEmail[]> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return [...readLocalStore().newsletterInbox]
+      .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
+      .slice(0, limit);
+  }
+  const { data, error } = await sb
+    .from("newsletter_inbox")
+    .select("*")
+    .order("received_at", { ascending: false })
+    .limit(limit);
+  if (error || !Array.isArray(data)) throw new Error(`listRecentNewsletterEmails: ${error?.message ?? "sin datos"}`);
+  return data.map((r) => mapNewsletterEmailRow(r as Record<string, unknown>));
+}
+
+export async function markNewsletterEmailsProcessed(
+  updates: Array<{ id: string; outcome: "article" | "skipped" }>
+): Promise<void> {
+  if (!updates.length) return;
+  const processedAt = new Date().toISOString();
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const map = new Map(updates.map((u) => [u.id, u.outcome]));
+    const store = readLocalStore();
+    store.newsletterInbox = store.newsletterInbox.map((m) =>
+      map.has(m.id) ? { ...m, processedAt, outcome: map.get(m.id)! } : m
+    );
+    writeLocalStore(store);
+    return;
+  }
+  for (const outcome of ["article", "skipped"] as const) {
+    const ids = updates.filter((u) => u.outcome === outcome).map((u) => u.id);
+    if (!ids.length) continue;
+    const { error } = await sb
+      .from("newsletter_inbox")
+      .update({ processed_at: processedAt, outcome })
+      .in("id", ids);
+    if (error) throw new Error(`markNewsletterEmailsProcessed: ${error.message}`);
+  }
 }
