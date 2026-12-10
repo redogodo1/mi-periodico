@@ -135,7 +135,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `.github/workflows/ci.yml` | `npm ci`, `tsc --noEmit` and `build` on every PR into `main`. No secrets: the build doesn't need env vars. |
 | `.github/workflows/daily-editions.yml` | Schedule + `workflow_dispatch` (`morning`, `evening`, `manual`). |
 | `supabase/schema.sql` | Full idempotent schema for a fresh install, pasted by hand into the Supabase SQL editor. |
-| `.agents/skills/` | Project skills (`supabase-postgres-best-practices`). |
+| `.agents/skills/` | Project skills (`supabase-postgres-best-practices`, `modern-web-guidance`, `frontend-design`, `web-design-guidelines`). |
 | `docs/AUDIT.md` | Audit of known problems (Spanish), with evidence and proposed fixes. |
 
 ## 5. Invariants (do not break these)
@@ -175,6 +175,12 @@ The main session sets up each worktree and passes these rules in the subagent's 
 21. Enable RLS on every new table in the same migration. Otherwise the table is readable through the Supabase Data API if a role other than `postgres` (for example a tool that connects as `supabase_admin`) creates it, because only `postgres`'s default privileges were revoked.
 22. `fetchRssFeed`, `fetchJsonSafe`, `verifyWebPage`, `verifyImageUrl` and the helpers in `youtube.ts` fetch through `safeFetch` in `src/lib/safe-fetch.ts`, which rejects non-http(s) URLs, blocked names (`localhost`, `.local`, `.internal`, metadata hosts) and private, loopback, link-local, CGNAT, multicast, reserved and documentation IPv4/IPv6 addresses plus the NAT64, 6to4 and SIIT ranges that embed IPv4 (`isPrivateAddress`), resolves DNS and rejects if any address is private, and follows at most 10 redirects itself, re-checking each one. `GITHUB_TOKEN` goes only to hostname `api.github.com`. DNS rebinding between the check and the connect is not covered, so keep user-supplied URLs out of these helpers unless that risk is acceptable. New fetch helpers for third-party URLs must use `safeFetch`.
 23. Any fetch helper must keep its abort timer running until the body is read, and cap the bytes it reads. Use `withAbortTimeout` and `readTextCapped` from `src/lib/http.ts`; do not call `res.text()` or `res.json()` on a third-party response directly.
+
+## 5b. UI changes
+
+- Before changing HTML, CSS or client-side JS in `src/components/` or `src/app/`, read `.agents/skills/modern-web-guidance/SKILL.md` and follow it. Its `npx modern-web-guidance` commands fetch the guides over the network; the same guides are also in its `guides/` folder.
+- For palette, typography or layout changes, also read `.agents/skills/frontend-design/SKILL.md`. Keep the newspaper look and the three themes; every accent pair must pass WCAG AA (4.5:1).
+- To audit UI files for accessibility and UX, follow `.agents/skills/web-design-guidelines/SKILL.md` on the changed files.
 
 ## 6. Database changes
 
