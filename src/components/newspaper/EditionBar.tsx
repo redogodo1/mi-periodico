@@ -1,7 +1,30 @@
 import { Clock, Loader2, RefreshCw } from "lucide-react";
 import type { Edition } from "@/lib/types";
 
+const MADRID_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" });
+
+// Yesterday's Madrid date, taken as the day before today's date at noon UTC so DST shifts can't skip a day.
+function madridDayBefore(today: string): string {
+  const d = new Date(`${today}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function relativeSlotLabel(ed: Edition): string | null {
+  if (ed.slot === "manual") return null;
+  const today = MADRID_DATE.format(new Date());
+  const part = ed.slot === "morning" ? "mañana" : "tarde";
+  if (ed.editionDate === today) return `Edición de esta ${part}`;
+  if (ed.editionDate === madridDayBefore(today)) return `Edición de ayer por la ${part}`;
+  return null;
+}
+
 function formatEditionDropdownLabel(ed: Edition): string {
+  const relative = relativeSlotLabel(ed);
+  if (relative) {
+    const stamp = formatEditionExactHour(ed);
+    return stamp ? `${relative} · ${stamp}` : relative;
+  }
   const slotPrefix =
     ed.slot === "morning"
       ? "Edición Mañana"
@@ -83,7 +106,7 @@ export function EditionBar({
         )}
         {currentEdition && (
           <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-            Publicada: <strong style={{ color: "var(--text-secondary)" }}>{formatEditionExactHour(currentEdition)}</strong> · {articlesCount} noticias verificadas
+            {articlesCount} noticias verificadas
           </span>
         )}
       </div>
