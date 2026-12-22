@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSessionAuthenticated } from "@/lib/auth";
+import { listCounters } from "@/lib/counters";
 import { isSafeExternalUrl } from "@/lib/safe-fetch";
-import { listCustomCounters } from "@/lib/storage";
 import { rankNumbers, readPageNumbers } from "@/lib/web-number";
 
 const unauthorized = () => NextResponse.json({ error: "No autorizado" }, { status: 401 });
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
-/** The reader's own counters, without reading their pages. */
+/** The reader's counters, without reading their pages. */
 export async function GET() {
   if (!(await isSessionAuthenticated())) return unauthorized();
-  return NextResponse.json({ custom: await listCustomCounters() });
+  return NextResponse.json(await listCounters());
 }
 
 /** Lists the numbers of a page so the reader can pick one. Saves nothing. */

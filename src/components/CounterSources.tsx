@@ -3,12 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { Gauge, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/client-fetch";
-import type { CustomCounter } from "@/lib/types";
+import type { CounterList } from "@/lib/types";
 import type { NumberCandidate } from "@/lib/web-number";
-
-interface CustomResponse {
-  custom: CustomCounter[];
-}
 
 interface PageNumbers {
   url: string;
@@ -30,7 +26,7 @@ const jsonRequest = (method: string, body: object): RequestInit => ({
 
 /** Adds header counters in three steps: paste a link, pick one of its numbers, name it. */
 export function CounterSources({ onChange }: { onChange: () => void }) {
-  const [custom, setCustom] = useState<CustomCounter[]>([]);
+  const [list, setList] = useState<CounterList>({ counters: [], removed: [] });
   const [url, setUrl] = useState("");
   const [page, setPage] = useState<PageNumbers | null>(null);
   const [picked, setPicked] = useState<NumberCandidate | null>(null);
@@ -40,8 +36,8 @@ export function CounterSources({ onChange }: { onChange: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    apiFetch<CustomResponse>("/api/counters/custom").then((res) => {
-      if (res.ok) setCustom(res.data.custom);
+    apiFetch<CounterList>("/api/counters/custom").then((res) => {
+      if (res.ok) setList(res.data);
       else setError(`No se pudieron cargar los contadores. ${res.error}`);
     });
   }, []);
@@ -73,13 +69,13 @@ export function CounterSources({ onChange }: { onChange: () => void }) {
   async function save(init: RequestInit): Promise<boolean> {
     setBusy(true);
     setError(null);
-    const res = await apiFetch<CustomResponse>("/api/counters", init);
+    const res = await apiFetch<CounterList>("/api/counters", init);
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
       return false;
     }
-    setCustom(res.data.custom);
+    setList(res.data);
     onChange();
     return true;
   }
@@ -97,7 +93,7 @@ export function CounterSources({ onChange }: { onChange: () => void }) {
   return (
     <div className="space-y-2.5 pt-2 border-t" style={{ borderColor: "var(--border-color)" }}>
       <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-        <Gauge className="w-3.5 h-3.5" /> Tus contadores ({custom.length})
+        <Gauge className="w-3.5 h-3.5" /> Tus contadores ({list.counters.length})
       </h3>
       <p className="text-xs" style={{ color: "var(--text-muted)" }}>
         Pega el enlace de una página y elige qué número quieres ver en la cabecera.
@@ -192,9 +188,9 @@ export function CounterSources({ onChange }: { onChange: () => void }) {
         </form>
       )}
 
-      {custom.length > 0 && (
+      {list.counters.length > 0 && (
         <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {custom.map((c) => (
+          {list.counters.map((c) => (
             <li
               key={c.id}
               className="flex min-w-0 items-center gap-2 rounded-xl border p-2 pl-3 text-xs"
@@ -220,6 +216,19 @@ export function CounterSources({ onChange }: { onChange: () => void }) {
           ))}
         </ul>
       )}
+
+      {list.removed.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          disabled={busy}
+          onClick={() => save(jsonRequest("PATCH", { id: c.id }))}
+          className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium hover:underline disabled:opacity-50 cursor-pointer"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          <Plus className="w-3.5 h-3.5" /> Volver a añadir {c.label}
+        </button>
+      ))}
     </div>
   );
 }

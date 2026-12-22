@@ -176,6 +176,19 @@ export interface Counter {
   value: string | null;
 }
 
+/** A counter as "Preferencias" lists it. */
+export interface CounterSummary {
+  id: string;
+  label: string;
+  url: string;
+}
+
+export interface CounterList {
+  counters: CounterSummary[];
+  /** Built-in counters the reader removed and can add back. */
+  removed: CounterSummary[];
+}
+
 /** A counter the reader added: a number in a web page, found again by the text around it. */
 export interface CustomCounter {
   id: string;

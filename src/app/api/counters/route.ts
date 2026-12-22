@@ -2,9 +2,9 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isSessionAuthenticated } from "@/lib/auth";
-import { readCounters } from "@/lib/counters";
+import { isBuiltInCounter, listCounters, readCounters } from "@/lib/counters";
 import { isSafeExternalUrl } from "@/lib/safe-fetch";
-import { listCustomCounters, saveCustomCounters } from "@/lib/storage";
+import { getCounterSettings, saveCustomCounters, saveHiddenCounters } from "@/lib/storage";
 import { locateNumber, readPageNumbers } from "@/lib/web-number";
 
 const MAX_CUSTOM_COUNTERS = 6;
@@ -20,7 +20,7 @@ const PostSchema = z.object({
   index: z.number().int().min(0),
 });
 
-const DeleteSchema = z.object({ id: z.string().min(1).max(80) });
+const IdSchema = z.object({ id: z.string().min(1).max(80) });
 
 /** Current values. Private: the list is the reader's, so only their browser may cache it. */
 export async function GET() {
@@ -41,18 +41,29 @@ export async function POST(req: NextRequest) {
   if (!page) return fail("No se puede leer esa página ahora.", 502);
   if (!locateNumber(page.numbers, parsed.data)) return fail("Ese número ya no está en la página. Búscalo otra vez.", 409);
 
-  const custom = await listCustomCounters();
+  const { custom } = await getCounterSettings();
   if (custom.length >= MAX_CUSTOM_COUNTERS) return fail(`Puedes tener hasta ${MAX_CUSTOM_COUNTERS} contadores.`, 409);
-  const next = [...custom, { ...parsed.data, id: crypto.randomUUID(), url: url.toString() }];
-  await saveCustomCounters(next);
-  return NextResponse.json({ custom: next });
+  await saveCustomCounters([...custom, { ...parsed.data, id: crypto.randomUUID(), url: url.toString() }]);
+  return NextResponse.json(await listCounters());
+}
+
+/** Adds back a built-in counter the reader removed. */
+export async function PATCH(req: NextRequest) {
+  if (!(await isSessionAuthenticated())) return unauthorized();
+  const parsed = IdSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return fail("Datos inválidos", 400);
+  const { hidden } = await getCounterSettings();
+  await saveHiddenCounters(hidden.filter((id) => id !== parsed.data.id));
+  return NextResponse.json(await listCounters());
 }
 
 export async function DELETE(req: NextRequest) {
   if (!(await isSessionAuthenticated())) return unauthorized();
-  const parsed = DeleteSchema.safeParse(await req.json().catch(() => null));
+  const parsed = IdSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Datos inválidos", 400);
-  const next = (await listCustomCounters()).filter((c) => c.id !== parsed.data.id);
-  await saveCustomCounters(next);
-  return NextResponse.json({ custom: next });
+  const { id } = parsed.data;
+  const { custom, hidden } = await getCounterSettings();
+  if (isBuiltInCounter(id)) await saveHiddenCounters([...new Set([...hidden, id])]);
+  else await saveCustomCounters(custom.filter((c) => c.id !== id));
+  return NextResponse.json(await listCounters());
 }

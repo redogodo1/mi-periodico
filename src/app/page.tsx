@@ -15,15 +15,16 @@ export default async function HomePage() {
           editions: [],
           edition: null,
           articles: [],
-          counters: emptyCounters(),
+          counters: [],
         }}
       />
     );
   }
 
-  const [editions, current] = await Promise.all([
+  const [editions, current, counters] = await Promise.all([
     listEditions(14),
     getEditionWithArticles(),
+    emptyCounters(),
   ]);
 
   return (
@@ -33,7 +34,7 @@ export default async function HomePage() {
         editions,
         edition: current.edition,
         articles: current.articles,
-        counters: emptyCounters(),
+        counters,
       }}
     />
   );

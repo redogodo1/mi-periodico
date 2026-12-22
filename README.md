@@ -36,7 +36,7 @@ Las redes sociales, YouTube y los agregadores genéricos mezclan noticias viejas
 
 ## Contadores en vivo en cabecera
 
-La barra superior muestra contadores que se actualizan cada 5 minutos. Para añadir los tuyos, abre **Preferencias → Tus contadores**, pega el enlace de una página y elige el número que quieres seguir (hasta 6). No sirve para páginas que cargan sus números con JavaScript. Este viene de serie, en [`src/lib/counters.ts`](./src/lib/counters.ts):
+La barra superior muestra contadores que se actualizan cada 5 minutos. Para añadir los tuyos, abre **Preferencias → Tus contadores**, pega el enlace de una página y elige el número que quieres seguir (hasta 6). No sirve para páginas que cargan sus números con JavaScript. Desde ahí también puedes quitarlos. Este viene de serie, en [`src/lib/counters.ts`](./src/lib/counters.ts):
 
 | Indicador | Fuente real | Qué mide |
 | :--- | :--- | :--- |
