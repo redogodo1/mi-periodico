@@ -134,7 +134,7 @@ const SCOPED: Record<string, () => Promise<unknown>> = {
 /** Functions that cover every journal on purpose, or touch no journal data. */
 const GLOBAL = new Set([
   "EditionSlotTakenError", "mapEditionRow", "mapArticleRow", "beginAuthAttempt", "refundAuthAttempt",
-  "pruneOldEditions", "sumSeenVideoSeconds", "countArticleFeedback",
+  "pruneOldEditions", "sumSeenVideoSeconds", "countArticleFeedback", "listJournals", "getJournal",
 ]);
 
 function assertScoped({ method, table, params, rows }: Recorded) {

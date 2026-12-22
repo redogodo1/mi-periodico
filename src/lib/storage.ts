@@ -12,6 +12,7 @@ import type {
   Edition,
   EditionLogEntry,
   EditionSlot,
+  Journal,
   NewsletterEmail,
   NewsletterPublishSlot,
   NewsletterSource,
@@ -240,6 +241,8 @@ interface LocalStore {
   customCounters: CustomCounter[];
   hiddenCounters: string[];
   authAttempts: Record<string, AuthAttemptEntry>;
+  /** Only in the first journal's file. Missing: that journal is the only one. */
+  journals?: Journal[];
 }
 
 interface ArticleLikeEntry {
@@ -362,6 +365,7 @@ function readLocalStore(journalId: string): LocalStore {
         customCounters: parsed.customCounters ?? [],
         hiddenCounters: parsed.hiddenCounters ?? [],
         authAttempts: parsed.authAttempts ?? {},
+        journals: parsed.journals,
       };
     }
   } catch {
@@ -1042,6 +1046,37 @@ export async function listEditionLogs(journalId: string, limit = 30): Promise<Ed
 
   if (error || !Array.isArray(data)) throw new Error(`listEditionLogs: ${error?.message ?? "sin datos"}`);
   return data.map(mapEditionLogRow);
+}
+
+function mapJournalRow(row: Record<string, unknown>): Journal {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    sessionVersion: Number(row.session_version),
+    isActive: row.is_active === true,
+    passphrase: row.passphrase_hash
+      ? { salt: String(row.passphrase_salt), hash: String(row.passphrase_hash), kdf: String(row.kdf) }
+      : null,
+  };
+}
+
+export async function listJournals(): Promise<Journal[]> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const first = { id: FIRST_JOURNAL_ID, name: "El Diario Personal", sessionVersion: 1, isActive: true, passphrase: null };
+    return readLocalStore(FIRST_JOURNAL_ID).journals ?? [first];
+  }
+  const { data, error } = await sb.from("journals").select("*").order("created_at");
+  if (error) throw new Error(`listJournals: ${error.message}`);
+  return data.map(mapJournalRow);
+}
+
+export async function getJournal(id: string): Promise<Journal | null> {
+  const sb = getSupabaseClient();
+  if (!sb) return (await listJournals()).find((j) => j.id === id) ?? null;
+  const { data, error } = await sb.from("journals").select("*").eq("id", id).maybeSingle();
+  if (error) throw new Error(`getJournal: ${error.message}`);
+  return data ? mapJournalRow(data) : null;
 }
 
 const AUTH_ATTEMPT_RETENTION_MS = 24 * 60 * 60 * 1000;

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isSessionAuthenticated } from "@/lib/auth";
+import { getSessionJournalId } from "@/lib/auth";
 import { buildEditorialLearningProfile } from "@/lib/learning";
-import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import {
   getArticleFeedbackByArticleId,
   countRecentArticlesBySection,
@@ -17,26 +16,28 @@ function clampScore(v: unknown, fallback = 3): number {
 }
 
 export async function GET(req: NextRequest) {
-  if (!(await isSessionAuthenticated())) {
+  const journalId = await getSessionJournalId();
+  if (!journalId) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
   const articleId = req.nextUrl.searchParams.get("articleId");
   if (articleId) {
-    const existing = await getArticleFeedbackByArticleId(FIRST_JOURNAL_ID, articleId);
+    const existing = await getArticleFeedbackByArticleId(journalId, articleId);
     return NextResponse.json({ feedback: existing });
   }
 
   const [feedbacks, likes, articleCounts] = await Promise.all([
-    listArticleFeedback(FIRST_JOURNAL_ID, 80),
-    listRecentLikes(FIRST_JOURNAL_ID),
-    countRecentArticlesBySection(FIRST_JOURNAL_ID),
+    listArticleFeedback(journalId, 80),
+    listRecentLikes(journalId),
+    countRecentArticlesBySection(journalId),
   ]);
   const profile = buildEditorialLearningProfile(feedbacks, likes, articleCounts);
   return NextResponse.json({ feedbacks, profile });
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await isSessionAuthenticated())) {
+  const journalId = await getSessionJournalId();
+  if (!journalId) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
   const body = (await req.json().catch(() => ({}))) as {
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Faltan datos del artículo." }, { status: 400 });
   }
 
-  const saved = await saveArticleFeedback(FIRST_JOURNAL_ID, {
+  const saved = await saveArticleFeedback(journalId, {
     articleId: String(body.articleId),
     sectionSlug: String(body.sectionSlug),
     sectionName: String(body.sectionName ?? body.sectionSlug),

@@ -176,6 +176,22 @@ export interface Counter {
   value: string | null;
 }
 
+export interface PassphraseHash {
+  salt: string;
+  hash: string;
+  kdf: string;
+}
+
+/** One reader's newspaper. Server only: it carries the passphrase hash. */
+export interface Journal {
+  id: string;
+  name: string;
+  sessionVersion: number;
+  isActive: boolean;
+  /** Null when the journal opens with APP_PIN; only the first one may. */
+  passphrase: PassphraseHash | null;
+}
+
 /** A counter as "Preferencias" lists it. */
 export interface CounterSummary {
   id: string;

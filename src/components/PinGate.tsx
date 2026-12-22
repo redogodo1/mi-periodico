@@ -36,7 +36,7 @@ export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
           setError(`Demasiados intentos. Vuelve a probar en ${Math.ceil(seconds / 60)} min.`);
         } else if (res.status === 503) {
           setError(
-            body.error ?? "El servidor no está configurado (APP_PIN o CRON_SECRET). Revisa Vercel."
+            body.error ?? "El servidor no está configurado (APP_PIN o SESSION_SECRET). Revisa Vercel."
           );
         } else {
           setError("Frase incorrecta. Inténtalo de nuevo.");

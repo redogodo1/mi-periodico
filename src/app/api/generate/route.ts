@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isSessionAuthenticated } from "@/lib/auth";
+import { getSessionJournalId } from "@/lib/auth";
 import { generateFullEdition } from "@/lib/news-generator";
 import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import { EditionSlotTakenError, listEditions } from "@/lib/storage";
@@ -13,7 +13,9 @@ export async function POST(req: NextRequest) {
   const isCronAuthorized =
     Boolean(cronSecret) && authHeader === `Bearer ${cronSecret}`;
 
-  if (!isCronAuthorized && !(await isSessionAuthenticated())) {
+  // A bearer call carries no session, so it refreshes the first journal
+  const journalId = isCronAuthorized ? FIRST_JOURNAL_ID : await getSessionJournalId();
+  if (!journalId) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
@@ -30,7 +32,7 @@ export async function POST(req: NextRequest) {
       month: "2-digit",
       day: "2-digit",
     }).format(new Date());
-    const recent = await listEditions(FIRST_JOURNAL_ID, 8);
+    const recent = await listEditions(journalId, 8);
     const existing = recent.find(
       (e) => e.editionDate === todaySpain && e.slot === slot
     );
@@ -45,7 +47,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const result = await generateFullEdition(FIRST_JOURNAL_ID, slot, { webDeadline: true, source: "web_manual" });
+    const result = await generateFullEdition(journalId, slot, { webDeadline: true, source: "web_manual" });
     return NextResponse.json({
       ok: true,
       edition: result.edition,
@@ -54,7 +56,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     if (err instanceof EditionSlotTakenError) {
-      const edition = (await listEditions(FIRST_JOURNAL_ID, 8)).find(
+      const edition = (await listEditions(journalId, 8)).find(
         (e) => e.editionDate === err.editionDate && e.slot === err.slot
       );
       return NextResponse.json({

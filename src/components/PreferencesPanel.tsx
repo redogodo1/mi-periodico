@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Check, GitBranch, Loader2, Plus, Send, SlidersHorizontal, VolumeX, X } from "lucide-react";
+import { Check, GitBranch, Loader2, LogOut, Plus, Send, SlidersHorizontal, VolumeX, X } from "lucide-react";
 import { SECTIONS } from "@/lib/profile";
 import { apiFetch } from "@/lib/client-fetch";
 import { ACCENTS, type AccentId } from "@/lib/theme";
@@ -448,7 +448,38 @@ export function PreferencesPanel({
             </ul>
           </div>
         )}
+
+        <LogOutButton />
       </div>
+    </div>
+  );
+}
+
+function LogOutButton() {
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleLogOut() {
+    setError(null);
+    const res = await apiFetch<unknown>("/api/auth", { method: "DELETE" });
+    if (res.ok) window.location.reload();
+    else setError(res.error);
+  }
+
+  return (
+    <div className="pt-2 border-t" style={{ borderColor: "var(--border-color)" }}>
+      <button
+        type="button"
+        onClick={handleLogOut}
+        className="inline-flex min-h-11 items-center gap-2 text-sm font-medium hover:underline cursor-pointer"
+        style={{ color: "var(--text-secondary)" }}
+      >
+        <LogOut className="w-4 h-4" /> Cerrar sesión
+      </button>
+      {error && (
+        <p role="alert" className="text-xs font-medium text-[var(--danger)]">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

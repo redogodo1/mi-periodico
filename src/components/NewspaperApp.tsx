@@ -23,7 +23,7 @@ import { LeadArticleCard } from "./newspaper/LeadArticleCard";
 import { ArticleCard } from "./newspaper/ArticleCard";
 
 export function NewspaperApp({ initial }: { initial: InitialData }) {
-  const [authenticated, setAuthenticated] = useState(initial.authenticated);
+  const [authenticated, setAuthenticated] = useState(initial.journalId !== null);
   const [selectedSection, setSelectedSection] = useState<string>("all");
   const [savedOnly, setSavedOnly] = useState(false);
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
@@ -69,9 +69,9 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
     return () => window.removeEventListener("keydown", onSlash);
   }, [authenticated]);
 
-  const { counters, reload: reloadCounters } = useCounters(initial.counters, authenticated);
+  const { counters, reload: reloadCounters } = useCounters(initial.counters, authenticated ? initial.journalId : null);
   const { generating, handleGenerateNow } = useGenerateNow(loadEdition, setStatusError);
-  useAutoCatchUp(authenticated, editions, generating, handleGenerateNow);
+  useAutoCatchUp(authenticated ? initial.journalId : null, editions, generating, handleGenerateNow);
 
   const visibleArticles = useMemo(
     () => (savedOnly ? articles.filter((a) => savedIds.has(a.id)) : articles),
@@ -92,17 +92,8 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   }, [visibleArticles]);
 
   if (!authenticated) {
-    return (
-      <PinGate
-        onUnlocked={async () => {
-          try {
-            await loadEdition();
-          } finally {
-            setAuthenticated(true);
-          }
-        }}
-      />
-    );
+    // The passphrase may open another journal, so start over instead of mixing it with what is loaded
+    return <PinGate onUnlocked={() => window.location.reload()} />;
   }
 
   const leadArticle = filteredArticles[0] ?? null;

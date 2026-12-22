@@ -28,7 +28,8 @@
    - `SUPABASE_SERVICE_ROLE_KEY` = tu clave `service_role` de Supabase
    - `YOUTUBE_API_KEY` = la misma clave de YouTube
    - `APP_PIN` = una frase de acceso de 6 caracteres o más (ej. `k7m2qa`) para que solo tú puedas entrar. Mezcla letras y cifras: 6 cifras solas son 1 millón de combinaciones, y 6 letras y cifras, más de 2000 millones
-   - `CRON_SECRET` = una cadena aleatoria de 32 bytes o más (`openssl rand -hex 32`). Firma la cookie de sesión y protege `/api/generate`. Sin ella, la web no deja entrar a nadie
+   - `CRON_SECRET` = una cadena aleatoria de 32 bytes o más (`openssl rand -hex 32`). Protege `/api/generate` y `/api/health/edition`.
+   - `SESSION_SECRET` = otra cadena aleatoria distinta, generada igual. Firma la cookie de sesión. Sin ella, la web no deja entrar a nadie.
 4. Pulsa **Deploy**. En ~1 minuto tendrás tu enlace `https://mi-periodico-xxx.vercel.app`.
 5. En tu móvil, abre ese enlace y dale a **"Añadir a pantalla de inicio"** para usarlo como una app.
 

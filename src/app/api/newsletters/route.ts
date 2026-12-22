@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { isSessionAuthenticated } from "@/lib/auth";
-import { FIRST_JOURNAL_ID } from "@/lib/journal";
+import { getSessionJournalId } from "@/lib/auth";
 import {
   addNewsletterSource,
   getNewsletterSlot,
@@ -15,11 +14,11 @@ import {
 const unauthorized = () => NextResponse.json({ error: "No autorizado" }, { status: 401 });
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
-async function payload() {
+async function payload(journalId: string) {
   const [sources, slot, emails] = await Promise.all([
-    listNewsletterSources(FIRST_JOURNAL_ID),
-    getNewsletterSlot(FIRST_JOURNAL_ID),
-    listRecentNewsletterEmails(FIRST_JOURNAL_ID, 10),
+    listNewsletterSources(journalId),
+    getNewsletterSlot(journalId),
+    listRecentNewsletterEmails(journalId, 10),
   ]);
   const pendingCount = emails.filter((e) => e.processedAt === null).length;
   return NextResponse.json({
@@ -52,35 +51,39 @@ const DeleteSchema = z.object({
 });
 
 export async function GET() {
-  if (!(await isSessionAuthenticated())) return unauthorized();
-  return payload();
+  const journalId = await getSessionJournalId();
+  if (!journalId) return unauthorized();
+  return payload(journalId);
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await isSessionAuthenticated())) return unauthorized();
+  const journalId = await getSessionJournalId();
+  if (!journalId) return unauthorized();
   const parsed = PostSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Escribe el nombre de la newsletter.", 400);
-  const added = await addNewsletterSource(FIRST_JOURNAL_ID, parsed.data);
+  const added = await addNewsletterSource(journalId, parsed.data);
   if (!added) return fail("Ya sigues esa newsletter.", 409);
-  return payload();
+  return payload(journalId);
 }
 
 export async function PATCH(req: NextRequest) {
-  if (!(await isSessionAuthenticated())) return unauthorized();
+  const journalId = await getSessionJournalId();
+  if (!journalId) return unauthorized();
   const parsed = PatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Datos inválidos", 400);
   if ("slot" in parsed.data) {
-    await setNewsletterSlot(FIRST_JOURNAL_ID, parsed.data.slot);
+    await setNewsletterSlot(journalId, parsed.data.slot);
   } else {
-    await setNewsletterSourceStatus(FIRST_JOURNAL_ID, parsed.data.id, parsed.data.status);
+    await setNewsletterSourceStatus(journalId, parsed.data.id, parsed.data.status);
   }
-  return payload();
+  return payload(journalId);
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!(await isSessionAuthenticated())) return unauthorized();
+  const journalId = await getSessionJournalId();
+  if (!journalId) return unauthorized();
   const parsed = DeleteSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Datos inválidos", 400);
-  await removeNewsletterSource(FIRST_JOURNAL_ID, parsed.data.id);
-  return payload();
+  await removeNewsletterSource(journalId, parsed.data.id);
+  return payload(journalId);
 }

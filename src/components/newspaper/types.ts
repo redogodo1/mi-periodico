@@ -1,7 +1,8 @@
 import type { Article, Counter, Edition } from "@/lib/types";
 
 export interface InitialData {
-  authenticated: boolean;
+  /** The journal of the session, or null when the reader has to log in. */
+  journalId: string | null;
   editions: Edition[];
   edition: Edition | null;
   articles: Article[];

@@ -1,9 +1,13 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
+import { FIRST_JOURNAL_ID } from "./journal";
+import { SESSION_SECONDS, createSessionToken, findJournal, readSessionToken } from "./session";
+import { getJournal, listJournals } from "./storage";
 
 const COOKIE_NAME = "mp_session";
 
 const MIN_PIN_LENGTH = 6;
+const MIN_SECRET_LENGTH = 32;
 const DEV_SECRET = "mi-periodico-dev-salt";
 
 export const AUTH_IP_LIMIT = 5;
@@ -18,24 +22,25 @@ type AuthConfig =
 
 function getAuthConfig(): AuthConfig {
   const pin = process.env.APP_PIN?.trim() ?? "";
-  const secret = process.env.CRON_SECRET?.trim() ?? "";
+  const secret = process.env.SESSION_SECRET?.trim() ?? "";
 
   if (process.env.NODE_ENV !== "production") {
     if (!pin) return { status: "open" };
     return { status: "ready", pin, secret: secret || DEV_SECRET };
   }
 
-  if (pin.length < MIN_PIN_LENGTH || !secret) {
+  if (pin.length < MIN_PIN_LENGTH || secret.length < MIN_SECRET_LENGTH) {
     console.error(
-      `Auth misconfigured: production needs APP_PIN of at least ${MIN_PIN_LENGTH} characters and CRON_SECRET. All access is denied.`,
+      `Auth misconfigured: production needs APP_PIN (${MIN_PIN_LENGTH}+ characters) and SESSION_SECRET (${MIN_SECRET_LENGTH}+). All access is denied.`,
     );
     return { status: "misconfigured" };
   }
   return { status: "ready", pin, secret };
 }
 
-function signToken(pin: string, secret: string): string {
-  return crypto.createHmac("sha256", `${pin}:${secret}`).update("authorized").digest("hex");
+/** The first journal's key includes APP_PIN, so changing it closes the sessions it opened. */
+function signingKey(config: { pin: string; secret: string }, journalId: string): string {
+  return journalId === FIRST_JOURNAL_ID ? `${config.secret}:${config.pin}` : config.secret;
 }
 
 function expandIpv6Prefix(ip: string): string {
@@ -70,36 +75,37 @@ export function isPinEnabled(): boolean {
   return getAuthConfig().status !== "open";
 }
 
-export async function isSessionAuthenticated(): Promise<boolean> {
+/** The journal of the caller's session, or null without a valid one. Every private route starts here. */
+export async function getSessionJournalId(): Promise<string | null> {
   const config = getAuthConfig();
-  if (config.status === "open") return true;
-  if (config.status === "misconfigured") return false;
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
-  if (!token) return false;
-  const expected = signToken(config.pin, config.secret);
-  if (token.length !== expected.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected));
+  if (config.status === "open") return FIRST_JOURNAL_ID;
+  if (config.status === "misconfigured") return null;
+  const token = (await cookies()).get(COOKIE_NAME)?.value;
+  const claims = token ? readSessionToken(token, (id) => signingKey(config, id)) : null;
+  if (!claims) return null;
+  const journal = await getJournal(claims.journalId);
+  return journal?.isActive && journal.sessionVersion === claims.sessionVersion ? journal.id : null;
 }
 
-export async function setAuthCookie(pinInput: string): Promise<boolean> {
+/** Opens a session in the journal of this passphrase. Returns false when it opens none. */
+export async function logIn(passphrase: string): Promise<boolean> {
   const config = getAuthConfig();
   if (config.status === "open") return true;
   if (config.status === "misconfigured") return false;
-  if (pinInput.trim() !== config.pin) return false;
+  const journal = await findJournal(passphrase.trim(), await listJournals(), config.pin);
+  if (!journal) return false;
 
-  const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, signToken(config.pin, config.secret), {
+  const claims = { journalId: journal.id, sessionVersion: journal.sessionVersion };
+  (await cookies()).set(COOKIE_NAME, createSessionToken(claims, signingKey(config, journal.id)), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: SESSION_SECONDS,
   });
   return true;
 }
 
 export async function clearAuthCookie(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
+  (await cookies()).delete(COOKIE_NAME);
 }

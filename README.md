@@ -188,6 +188,7 @@ SUPABASE_URL=https://tuproyecto.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=tu_service_role_key_de_supabase
 APP_PIN=una_frase_de_al_menos_6_caracteres
 CRON_SECRET=una_cadena_larga_aleatoria
+SESSION_SECRET=otra_cadena_larga_aleatoria
 YOUTUBE_API_KEY=clave_de_YouTube_Data_API_v3
 ```
 
@@ -240,7 +241,8 @@ En tu repo de GitHub → **Settings → Secrets and variables → Actions → Ne
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `YOUTUBE_API_KEY`
    - `APP_PIN` *(obligatoria en producción, 6 caracteres o más, mejor letras y cifras: candado al entrar con cookie HMAC de 30 días)*
-   - `CRON_SECRET` *(obligatoria en producción, 32 bytes o más: firma cookies y protege `/api/generate`)*
+   - `CRON_SECRET` *(32 bytes o más: protege `/api/generate` y `/api/health/edition`)*
+   - `SESSION_SECRET` *(obligatoria en producción, 32 caracteres o más, por ejemplo con `openssl rand -hex 32`: firma la cookie de sesión)*
 3. Pulsa **Save** y haz **Deploy** (o **Deployments → ... → Redeploy** si añades variables después).
 
 ---
