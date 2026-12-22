@@ -111,7 +111,7 @@ export function NewsletterSources() {
           onChange={(e) => setName(e.target.value)}
           placeholder="Nombre (ej. Nate Gentile)"
           aria-label="Nombre de la newsletter"
-          className="flex-1 rounded-xl border px-3.5 py-2 text-sm outline-none"
+          className="flex-1 rounded-xl border px-3.5 py-2 text-sm"
           style={{ backgroundColor: "var(--bg-page)", borderColor: "var(--border-color)", color: "var(--text-primary)" }}
         />
         <input
@@ -120,7 +120,7 @@ export function NewsletterSources() {
           onChange={(e) => setSenderHint(e.target.value)}
           placeholder="Dominio o correo (opcional)"
           aria-label="Dominio o correo de la newsletter"
-          className="flex-1 rounded-xl border px-3.5 py-2 text-sm outline-none"
+          className="flex-1 rounded-xl border px-3.5 py-2 text-sm"
           style={{ backgroundColor: "var(--bg-page)", borderColor: "var(--border-color)", color: "var(--text-primary)" }}
         />
         <button
@@ -135,7 +135,7 @@ export function NewsletterSources() {
       </form>
 
       {error && (
-        <div role="alert" className="rounded-xl px-3.5 py-2.5 text-sm border border-red-500 text-red-600">
+        <div role="alert" className="alert-error rounded-xl px-3.5 py-2.5 text-sm">
           {error}
         </div>
       )}

@@ -24,6 +24,7 @@ The GitHub repo is **public**. Never commit `.env*` files, keys, connection stri
 ```bash
 npm ci                      # install exactly what package-lock.json pins (Node 26, the same as Vercel; see .nvmrc)
 npx tsc --noEmit            # typecheck (must exit 0)
+npm test                    # unit tests, src/lib/*.test.ts (no network, no Gemini)
 npm run build               # production build (must exit 0)
 npm run dev                 # local server on :3000
 npm run generate -- manual --quick   # generate one edition
@@ -102,7 +103,8 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/lib/youtube-articles.ts` | The video phase: picks candidates, asks Gemini and turns each answer into a new article, an "En vídeo" paragraph or a skip. |
 | `src/lib/news-generator.ts` | Edition orchestrator: `SECTION_SEARCH_PLANS`, `getSectionDepthRules()`, quota per section, batched Gemini calls, quick/full modes, `edition_logs` writes. |
 | `src/lib/web-search.ts` | Bing News RSS, Google News RSS, plain and keyword-filtered feeds, weekly YouTube search, image isolation per source, `looksOfficialUrl`. |
-| `src/lib/link-verifier.ts` | Fetches each candidate page: HTTP status, text, `og:image`, published date, YouTube oEmbed. Holds `isSafeExternalUrl`. |
+| `src/lib/article-text.ts` | `extractReadableExcerpt`: the article text of a page without its menus and headlines (`articleBody`, longest `<article>`, `<main>`, whole page). Its tag scans are single passes on purpose. |
+| `src/lib/link-verifier.ts` | Fetches the first 1 MB of each candidate page: HTTP status, text, `og:image`, published date, YouTube oEmbed. Holds `isSafeExternalUrl`. |
 | `src/lib/html-entities.ts` | `decodeHtmlEntities`: named and numeric entities to plain text. Used by `web-search.ts` and `link-verifier.ts`. |
 | `src/lib/http.ts` | `withAbortTimeout` (timer lives until the body is read) and `readTextCapped` (byte cap). Use them for every third-party fetch that reads a body. |
 | `src/lib/client-fetch.ts` | `apiFetch` for client components calling our own `/api` routes: checks `res.ok`, parses JSON only on success, and a 401 fires `UNAUTHORIZED_EVENT` so `NewspaperApp` shows the PinGate. Use it instead of raw `fetch`. |
@@ -139,7 +141,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `scripts/generate-edition.ts` | CLI and Actions entry point (full mode). |
 | `scripts/seed-local-store.ts` | Writes production editions and articles into `data/local-store.json` from a JSON dump; its header has the read-only query. Replaces only `editions` and `articles`. |
 | `scripts/prune-editions.ts` | Retention cleanup (`pruneOldEditions` in `storage.ts`). Dry run by default, deletes only with `--apply`. Runs at the end of `daily-editions.yml`. |
-| `.github/workflows/ci.yml` | `npm ci`, `tsc --noEmit` and `build` on every PR into `main`. No secrets: the build doesn't need env vars. |
+| `.github/workflows/ci.yml` | `npm ci`, `tsc --noEmit`, `npm test` and `build` on every PR into `main`. No secrets: the build doesn't need env vars. |
 | `.github/workflows/daily-editions.yml` | Schedule + `workflow_dispatch` (`morning`, `evening`, `manual`). |
 | `supabase/schema.sql` | Full idempotent schema for a fresh install, pasted by hand into the Supabase SQL editor. |
 | `.agents/skills/` | Project skills (`supabase-postgres-best-practices`). |

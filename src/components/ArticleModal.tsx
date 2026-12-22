@@ -15,37 +15,34 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/client-fetch";
+import { scrollBehavior } from "@/lib/motion";
 import type { Article, ArticleSurveyFeedback, VerificationStatus } from "@/lib/types";
 import { ArticleBodyWithImages } from "./MarkdownRenderer";
-import { useDialog } from "./useDialog";
+import { backdropProps, useDialog } from "./useDialog";
 
 export function VerificationBadge({ status }: { status: VerificationStatus }) {
   const styles: Record<
     VerificationStatus,
-    { label: string; bg: string; text: string; icon: React.ReactNode }
+    { label: string; color: string; icon: React.ReactNode }
   > = {
     official: {
       label: "Oficial / Confirmado",
-      bg: "rgba(22, 163, 74, 0.14)",
-      text: "#15803d",
+      color: "var(--badge-official)",
       icon: <ShieldCheck className="w-3.5 h-3.5" />,
     },
     corroborated: {
       label: "Contrastado",
-      bg: "rgba(37, 99, 235, 0.14)",
-      text: "#1d4ed8",
+      color: "var(--badge-corroborated)",
       icon: <CheckCircle2 className="w-3.5 h-3.5" />,
     },
     rumor: {
       label: "Rumor / Comunidad",
-      bg: "rgba(217, 119, 6, 0.16)",
-      text: "#b45309",
+      color: "var(--badge-rumor)",
       icon: <HelpCircle className="w-3.5 h-3.5" />,
     },
     repo_update: {
       label: "Actualización Repo",
-      bg: "rgba(124, 58, 237, 0.15)",
-      text: "#6d28d9",
+      color: "var(--badge-repo)",
       icon: <GitBranch className="w-3.5 h-3.5" />,
     },
   };
@@ -53,7 +50,7 @@ export function VerificationBadge({ status }: { status: VerificationStatus }) {
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-      style={{ backgroundColor: cfg.bg, color: cfg.text }}
+      style={{ backgroundColor: `color-mix(in srgb, ${cfg.color} 14%, transparent)`, color: cfg.color }}
     >
       {cfg.icon}
       {cfg.label}
@@ -117,7 +114,7 @@ export function ArticleModal({
   const openSurvey = () => {
     setSurveyOpen(true);
     setTimeout(() => {
-      surveyRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      surveyRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
     }, 60);
   };
 
@@ -168,7 +165,7 @@ export function ArticleModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-0 sm:p-6"
-      onClick={onClose}
+      {...backdropProps(onClose)}
     >
       <article
         ref={dialogRef}
@@ -182,7 +179,6 @@ export function ArticleModal({
           borderColor: "var(--border-color)",
           color: "var(--text-primary)",
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar */}
         <div
@@ -297,6 +293,7 @@ export function ArticleModal({
                       <iframe
                         src={`https://www.youtube-nocookie.com/embed/${vid.videoId}`}
                         title={vid.title}
+                        loading="lazy"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
                         className="w-full h-full border-0"
@@ -455,7 +452,7 @@ export function ArticleModal({
                     setter: setNoveltyScore,
                   },
                 ].map((q) => (
-                  <div key={q.label} className="space-y-1.5">
+                  <div key={q.label} role="group" aria-label={q.label} className="space-y-1.5">
                     <div className="text-xs sm:text-sm font-medium">{q.label}</div>
                     <div className="flex items-center gap-2">
                       {[1, 2, 3, 4, 5].map((n) => {
@@ -464,6 +461,7 @@ export function ArticleModal({
                           <button
                             key={n}
                             type="button"
+                            aria-pressed={selected}
                             onClick={() => q.setter(n)}
                             className="flex-1 rounded-xl border py-2 text-sm font-bold transition cursor-pointer"
                             style={{
@@ -485,15 +483,16 @@ export function ArticleModal({
                 ))}
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium">
+                  <label htmlFor="survey-comment" className="block text-xs font-medium">
                     Comentario rápido opcional (ej. &quot;de esto ya sé lo básico&quot;, &quot;quiero más benchmarks&quot;):
                   </label>
                   <input
+                    id="survey-comment"
                     type="text"
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     placeholder="Escribe una nota breve para el redactor IA..."
-                    className="w-full rounded-xl border px-3 py-2 text-xs sm:text-sm outline-none"
+                    className="w-full rounded-xl border px-3 py-2 text-xs sm:text-sm"
                     style={{
                       backgroundColor: "var(--bg-surface)",
                       borderColor: "var(--border-color)",

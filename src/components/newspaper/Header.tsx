@@ -99,8 +99,9 @@ export function Header({
           >
             <button
               onClick={() => onChangeTheme("light")}
+              aria-pressed={theme === "light"}
               title="Modo Claro"
-              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full px-2 py-1 any-pointer-coarse:px-2.5 any-pointer-coarse:py-2 text-xs font-medium transition cursor-pointer"
               style={{
                 backgroundColor: theme === "light" ? "var(--bg-surface)" : "transparent",
                 color: theme === "light" ? "var(--text-primary)" : "var(--text-muted)",
@@ -111,8 +112,9 @@ export function Header({
             </button>
             <button
               onClick={() => onChangeTheme("warm")}
+              aria-pressed={theme === "warm"}
               title="Blanco Cálido (Papel)"
-              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full px-2 py-1 any-pointer-coarse:px-2.5 any-pointer-coarse:py-2 text-xs font-medium transition cursor-pointer"
               style={{
                 backgroundColor: theme === "warm" ? "var(--bg-surface)" : "transparent",
                 color: theme === "warm" ? "var(--text-primary)" : "var(--text-muted)",
@@ -123,8 +125,9 @@ export function Header({
             </button>
             <button
               onClick={() => onChangeTheme("dark")}
+              aria-pressed={theme === "dark"}
               title="Modo Oscuro"
-              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full px-2 py-1 any-pointer-coarse:px-2.5 any-pointer-coarse:py-2 text-xs font-medium transition cursor-pointer"
               style={{
                 backgroundColor: theme === "dark" ? "var(--bg-surface)" : "transparent",
                 color: theme === "dark" ? "var(--text-primary)" : "var(--text-muted)",

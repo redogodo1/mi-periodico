@@ -1,10 +1,15 @@
-import { decodeHtmlEntities } from "./html-entities";
+import { extractReadableExcerpt } from "./article-text";
 import { readTextCapped, withAbortTimeout } from "./http";
 import { isSafeExternalUrl, safeFetch } from "./safe-fetch";
 import type { InlineImage, SourceLink, YouTubeVideo } from "./types";
 
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+// Some news sites put more than 500 KB of styles and scripts before the article
+const MAX_PAGE_BYTES = 1024 * 1024;
+/** A slow page that got this far is still used when the timeout fires. */
+const ENOUGH_PAGE_BYTES = 256 * 1024;
 
 function extractMetaTag(html: string, propertyNames: string[]): string | null {
   for (const prop of propertyNames) {
@@ -44,29 +49,6 @@ function extractPublishedTime(html: string): string | null {
   if (timeTagMatch?.[1]) return timeTagMatch[1].trim();
 
   return null;
-}
-
-function extractReadableExcerpt(html: string, maxChars = 3400): string {
-  const withoutScripts = html
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<nav[\s\S]*?<\/nav>/gi, " ")
-    .replace(/<footer[\s\S]*?<\/footer>/gi, " ")
-    .replace(/<header[\s\S]*?<\/header>/gi, " ");
-
-  const paragraphs: string[] = [];
-  const pMatches = withoutScripts.matchAll(/<(?:p|li|td|th|h2|h3)\b[^>]*>([\s\S]*?)<\/(?:p|li|td|th|h2|h3)>/gi);
-  for (const m of pMatches) {
-    const text = decodeHtmlEntities(m[1].replace(/<[^>]+>/g, " "))
-      .replace(/\s+/g, " ")
-      .trim();
-    if (text.length >= 35) {
-      paragraphs.push(text);
-    }
-    if (paragraphs.join("\n").length >= maxChars) break;
-  }
-
-  return paragraphs.join("\n").slice(0, maxChars);
 }
 
 export interface VerifiedWebPage {
@@ -123,7 +105,7 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
         };
       }
 
-      const html = await readTextCapped(res, 256 * 1024);
+      const html = await readTextCapped(res, MAX_PAGE_BYTES, ENOUGH_PAGE_BYTES);
       const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
       const pageTitle = titleMatch?.[1]?.replace(/\s+/g, " ").trim() ?? null;
 
