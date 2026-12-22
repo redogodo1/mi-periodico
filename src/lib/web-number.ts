@@ -6,6 +6,8 @@ const NUMBER = /(?<![\w#.,/-])(?:[$€£]\s?)?\d[\d.,]*(?:\s?[%€]|\s?[kKM]\b)?
 const MAX_NUMBER_LENGTH = 14;
 const CONTEXT_LENGTH = 32;
 const MAX_CANDIDATES = 1500;
+/** The timeout can't interrupt the parsing, so a huge table of numbers needs its own limit. */
+const MAX_NUMBERS = 20_000;
 
 /** Where a number sits in a page: the text around it, with every digit run masked so it survives updates. */
 export interface NumberLocator {
@@ -51,6 +53,7 @@ function findNumbers(text: string): NumberCandidate[] {
     const key = `${before}\n${after}`;
     const index = seen.get(key) ?? 0;
     seen.set(key, index + 1);
+    if (found.length >= MAX_NUMBERS) break;
     found.push({
       text: number,
       before,

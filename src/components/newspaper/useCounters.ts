@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/client-fetch";
 import type { Counter } from "@/lib/types";
 
@@ -6,9 +6,13 @@ import type { Counter } from "@/lib/types";
 export function useCounters(initial: Counter[], authenticated: boolean) {
   const [counters, setCounters] = useState(initial);
 
+  // Reading the sources can take seconds, so an older request may answer after a newer one
+  const latest = useRef(0);
+
   const load = useCallback(async (init?: RequestInit) => {
+    const request = ++latest.current;
     const res = await apiFetch<{ counters: Counter[] }>("/api/counters", init);
-    if (res.ok) setCounters(res.data.counters);
+    if (res.ok && request === latest.current) setCounters(res.data.counters);
   }, []);
 
   useEffect(() => {
