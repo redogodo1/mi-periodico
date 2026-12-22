@@ -8,7 +8,7 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 
 ## Prioridad alta
 
-### A1. Las ediciones rápidas pierden secciones al azar
+### A1. (Resuelto) Las ediciones rápidas pierden secciones al azar
 - **Qué pasa.** En modo rápido (entonces botón web, auto-catch-up y `/api/cron`; desde #76 solo la CLI con `--quick`) caben 7 lotes. Uno es para repos, así que solo entran 6 de las 9 secciones. Las secciones se eligen en el orden en que termina su búsqueda, no por peso.
 - **Evidencia.** `src/lib/news-generator.ts` (ronda de reparto cerca de la línea 1050; el orden sale de `gatheredBySection`). Las dos ediciones rápidas del 2026-12-01 no tienen `videojuegos` (peso 7, el más alto) y sí tienen `politica` (peso 1).
 - **Arreglo.** Ordenar los lotes por `baseWeight × weightMultiplier` antes del reparto. Unas 10 líneas, sin llamadas extra a Gemini.
@@ -18,7 +18,7 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 - **Evidencia.** `src/lib/link-verifier.ts` (`clearTimeout` antes de `res.text()`). Con un servidor local que envía un byte por segundo, la función seguía esperando a los 20 s. En Vercel la lambda moría al llegar a `maxDuration` (entonces 60 s) sin edición y sin log. En Actions el job no tiene `timeout-minutes`, así que puede quedarse hasta 6 h.
 - **Arreglo.** Mantener el temporizador hasta leer el cuerpo y limitar los bytes leídos. Añadir `timeout-minutes: 15` al job. Unas 15 líneas. Hecho: `verifyWebPage` limita tiempo y bytes del cuerpo, y `daily-editions.yml` tiene `timeout-minutes`.
 
-### A3. Una generación fallida bloquea el turno del día
+### A3. (Resuelto) Una generación fallida bloquea el turno del día
 - **Qué pasa.** Hay dos casos:
   - Si Gemini falla en todos los lotes (429, clave inválida), se guarda una edición con 0 artículos y el log dice `success`. Como el turno ya "existe", el resto de disparadores lo saltan.
   - La edición y sus artículos se insertan en dos peticiones separadas. Si la segunda falla, queda una edición vacía que además pasa a ser la portada. Puede fallar porque llega un `importance` decimal a una columna `integer`, o un `verificationStatus` fuera del CHECK.
@@ -31,12 +31,12 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 
   Unas 30 líneas en total.
 
-### A4. Se repiten noticias entre ediciones
+### A4. (Resuelto) Se repiten noticias entre ediciones
 - **Qué pasa.** La deduplicación entre ediciones solo compara los títulos que reescribe Gemini (65 % de palabras en común) con las 2 últimas ediciones. No mira las URLs ya publicadas.
 - **Evidencia.** 12 URLs de fuentes aparecen en 2 o 3 ediciones distintas (26 de 198 enlaces). Por ejemplo, la noticia de EFE sobre pactos PP–Vox salió en tres ediciones seguidas (12-01 21:41, 12-01 21:59 y 12-02 06:30).
 - **Arreglo.** Cargar las URLs de fuentes de las últimas 6–8 ediciones en `seenUrls` antes de buscar, y normalizar los parámetros `utm_*`. Unas 15 líneas.
 
-### A5. El PIN y la cookie de sesión son débiles
+### A5. (Resuelto salvo la cookie única, pendiente de multiusuario) El PIN y la cookie de sesión son débiles
 - **Qué pasa.**
   - `/api/auth` no limita intentos, y la guía propone un PIN de 4 cifras, que son 10 000 combinaciones.
   - La cookie es siempre el mismo HMAC de `APP_PIN` y `CRON_SECRET`. Sin `CRON_SECRET`, la clave es el texto público `mi-periodico-default-salt`.
@@ -48,7 +48,7 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 - **Arreglo con multiusuario.** Un `SESSION_SECRET` obligatorio, una cookie que lleve el id del diario, la caducidad y `session_version`, y un límite de intentos guardado en Supabase (ver la sección de multiusuario).
 - **Coste.** Gratis.
 
-### A6. La puntualidad depende de un servicio externo que no está documentado en el repo
+### A6. (Resuelto) La puntualidad depende de un servicio externo que no está documentado en el repo
 - **Qué pasa.** El `schedule` de GitHub Actions casi no funciona: entre el 27-11 y el 02-12 hubo 6 ejecuciones de unas 33 esperadas, la mayoría con horas de retraso, y solo una generó una edición. Las ediciones puntuales salen de cron-job.org, que llama a `workflow_dispatch` con un token personal que caduca en un año. Además, GitHub desactiva los `schedule` tras 60 días sin actividad en un repo público.
 - **Evidencia.** `gh api repos/redogodo1/mi-periodico/actions/runs` y la documentación de GitHub Actions (evento `schedule`).
 - **Arreglo.**
@@ -60,34 +60,36 @@ Revisión del código, la base de datos de producción (solo lectura) y la opera
 
 - **M1. (Resuelto en #7) Ediciones duplicadas en el mismo turno.** La comprobación de turno es "leer y luego insertar" en tres sitios, y no hay índice único. El workflow tampoco tiene grupo `concurrency`. Ya existen dos ediciones `evening` del 2026-12-01; se crearon antes del commit 08e9b4d, pero la carrera entre Actions y el auto-catch-up sigue siendo posible durante los 80–90 s que tarda una generación.
   - Arreglo: borrar el duplicado y crear `unique index ... on editions (edition_date, slot) where slot in ('morning','evening')`. Tratar el error 23505 como "ya publicada" y añadir `concurrency` al workflow.
-- **M2. No hay CI ni protección de `main`, y `npm run lint` está roto.** `next lint` ya no existe en Next 16 y ESLint no está instalado. Cada push a `main` va directo a producción.
+- **M2. (Resuelto) No hay CI ni protección de `main`, y `npm run lint` está roto.** `next lint` ya no existe en Next 16 y ESLint no está instalado. Cada push a `main` va directo a producción.
   - Arreglo: un `ci.yml` en `pull_request` que ejecute `npm ci`, `tsc --noEmit` y `build`. Después, un ruleset en `main` que exija PR y ese check; es gratis en repos públicos. Instalar ESLint con `eslint-config-next`, o quitar el script.
-- **M3. Los fallbacks ocultan errores reales.** `saveArticleFeedback`, `addFeedbackLog` y `saveEditionLog` (`storage.ts`) caen a `user_feedback_log` ante cualquier error, no solo cuando falta la tabla, y devuelven éxito. Una valoración puede perderse en silencio. Si faltan las variables de Supabase en Vercel, la app usa `data/local-store.json`: las lecturas salen vacías sin error y la escritura falla al final, después de gastar las llamadas a Gemini.
+- **M3. (Resuelto) Los fallbacks ocultan errores reales.** `saveArticleFeedback`, `addFeedbackLog` y `saveEditionLog` (`storage.ts`) caen a `user_feedback_log` ante cualquier error, no solo cuando falta la tabla, y devuelven éxito. Una valoración puede perderse en silencio. Si faltan las variables de Supabase en Vercel, la app usa `data/local-store.json`: las lecturas salen vacías sin error y la escritura falla al final, después de gastar las llamadas a Gemini.
   - Arreglo: quitar los fallbacks, ya que las 7 tablas existen, y fallar al arrancar si faltan las variables en producción.
 - **M4. (Resuelto) Cosas que se presentaban como límites de Vercel pero eran decisiones del código.** El README y el AGENTS.md antiguo decían que Vercel corta a los 60 s. Con fluid compute, Hobby permite hasta 300 s. El mantenedor confirmó que fluid compute está activo y `maxDuration` de `/api/generate` pasó a 300, con los topes de tiempo del modo rápido subidos a la vez (Gemini 240 s, preventivo 255 s). No hay `vercel.json`. Desde #76 la web usa el modo completo con esos mismos topes.
 - **M5. (Resuelto) El repo en modo rápido ignoraba los límites del modo rápido.** `buildRepoArticlesBatch` usaba 26 s y 3 intentos. Ahora usa 18 s y 2 intentos en modo rápido, y tanto el repo como los lotes de sección reciben la misma fecha límite absoluta (240 s desde el inicio), que también corta la espera del limitador. El trabajo omitido marca la edición como `partial`.
-- **M6. El auto-catch-up se dispara al meter el PIN.** `NewspaperApp.tsx` marca la sesión como autenticada antes de cargar las ediciones, y el efecto ve una lista vacía. Si solo hay una edición `manual`, genera otra completa. Arreglo: esperar a `loadEdition()`.
-- **M7. La UI muestra éxito cuando falla.** `PreferencesPanel` no mira `res.ok` y enseña "Preferencias actualizadas" incluso con un 401. `loadEdition` hace `res.json()` sobre una página de error. Arreglo: un helper de `fetch` que trate el 401 como cierre de sesión.
+- **M6. (Resuelto) El auto-catch-up se dispara al meter el PIN.** `NewspaperApp.tsx` marca la sesión como autenticada antes de cargar las ediciones, y el efecto ve una lista vacía. Si solo hay una edición `manual`, genera otra completa. Arreglo: esperar a `loadEdition()`.
+- **M7. (Resuelto) La UI muestra éxito cuando falla.** `PreferencesPanel` no mira `res.ok` y enseña "Preferencias actualizadas" incluso con un 401. `loadEdition` hace `res.json()` sobre una página de error. Arreglo: un helper de `fetch` que trate el 401 como cierre de sesión.
 - **M8. `/api/anyps5` y `/api/portwatch` son públicos y sin caché.** Cada petición hace un fetch a un tercero, y `page.tsx` espera a PortWatch antes de pintar la página. Arreglo: `revalidate` de unos minutos.
 - **M9. Retención.** Hecho (#15): `pruneOldEditions` borra las ediciones con `edition_date` de más de 14 días (hoy incluido) y los `edition_logs` de más de 30 días tras cada ejecución de Actions, y nunca borra las 14 ediciones más recientes. `article_feedback` y `article_likes` no se tocan porque `article_id` no tiene FK a propósito. Crecimiento estimado antes de la limpieza: unos 190 kB al día por diario.
-- **M10. `/api/cron` gasta cuota por GET con cookie.** `src/app/api/cron/route.ts` exporta GET, acepta la cookie de sesión (que es `SameSite=Lax`) y `?force=1` se salta la comprobación de turno. Una página ajena que navegue a `/api/cron?slot=manual&force=1` lanza una edición de 7–8 llamadas a Gemini en cada visita. Además acepta `?secret=` en la URL, que acaba en los logs de acceso. Arreglo: quitar GET (cron-job.org ya llama a GitHub, no a esta ruta) o exigir el secreto en la cabecera y quitar `force`.
+- **M10. (Resuelto) `/api/cron` gasta cuota por GET con cookie.** `src/app/api/cron/route.ts` exporta GET, acepta la cookie de sesión (que es `SameSite=Lax`) y `?force=1` se salta la comprobación de turno. Una página ajena que navegue a `/api/cron?slot=manual&force=1` lanza una edición de 7–8 llamadas a Gemini en cada visita. Además acepta `?secret=` en la URL, que acaba en los logs de acceso. Arreglo: quitar GET (cron-job.org ya llama a GitHub, no a esta ruta) o exigir el secreto en la cabecera y quitar `force`.
 
 ## Prioridad baja
 
 - **Sello "oficial".** `verificationStatus` es texto libre del modelo. 86 artículos dicen "official" y solo 9 citan una fuente oficial. Hecho (#45): el código lo baja a "corroborated" si ninguna fuente citada es oficial.
 - **`looksOfficialUrl`.** Busca subcadenas en toda la URL, así que `elespanol.com/.../xiaomi-...` cuenta como oficial. Hecho (#45): ahora compara el hostname (exacto o subdominio) con la lista de dominios oficiales.
 - **SSRF.** Cubierto en `src/lib/safe-fetch.ts`: hostnames normalizados, IPs privadas/loopback/link-local IPv4 e IPv6 (incluidas las mapeadas y los rangos NAT64, 6to4 y SIIT), resolución DNS antes de cada petición, redirecciones manuales (máximo 10, cada una revalidada) y `GITHUB_TOKEN` solo para `api.github.com`. Queda el DNS rebinding entre la comprobación y la conexión.
-- **Entidades HTML.** Las entidades numéricas no se decodifican: el 37 % de los títulos de fuentes guardados muestran cosas como `construcci&#243;n`.
+- **Entidades HTML.** (Resuelto) Las entidades numéricas no se decodifican: el 37 % de los títulos de fuentes guardados muestran cosas como `construcci&#243;n`.
 - **Temas semilla.** Hecho: el generador reconoce las semillas por su etiqueta (`SEED_TOPIC_LABELS` en `profile.ts`) y no por el id `seed-`, que nunca coincidía en Supabase (ids UUID). Eso quitó hasta 14 búsquedas extra por edición.
 - **Parser de preferencias.** Hecho: `preference-updater.ts` pasa por `GeminiRpmLimiter`, valida la salida de Gemini y, sin Gemini, solo guarda un tema de hasta 60 caracteres tras quitar las frases de silenciar; si no, responde que no entendió y no guarda nada.
 - **Aprendizaje.** Hecho: `learning.ts` exige `MIN_RATINGS_FOR_DIRECTIVES = 3` valoraciones en la sección antes de activar las directivas de profundidad y la nota "subiendo nivel técnico".
 - **Privilegios de base de datos.** `anon` y `authenticated` conservan privilegios sobre todas las tablas. Solo los frena RLS sin políticas. Resuelto en #46 con `supabase/migrations/20261203104854_revoke_anon_privileges.sql`.
-- **Accesibilidad.** Las tarjetas no se abren con el teclado y los modales no tienen `role="dialog"`. El acento del tema oscuro con texto blanco tiene un contraste de 2,15:1.
-- **`NewspaperApp.tsx`.** Tiene unas 700 líneas y seis responsabilidades. Conviene partirlo antes de hacer multiusuario, como un refactor separado.
-- **Tema guardado.** Se aplica después de la hidratación, así que la página parpadea con el tema cálido al cargar.
-- **Documentación desactualizada.** El README promete "hasta 50 noticias" y las ediciones reales tienen 25–29. Dice que el repo es privado y es público. No hay versión de Node fijada (`engines` o `.nvmrc`).
+- **Accesibilidad.** (Resuelto) Las tarjetas no se abren con el teclado y los modales no tienen `role="dialog"`. El acento del tema oscuro con texto blanco tiene un contraste de 2,15:1.
+- **`NewspaperApp.tsx`.** (Resuelto) Tiene unas 700 líneas y seis responsabilidades. Conviene partirlo antes de hacer multiusuario, como un refactor separado.
+- **Tema guardado.** (Resuelto) Se aplica después de la hidratación, así que la página parpadea con el tema cálido al cargar.
+- **Documentación desactualizada.** (Resuelto) El README promete "hasta 50 noticias" y las ediciones reales tienen 25–29. Dice que el repo es privado y es público. No hay versión de Node fijada (`engines` o `.nvmrc`).
 
 ## Multiusuario
+
+El plan vigente está en un comentario de #18. Corrige varios puntos de esta sección.
 
 ### Qué lo impide hoy
 1. Ninguna tabla tiene dueño. `topic_preferences.label`, `repo_checkpoints.repo_key` y `article_feedback.article_id` son únicos globalmente, así que un usuario pisaría los datos de otro.

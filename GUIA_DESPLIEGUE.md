@@ -11,9 +11,9 @@
 
 ## Paso 2: Subir el código a GitHub
 1. En [github.com](https://github.com/), crea un repositorio nuevo **privado** llamado `mi-periodico`.
-2. Sube los archivos de esta carpeta al repositorio.
+2. Sube el código con `git push`. No arrastres la carpeta a la web de GitHub: podrías publicar `.env.local`, que contiene tus claves.
 3. Dentro de tu repositorio en GitHub ve a **Settings** → **Secrets and variables** → **Actions** → **New repository secret** y añade estos 4 secretos:
-   - `GEMINI_API_KEY` → tu clave de Google AI Studio
+   - `GEMINI_API_KEY` → tu clave de Google AI Studio (se crea gratis en [aistudio.google.com/apikey](https://aistudio.google.com/apikey))
    - `SUPABASE_URL` → tu Project URL de Supabase
    - `SUPABASE_SERVICE_ROLE_KEY` → tu clave `service_role` de Supabase
    - `YOUTUBE_API_KEY` → clave de YouTube Data API v3 (Google Cloud, gratuita)
@@ -31,3 +31,6 @@
    - `CRON_SECRET` = una cadena aleatoria de 32 bytes o más (`openssl rand -hex 32`). Firma la cookie de sesión y protege `/api/generate`. Sin ella, la web no deja entrar a nadie
 4. Pulsa **Deploy**. En ~1 minuto tendrás tu enlace `https://mi-periodico-xxx.vercel.app`.
 5. En tu móvil, abre ese enlace y dale a **"Añadir a pantalla de inicio"** para usarlo como una app.
+
+## Paso 4: Que salga a su hora
+El reloj de GitHub se retrasa a menudo. Para publicar a las 06:30 y 18:40 en punto, sigue el [Paso 5 del README](./README.md#paso-5-publicación-puntual-a-la-hora-exacta-en-modo-completo).
