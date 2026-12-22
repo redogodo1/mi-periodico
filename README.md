@@ -245,6 +245,31 @@ En tu repo de GitHub → **Settings → Secrets and variables → Actions → Ne
 
 ---
 
+### Paso 4b: Recibir newsletters por correo (opcional)
+
+La app no lee ningún buzón. Un servicio externo tiene que recibir cada correo y enviarlo a la web:
+
+1. En Vercel, añade `NEWSLETTER_WEBHOOK_SECRET` con una cadena aleatoria (`openssl rand -hex 32`) y vuelve a desplegar.
+2. Configura el servicio para que haga `POST https://TU_DOMINIO/api/newsletters/inbound` con la cabecera `Authorization: Bearer TU_SECRETO` y este JSON:
+
+   ```json
+   {
+     "fromEmail": "hola@ejemplo.com",
+     "fromName": "Ejemplo",
+     "subject": "Asunto",
+     "html": "<p>Cuerpo del correo</p>",
+     "messageId": "<id@ejemplo.com>",
+     "receivedAt": "2026-12-10T08:00:00Z"
+   }
+   ```
+
+   Son obligatorios `fromEmail`, `subject` y uno de `text` o `html`.
+3. Comprueba la respuesta: `200` si el correo se ha guardado, `401` si el secreto no coincide y `503` si falta en Vercel.
+
+El correo sale en la siguiente edición del turno elegido en "Preferencias", si llegó en las últimas 72 horas.
+
+---
+
 ### Paso 5: Publicación puntual a la hora exacta en modo completo
 
 Los `schedule` gratuitos de GitHub Actions suelen tener retrasos de 1 a 3 horas. Para que salga **puntual al minuto y en modo completo (tope de 50, normalmente 25–29 noticias)**, la mejor combinación es usar **`cron-job.org` llamando directamente al `workflow_dispatch` de GitHub Actions**:

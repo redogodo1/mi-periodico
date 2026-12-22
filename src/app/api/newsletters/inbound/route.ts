@@ -15,10 +15,9 @@ const InboundSchema = z.object({
   receivedAt: z.string().datetime().optional(),
 });
 
-function isAuthorized(req: NextRequest): boolean {
-  const secret = process.env.NEWSLETTER_WEBHOOK_SECRET;
+function isAuthorized(req: NextRequest, secret: string): boolean {
   const header = req.headers.get("authorization");
-  if (!secret || !header?.startsWith("Bearer ")) return false;
+  if (!header?.startsWith("Bearer ")) return false;
   const token = header.slice("Bearer ".length);
   const a = Buffer.from(token);
   const b = Buffer.from(secret);
@@ -26,7 +25,12 @@ function isAuthorized(req: NextRequest): boolean {
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAuthorized(req)) {
+  const secret = process.env.NEWSLETTER_WEBHOOK_SECRET?.trim();
+  if (!secret) {
+    console.error("Newsletter webhook: NEWSLETTER_WEBHOOK_SECRET is not set, every email is rejected.");
+    return NextResponse.json({ error: "Falta NEWSLETTER_WEBHOOK_SECRET en el servidor" }, { status: 503 });
+  }
+  if (!isAuthorized(req, secret)) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
