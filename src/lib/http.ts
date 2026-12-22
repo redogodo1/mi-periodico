@@ -12,7 +12,11 @@ export async function withAbortTimeout<T>(
   }
 }
 
-export async function readTextCapped(res: Response, maxBytes: number): Promise<string> {
+/**
+ * Reads at most `maxBytes` of the body. If the read fails (a timeout, a dropped connection) after
+ * `enoughBytes`, returns what arrived instead of throwing.
+ */
+export async function readTextCapped(res: Response, maxBytes: number, enoughBytes = Infinity): Promise<string> {
   if (!res.body) return "";
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -27,6 +31,9 @@ export async function readTextCapped(res: Response, maxBytes: number): Promise<s
       text += decoder.decode(chunk, { stream: true });
     }
     return text + decoder.decode();
+  } catch (err) {
+    if (received < enoughBytes) throw err;
+    return text;
   } finally {
     reader.cancel().catch(() => {});
   }
