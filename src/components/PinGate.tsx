@@ -44,6 +44,8 @@ export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
         return;
       }
       onUnlocked();
+    } catch {
+      setError("No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.");
     } finally {
       setLoading(false);
     }
@@ -79,11 +81,13 @@ export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
           />
           <input
             type="password"
-            inputMode="text"
+            name="password"
+            autoComplete="current-password"
+            aria-label="Frase de acceso"
             value={pin}
             onChange={(e) => setPin(e.target.value)}
             placeholder="Frase de acceso"
-            className="w-full rounded-xl border pl-10 pr-4 py-3 text-sm outline-none"
+            className="w-full rounded-xl border pl-10 pr-4 py-3 text-sm"
             style={{
               backgroundColor: "var(--bg-page)",
               borderColor: "var(--border-color)",
@@ -92,7 +96,7 @@ export function PinGate({ onUnlocked }: { onUnlocked: () => void }) {
             autoFocus
           />
         </div>
-        {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
+        {error && <p role="alert" className="text-xs text-[var(--danger)] font-medium">{error}</p>}
         <button
           type="submit"
           disabled={loading || !pin.trim() || lockedUntil > 0}

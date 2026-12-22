@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Clock, Loader2, RefreshCw } from "lucide-react";
 import type { Edition } from "@/lib/types";
 
@@ -61,7 +62,7 @@ interface EditionBarProps {
   currentEdition: Edition | null;
   articlesCount: number;
   generating: boolean;
-  onSelectEdition: (editionId: string) => void;
+  onSelectEdition: (editionId: string) => Promise<void>;
   onGenerate: () => void;
 }
 
@@ -73,6 +74,18 @@ export function EditionBar({
   onSelectEdition,
   onGenerate,
 }: EditionBarProps) {
+  const [pendingId, setPendingId] = useState<string | null>(null);
+
+  async function handleSelect(editionId: string) {
+    setPendingId(editionId);
+    try {
+      await onSelectEdition(editionId);
+    } finally {
+      // a later choice may already be loading
+      setPendingId((current) => (current === editionId ? null : current));
+    }
+  }
+
   return (
     <div
       className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border p-3.5 sm:px-5"
@@ -82,13 +95,18 @@ export function EditionBar({
       }}
     >
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        <Clock className="w-4 h-4 shrink-0" style={{ color: "var(--accent)" }} />
+        {pendingId ? (
+          <Loader2 className="w-4 h-4 shrink-0 animate-spin" style={{ color: "var(--accent)" }} />
+        ) : (
+          <Clock className="w-4 h-4 shrink-0" style={{ color: "var(--accent)" }} />
+        )}
         {editions.length > 0 ? (
           <select
-            value={currentEdition?.id ?? ""}
-            onChange={(e) => onSelectEdition(e.target.value)}
+            value={pendingId ?? currentEdition?.id ?? ""}
+            onChange={(e) => handleSelect(e.target.value)}
+            aria-busy={pendingId !== null}
             aria-label="Seleccionar edición"
-            className="rounded-lg border px-2.5 py-1.5 text-xs sm:text-sm font-semibold outline-none cursor-pointer"
+            className="rounded-lg border px-2.5 py-1.5 text-xs sm:text-sm font-semibold cursor-pointer"
             style={{
               backgroundColor: "var(--bg-page)",
               borderColor: "var(--border-color)",

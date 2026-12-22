@@ -1,3 +1,4 @@
+import type React from "react";
 import { useEffect, useRef } from "react";
 
 // open dialogs, oldest first; only the last one reacts to the keyboard
@@ -70,4 +71,21 @@ export function useDialog<T extends HTMLElement>(active: boolean, onClose: () =>
   }, [active]);
 
   return ref;
+}
+
+let pressedOn: EventTarget | null = null;
+
+/**
+ * Props for a dialog's backdrop. A click closes it only if the press started there too, so
+ * selecting text and releasing outside the dialog doesn't throw away what was typed.
+ */
+export function backdropProps(onClose: () => void) {
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      pressedOn = e.target;
+    },
+    onClick: (e: React.MouseEvent) => {
+      if (e.target === e.currentTarget && pressedOn === e.currentTarget) onClose();
+    },
+  };
 }

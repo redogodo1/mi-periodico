@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { SECTIONS } from "@/lib/profile";
+import { X } from "lucide-react";
 import type { Article } from "@/lib/types";
 import { ArticleModal } from "./ArticleModal";
 import { LogsModal } from "./LogsModal";
@@ -140,16 +140,12 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
           currentEdition={currentEdition}
           articlesCount={articles.length}
           generating={generating}
-          onSelectEdition={loadEdition}
+          onSelectEdition={(id) => {
+            setStatusError(null);
+            return loadEdition(id);
+          }}
           onGenerate={() => handleGenerateNow("manual")}
         />
-
-        {statusError && (
-          <div className="rounded-xl border border-red-400/50 bg-red-500/10 px-4 py-3 text-sm text-red-500">
-            {statusError}
-          </div>
-        )}
-
 
         {filteredArticles.length === 0 && (
           <EmptyState
@@ -194,6 +190,23 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
       >
         El Diario Personal · Edición automática a las 06:30 y 18:40 (hora de España) · Enlaces e imágenes verificados antes de publicar
       </footer>
+
+      {statusError && (
+        <div
+          role="alert"
+          className="alert-error fixed inset-x-3 bottom-4 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-xl py-2 pl-4 pr-2 text-sm shadow-lg"
+        >
+          <span className="flex-1">{statusError}</span>
+          <button
+            type="button"
+            onClick={() => setStatusError(null)}
+            aria-label="Cerrar aviso"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* before ArticleModal, so an article opened from a result is painted on top */}
       {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} onOpenArticle={setActiveArticle} />}

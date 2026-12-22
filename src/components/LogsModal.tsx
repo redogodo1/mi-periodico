@@ -12,7 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { apiFetch } from "@/lib/client-fetch";
-import { useDialog } from "./useDialog";
+import { backdropProps, useDialog } from "./useDialog";
 import type { EditionLogEntry } from "@/lib/types";
 
 function formatSpainStamp(iso: string): string {
@@ -78,7 +78,7 @@ export function LogsModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
-      onClick={onClose}
+      {...backdropProps(onClose)}
     >
       <div
         ref={dialogRef}
@@ -86,17 +86,16 @@ export function LogsModal({
         aria-modal="true"
         aria-labelledby="logs-modal-title"
         tabIndex={-1}
-        className="w-full max-w-3xl h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto sm:rounded-2xl border shadow-2xl p-4 sm:p-6 space-y-5"
+        className="w-full max-w-3xl h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto scroll-pt-20 sm:rounded-2xl border shadow-2xl p-4 sm:p-6 space-y-5"
         style={{
           backgroundColor: "var(--bg-surface)",
           borderColor: "var(--border-color)",
           color: "var(--text-primary)",
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="flex items-center justify-between border-b pb-3"
-          style={{ borderColor: "var(--border-color)" }}
+          className="sticky -top-4 z-10 -mx-4 -mt-4 px-4 pt-4 sm:-top-6 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6 flex items-center justify-between border-b pb-3"
+          style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-surface)" }}
         >
           <div className="flex items-center gap-2">
             <Terminal className="w-5 h-5" style={{ color: "var(--accent)" }} />
@@ -115,6 +114,7 @@ export function LogsModal({
               className="rounded-full p-2 cursor-pointer transition hover:opacity-80"
               style={{ backgroundColor: "var(--bg-subtle)" }}
               title="Recargar logs"
+              aria-label="Recargar logs"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             </button>
@@ -131,7 +131,7 @@ export function LogsModal({
         </div>
 
         {error && (
-          <div role="alert" className="rounded-xl px-3.5 py-2.5 text-sm border border-red-500 text-red-600">
+          <div role="alert" className="alert-error rounded-xl px-3.5 py-2.5 text-sm">
             {error}
           </div>
         )}
@@ -193,7 +193,7 @@ export function LogsModal({
                   </div>
 
                   {log.errorMessage && (
-                    <div className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-xs text-red-500 font-mono">
+                    <div className="alert-error rounded-lg px-3 py-2 text-xs font-mono">
                       {log.errorMessage}
                     </div>
                   )}

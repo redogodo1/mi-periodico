@@ -72,7 +72,7 @@ export function YouTubeChannels() {
           onChange={(e) => setInput(e.target.value)}
           placeholder="@canal o https://youtube.com/@canal"
           aria-label="Canal de YouTube"
-          className="flex-1 rounded-xl border px-3.5 py-2 text-sm outline-none"
+          className="flex-1 rounded-xl border px-3.5 py-2 text-sm"
           style={{ backgroundColor: "var(--bg-page)", borderColor: "var(--border-color)", color: "var(--text-primary)" }}
         />
         <button
@@ -86,7 +86,7 @@ export function YouTubeChannels() {
         </button>
       </form>
       {error && (
-        <div role="alert" className="rounded-xl px-3.5 py-2.5 text-sm border border-red-500 text-red-600">
+        <div role="alert" className="alert-error rounded-xl px-3.5 py-2.5 text-sm">
           {error}
         </div>
       )}

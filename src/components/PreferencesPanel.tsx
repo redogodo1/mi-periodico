@@ -5,7 +5,7 @@ import { Check, GitBranch, Loader2, Plus, Send, SlidersHorizontal, VolumeX, X } 
 import { SECTIONS } from "@/lib/profile";
 import { apiFetch } from "@/lib/client-fetch";
 import { ACCENTS, type AccentId } from "@/lib/theme";
-import { useDialog } from "./useDialog";
+import { backdropProps, useDialog } from "./useDialog";
 import { DeleteButton } from "./DeleteButton";
 import { YouTubeChannels } from "./YouTubeChannels";
 import { NewsletterSources } from "./NewsletterSources";
@@ -48,6 +48,7 @@ export function PreferencesPanel({
   const [submitting, setSubmitting] = useState(false);
   const [replyBanner, setReplyBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [repoError, setRepoError] = useState<string | null>(null);
 
   const dialogRef = useDialog<HTMLDivElement>(open, onClose);
 
@@ -70,7 +71,7 @@ export function PreferencesPanel({
         if (repoList.ok) {
           if (Array.isArray(repoList.data.repos)) setRepos(repoList.data.repos);
         } else {
-          setErrorBanner(`No se pudieron cargar los repositorios. ${repoList.error}`);
+          setRepoError(`No se pudieron cargar los repositorios. ${repoList.error}`);
         }
         if (survey.ok && survey.data.profile) {
           setLearnedTotal(survey.data.profile.totalRatings ?? 0);
@@ -144,7 +145,7 @@ export function PreferencesPanel({
     e.preventDefault();
     if (!repoUrl.trim() || addingRepo) return;
     setAddingRepo(true);
-    setErrorBanner(null);
+    setRepoError(null);
     try {
       const res = await apiFetch<ReposResponse>("/api/repos", {
         method: "POST",
@@ -152,7 +153,7 @@ export function PreferencesPanel({
         body: JSON.stringify({ url: repoUrl }),
       });
       if (!res.ok) {
-        setErrorBanner(res.error);
+        setRepoError(res.error);
         return;
       }
       if (res.data.repos) setRepos(res.data.repos);
@@ -165,7 +166,7 @@ export function PreferencesPanel({
   async function handleDeleteRepo(repo: TrackedRepoConfig) {
     const previous = repos;
     setRepos((prev) => prev.filter((r) => r.repoKey !== repo.repoKey));
-    setErrorBanner(null);
+    setRepoError(null);
     const res = await apiFetch<unknown>("/api/repos", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
@@ -173,7 +174,7 @@ export function PreferencesPanel({
     });
     if (!res.ok) {
       setRepos(previous);
-      setErrorBanner(`No se pudo quitar "${repo.repoKey}". ${res.error}`);
+      setRepoError(`No se pudo quitar "${repo.repoKey}". ${res.error}`);
     }
   }
 
@@ -184,7 +185,7 @@ export function PreferencesPanel({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
-      onClick={onClose}
+      {...backdropProps(onClose)}
     >
       <div
         ref={dialogRef}
@@ -192,15 +193,14 @@ export function PreferencesPanel({
         aria-modal="true"
         aria-labelledby="prefs-panel-title"
         tabIndex={-1}
-        className="w-full max-w-2xl h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto sm:rounded-2xl border shadow-2xl p-4 sm:p-6 space-y-6"
+        className="w-full max-w-2xl h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto scroll-pt-20 sm:rounded-2xl border shadow-2xl p-4 sm:p-6 space-y-6"
         style={{
           backgroundColor: "var(--bg-surface)",
           borderColor: "var(--border-color)",
           color: "var(--text-primary)",
         }}
-        onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: "var(--border-color)" }}>
+        <div className="sticky -top-4 z-10 -mx-4 -mt-4 px-4 pt-4 sm:-top-6 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6 flex items-center justify-between border-b pb-3" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-surface)" }}>
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="w-5 h-5" style={{ color: "var(--accent)" }} />
             <h2 id="prefs-panel-title" className="font-editorial text-xl font-bold">Preferencias</h2>
@@ -245,7 +245,7 @@ export function PreferencesPanel({
 
         {/* Natural language instruction input */}
         <form onSubmit={handleSendInstruction} className="space-y-3">
-          <label className="block text-sm font-medium">
+          <label htmlFor="prefs-instruction" className="block text-sm font-medium">
             Dime qué añadir o dejar de buscar en próximas ediciones:
           </label>
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -253,11 +253,12 @@ export function PreferencesPanel({
           </p>
           <div className="flex flex-col sm:flex-row gap-2">
             <input
+              id="prefs-instruction"
               type="text"
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
               placeholder="Escribe aquí qué te interesa o qué quieres silenciar..."
-              className="flex-1 rounded-xl border px-3.5 py-2.5 text-sm outline-none"
+              className="flex-1 rounded-xl border px-3.5 py-2.5 text-sm"
               style={{
                 backgroundColor: "var(--bg-page)",
                 borderColor: "var(--border-color)",
@@ -277,7 +278,7 @@ export function PreferencesPanel({
           {errorBanner && (
             <div
               role="alert"
-              className="rounded-xl px-3.5 py-2.5 text-sm border border-red-500 text-red-600"
+              className="alert-error rounded-xl px-3.5 py-2.5 text-sm"
             >
               {errorBanner}
             </div>
@@ -318,16 +319,15 @@ export function PreferencesPanel({
                       backgroundColor: isActive ? "var(--bg-subtle)" : "transparent",
                       borderColor: isActive ? "var(--accent)" : "var(--border-color)",
                       color: isActive ? "var(--text-primary)" : "var(--text-muted)",
-                      opacity: isActive ? 1 : 0.65,
                     }}
                   >
                     {isActive ? (
-                      <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
+                      <Check className="w-3.5 h-3.5 shrink-0 text-[var(--badge-official)]" />
                     ) : (
                       <VolumeX className="w-3.5 h-3.5 shrink-0" />
                     )}
                     <span className="min-w-0 wrap-anywhere">{topic.label}</span>
-                    <span className="shrink-0 whitespace-nowrap opacity-60">· {sectionNames.get(topic.sectionSlug) ?? topic.sectionSlug}</span>
+                    <span className="shrink-0 whitespace-nowrap text-[var(--text-muted)]">· {sectionNames.get(topic.sectionSlug) ?? topic.sectionSlug}</span>
                   </button>
                   <DeleteButton
                     label={`Eliminar tema ${topic.label}`}
@@ -353,7 +353,7 @@ export function PreferencesPanel({
               onChange={(e) => setRepoUrl(e.target.value)}
               placeholder="https://github.com/autor/repo"
               aria-label="Enlace del repositorio"
-              className="flex-1 rounded-xl border px-3.5 py-2 text-sm outline-none"
+              className="flex-1 rounded-xl border px-3.5 py-2 text-sm"
               style={{
                 backgroundColor: "var(--bg-page)",
                 borderColor: "var(--border-color)",
@@ -370,6 +370,11 @@ export function PreferencesPanel({
               Añadir
             </button>
           </form>
+          {repoError && (
+            <div role="alert" className="alert-error rounded-xl px-3.5 py-2.5 text-sm">
+              {repoError}
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {repos.map((r) => (
               <div key={r.repoKey} className="group relative">

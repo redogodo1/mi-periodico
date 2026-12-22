@@ -17,7 +17,7 @@ export function MarkButton({ icon: Icon, label, active, onToggle }: MarkButtonPr
         e.stopPropagation();
         onToggle();
       }}
-      className="p-1 -m-1 rounded-full transition hover:scale-110"
+      className="inline-flex size-6 -m-1 items-center justify-center rounded-full transition cursor-pointer motion-safe:hover:scale-110 any-pointer-coarse:size-11 any-pointer-coarse:-my-2.5 any-pointer-coarse:-mx-1"
       style={{ color: active ? "var(--accent)" : "var(--text-muted)" }}
     >
       <Icon className="w-4 h-4" fill={active ? "currentColor" : "none"} />

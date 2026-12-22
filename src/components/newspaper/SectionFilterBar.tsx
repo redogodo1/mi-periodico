@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bookmark, ChevronLeft, ChevronRight } from "lucide-react";
+import { scrollBehavior } from "@/lib/motion";
 import { SECTIONS } from "@/lib/profile";
 
 interface SectionFilterBarProps {
@@ -52,12 +53,14 @@ export function SectionFilterBar({
     const el = scrollRef.current;
     if (!el) return;
     const step = Math.max(160, Math.round(el.clientWidth * 0.6));
-    el.scrollBy({ left: direction * step, behavior: "smooth" });
+    el.scrollBy({ left: direction * step, behavior: scrollBehavior() });
   };
 
   const handleSelect = (slug: string, target: HTMLButtonElement) => {
     onSelect(slug);
-    target.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    target.scrollIntoView({ behavior: scrollBehavior(), block: "nearest", inline: "nearest" });
+    // the new list starts at the top of the page
+    window.scrollTo({ top: 0 });
   };
 
   return (
@@ -86,6 +89,7 @@ export function SectionFilterBar({
         </button>
         <button
           type="button"
+          aria-pressed={selectedSection === "all"}
           onClick={(e) => handleSelect("all", e.currentTarget)}
           className="shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer"
           style={{
@@ -102,12 +106,12 @@ export function SectionFilterBar({
             <button
               key={sec.slug}
               type="button"
+              aria-pressed={active}
               onClick={(e) => handleSelect(sec.slug, e.currentTarget)}
               className="shrink-0 rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer"
               style={{
                 backgroundColor: active ? "var(--accent)" : "var(--bg-subtle)",
-                color: active ? "var(--on-accent)" : "var(--text-secondary)",
-                opacity: count === 0 && !active ? 0.65 : 1,
+                color: active ? "var(--on-accent)" : count === 0 ? "var(--text-muted)" : "var(--text-secondary)",
               }}
             >
               {sec.shortName}

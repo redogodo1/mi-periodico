@@ -5,7 +5,7 @@ import { Bookmark, Loader2, Search, X } from "lucide-react";
 import { apiFetch } from "@/lib/client-fetch";
 import { buildSearchIndex, MAX_RESULTS, searchArticles, type Segment, type SearchIndex } from "@/lib/search";
 import type { Article } from "@/lib/types";
-import { useDialog } from "./useDialog";
+import { backdropProps, useDialog } from "./useDialog";
 
 const dateFormat = new Intl.DateTimeFormat("es-ES", {
   timeZone: "Europe/Madrid",
@@ -77,7 +77,7 @@ export function SearchModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-6"
-      onClick={onClose}
+      {...backdropProps(onClose)}
     >
       <div
         ref={dialogRef}
@@ -91,12 +91,11 @@ export function SearchModal({
           borderColor: "var(--border-color)",
           color: "var(--text-primary)",
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="p-3 sm:p-4 space-y-2.5 border-b" style={{ borderColor: "var(--border-color)" }}>
           <div className="flex items-center gap-2">
             <label
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 py-2"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 py-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--accent)]"
               style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-color)" }}
             >
               <Search className="w-4 h-4 shrink-0" style={{ color: "var(--text-muted)" }} />
@@ -134,7 +133,7 @@ export function SearchModal({
             >
               <Bookmark className="w-3.5 h-3.5" /> Solo guardadas
             </button>
-            <p role="status" className="text-xs" style={{ color: error ? "#ef4444" : "var(--text-muted)" }}>
+            <p role="status" className="text-xs" style={{ color: error ? "var(--danger)" : "var(--text-muted)" }}>
               {status}
             </p>
           </div>
