@@ -8,6 +8,8 @@ const BROWSER_UA =
 
 // Some news sites put more than 500 KB of styles and scripts before the article
 const MAX_PAGE_BYTES = 1024 * 1024;
+/** A slow page that got this far is still used when the timeout fires. */
+const ENOUGH_PAGE_BYTES = 256 * 1024;
 
 function extractMetaTag(html: string, propertyNames: string[]): string | null {
   for (const prop of propertyNames) {
@@ -103,7 +105,7 @@ export async function verifyWebPage(rawUrl: string): Promise<VerifiedWebPage> {
         };
       }
 
-      const html = await readTextCapped(res, MAX_PAGE_BYTES);
+      const html = await readTextCapped(res, MAX_PAGE_BYTES, ENOUGH_PAGE_BYTES);
       const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
       const pageTitle = titleMatch?.[1]?.replace(/\s+/g, " ").trim() ?? null;
 
