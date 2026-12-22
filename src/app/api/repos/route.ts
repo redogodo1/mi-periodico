@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSessionAuthenticated } from "@/lib/auth";
 import { resolveTrackedRepo } from "@/lib/repo-monitor";
+import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import { addTrackedRepo, getTrackedRepos, removeTrackedRepo } from "@/lib/storage";
 
 export async function GET() {
   if (!(await isSessionAuthenticated())) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
-  return NextResponse.json({ repos: await getTrackedRepos() });
+  return NextResponse.json({ repos: await getTrackedRepos(FIRST_JOURNAL_ID) });
 }
 
 export async function POST(req: NextRequest) {
@@ -26,10 +27,10 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-  if (!(await addTrackedRepo(config))) {
+  if (!(await addTrackedRepo(FIRST_JOURNAL_ID, config))) {
     return NextResponse.json({ error: "Ese repositorio ya está vigilado." }, { status: 409 });
   }
-  return NextResponse.json({ repos: await getTrackedRepos() });
+  return NextResponse.json({ repos: await getTrackedRepos(FIRST_JOURNAL_ID) });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -40,6 +41,6 @@ export async function DELETE(req: NextRequest) {
   if (!body.repoKey) {
     return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   }
-  await removeTrackedRepo(body.repoKey);
-  return NextResponse.json({ repos: await getTrackedRepos() });
+  await removeTrackedRepo(FIRST_JOURNAL_ID, body.repoKey);
+  return NextResponse.json({ repos: await getTrackedRepos(FIRST_JOURNAL_ID) });
 }

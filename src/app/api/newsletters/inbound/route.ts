@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { buildNewsletterDedupeKey, normalizeNewsletterBody, safeHttpUrl } from "@/lib/newsletter";
+import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import { enqueueNewsletterEmail } from "@/lib/storage";
 
 const InboundSchema = z.object({
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
     bodyText,
   });
 
-  const inserted = await enqueueNewsletterEmail({
+  const inserted = await enqueueNewsletterEmail(FIRST_JOURNAL_ID, {
     dedupeKey,
     senderEmail,
     senderName: (fromName ?? "").trim(),

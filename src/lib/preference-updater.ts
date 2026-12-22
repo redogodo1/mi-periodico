@@ -48,11 +48,14 @@ function validateChange(raw: unknown): FeedbackChange | null {
   };
 }
 
-export async function applyUserPreferenceInstruction(userMessage: string): Promise<{
+export async function applyUserPreferenceInstruction(
+  journalId: string,
+  userMessage: string
+): Promise<{
   replyMessage: string;
   appliedChanges: string[];
 }> {
-  const existing = await getTopicPreferences();
+  const existing = await getTopicPreferences(journalId);
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (apiKey) {
@@ -110,7 +113,7 @@ Si coincide con un tema existente, reutiliza exactamente su label para actualiza
           const validSection = TOPIC_SECTIONS.some((s) => s.slug === ch.sectionSlug)
             ? ch.sectionSlug
             : "ia-moviles";
-          await upsertTopicPreference({
+          await upsertTopicPreference(journalId, {
             label: ch.label,
             sectionSlug: validSection,
             status: ch.action === "mute" ? "muted" : "active",
@@ -121,7 +124,7 @@ Si coincide con un tema existente, reutiliza exactamente su label para actualiza
             `${ch.action === "mute" ? "Silenciado" : "Activado"}: ${ch.label}`
           );
         }
-        await addFeedbackLog(userMessage, applied);
+        await addFeedbackLog(journalId, userMessage, applied);
         return {
           replyMessage: parsed.replyMessage || "Preferencias actualizadas para las próximas ediciones.",
           appliedChanges: applied,
@@ -148,7 +151,7 @@ Si coincide con un tema existente, reutiliza exactamente su label para actualiza
     };
   }
 
-  await upsertTopicPreference({
+  await upsertTopicPreference(journalId, {
     label,
     sectionSlug: "ia-moviles",
     status: isMute ? "muted" : "active",
@@ -157,7 +160,7 @@ Si coincide con un tema existente, reutiliza exactamente su label para actualiza
   });
 
   const summary = `${isMute ? "Silenciado" : "Añadido"}: ${label}`;
-  await addFeedbackLog(userMessage, [summary]);
+  await addFeedbackLog(journalId, userMessage, [summary]);
   return {
     replyMessage: `¡Anotado! ${summary}. Se aplicará desde la siguiente edición.`,
     appliedChanges: [summary],

@@ -60,6 +60,7 @@ function buildBatchPrompt(batch: NewsletterEmail[]): string {
 }
 
 export async function addNewsletterArticles(params: {
+  journalId: string;
   ai: GoogleGenAI;
   primaryLimiter: GeminiRpmLimiter;
   fallbackLimiter: GeminiRpmLimiter;
@@ -71,14 +72,15 @@ export async function addNewsletterArticles(params: {
   processedUpdates: Array<{ id: string; outcome: "article" | "skipped" }>;
   summary: string | null;
 }> {
-  const configuredSlot = await getNewsletterSlot();
+  const { journalId } = params;
+  const configuredSlot = await getNewsletterSlot(journalId);
   if (params.slot !== configuredSlot) {
     return { articles: params.articles, processedUpdates: [], summary: null };
   }
 
   const [pending, sources] = await Promise.all([
-    listPendingNewsletterEmails(72),
-    listNewsletterSources(),
+    listPendingNewsletterEmails(journalId, 72),
+    listNewsletterSources(journalId),
   ]);
   if (!pending.length) {
     return { articles: params.articles, processedUpdates: [], summary: null };

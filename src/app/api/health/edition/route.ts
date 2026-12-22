@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import { listEditions } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
   }).format(new Date());
 
   try {
-    const recent = await listEditions(8);
+    const recent = await listEditions(FIRST_JOURNAL_ID, 8);
     const exists = recent.some((e) => e.editionDate === today && e.slot === slot);
     return NextResponse.json(
       { ok: exists, slot, editionDate: today },

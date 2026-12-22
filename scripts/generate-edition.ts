@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { generateFullEdition } from "../src/lib/news-generator";
 import { scheduledPublishAt } from "../src/lib/publish-time";
+import { FIRST_JOURNAL_ID } from "../src/lib/journal";
 import { EditionSlotTakenError, listEditions } from "../src/lib/storage";
 import type { EditionSlot } from "../src/lib/types";
 
@@ -35,7 +36,7 @@ async function main() {
       month: "2-digit",
       day: "2-digit",
     }).format(new Date());
-    const recent = await listEditions(8);
+    const recent = await listEditions(FIRST_JOURNAL_ID, 8);
     const alreadyExists = recent.some(
       (e) => e.editionDate === todaySpain && e.slot === slot
     );
@@ -53,7 +54,7 @@ async function main() {
   const isGithubActions = process.env.GITHUB_ACTIONS === "true";
   let result;
   try {
-    result = await generateFullEdition(slot, {
+    result = await generateFullEdition(FIRST_JOURNAL_ID, slot, {
       isQuickManual: isQuick,
       source: isGithubActions ? "github_actions" : "cli",
       publishNotBefore,

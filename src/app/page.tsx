@@ -1,4 +1,5 @@
 import { isSessionAuthenticated } from "@/lib/auth";
+import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import { getEditionWithArticles, listEditions } from "@/lib/storage";
 import { emptyCounters } from "@/lib/counters";
 import { NewspaperApp } from "@/components/NewspaperApp";
@@ -22,9 +23,9 @@ export default async function HomePage() {
   }
 
   const [editions, current, counters] = await Promise.all([
-    listEditions(14),
-    getEditionWithArticles(),
-    emptyCounters(),
+    listEditions(FIRST_JOURNAL_ID, 14),
+    getEditionWithArticles(FIRST_JOURNAL_ID),
+    emptyCounters(FIRST_JOURNAL_ID),
   ]);
 
   return (

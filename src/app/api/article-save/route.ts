@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isSessionAuthenticated } from "@/lib/auth";
+import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import { getSavedArticleIds, setArticleSaved } from "@/lib/storage";
 
 const MAX_IDS = 100;
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
   if (ids.length > MAX_IDS) {
     return NextResponse.json({ error: `Máximo ${MAX_IDS} artículos.` }, { status: 400 });
   }
-  return NextResponse.json({ saved: await getSavedArticleIds(ids) });
+  return NextResponse.json({ saved: await getSavedArticleIds(FIRST_JOURNAL_ID, ids) });
 }
 
 export async function POST(req: NextRequest) {
@@ -32,6 +33,6 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Faltan datos del artículo." }, { status: 400 });
   }
-  await setArticleSaved(parsed.data.articleId, parsed.data.saved);
+  await setArticleSaved(FIRST_JOURNAL_ID, parsed.data.articleId, parsed.data.saved);
   return NextResponse.json({ ok: true });
 }

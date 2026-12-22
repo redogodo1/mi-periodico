@@ -677,6 +677,7 @@ async function runWithConcurrency<T>(
 }
 
 export async function generateFullEdition(
+  journalId: string,
   slot: EditionSlot = "manual",
   options: {
     isQuickManual?: boolean;
@@ -732,31 +733,31 @@ export async function generateFullEdition(
     );
 
     const [prefs, checkpoints, recentEditions, feedbackLog, surveyFeedbacks, recentLikes, recentArticleCounts, recentUrls] = await Promise.all([
-      getTopicPreferences(),
-      getRepoCheckpoints(),
-      listEditions(4),
-      listFeedbackLog(8),
-      listArticleFeedback(80),
-      listRecentLikes(),
-      countRecentArticlesBySection(),
-      listRecentSourceUrls(8),
+      getTopicPreferences(journalId),
+      getRepoCheckpoints(journalId),
+      listEditions(journalId, 4),
+      listFeedbackLog(journalId, 8),
+      listArticleFeedback(journalId, 80),
+      listRecentLikes(journalId),
+      countRecentArticlesBySection(journalId),
+      listRecentSourceUrls(journalId, 8),
     ]);
 
     const learning = buildEditorialLearningProfile(surveyFeedbacks, recentLikes, recentArticleCounts);
     const recentTitles: string[] = [];
     for (const ed of recentEditions.slice(0, 2)) {
-      const { articles } = await getEditionWithArticles(ed.id);
+      const { articles } = await getEditionWithArticles(journalId, ed.id);
       for (const a of articles) recentTitles.push(a.title);
     }
     const recentFeedback = feedbackLog.map((f) => `- ${f.userMessage}`);
 
     logStep("Revisando los repositorios vigilados...");
-    const reports = await inspectAllTrackedRepos(checkpoints);
+    const reports = await inspectAllTrackedRepos(journalId, checkpoints);
 
     const latestEditionId = recentEditions[0]?.id;
     const latestEditionRepoKeys = new Set<string>();
     if (latestEditionId) {
-      const { articles: latestArts } = await getEditionWithArticles(latestEditionId);
+      const { articles: latestArts } = await getEditionWithArticles(journalId, latestEditionId);
       for (const a of latestArts) {
         if (a.repoKey) latestEditionRepoKeys.add(a.repoKey);
       }
@@ -1069,6 +1070,7 @@ export async function generateFullEdition(
     if (slot === "morning" && !options.isQuickManual) {
       try {
         const video = await addYouTubeVideos({
+          journalId,
           ai,
           primaryLimiter: limiter,
           videoLimiter: fallbackLimiter,
@@ -1090,6 +1092,7 @@ export async function generateFullEdition(
     if (!options.isQuickManual) {
       try {
         const nl = await addNewsletterArticles({
+          journalId,
           ai,
           primaryLimiter: limiter,
           fallbackLimiter,
@@ -1143,6 +1146,7 @@ export async function generateFullEdition(
     const topHeadline = allArticles[0]?.title ?? "Resumen personalizado del día";
 
     const saved = await saveEditionWithArticles(
+      journalId,
       {
         slot,
         // Scheduled slots keep the Madrid date at the start of the run, so a run that
@@ -1155,16 +1159,16 @@ export async function generateFullEdition(
     );
 
     for (const checkpoint of checkpointsToSave) {
-      await saveRepoCheckpoint(checkpoint).catch((cpErr) =>
+      await saveRepoCheckpoint(journalId, checkpoint).catch((cpErr) =>
         console.warn("Error guardando checkpoint de repo:", cpErr)
       );
     }
 
-    await saveSeenVideos(seenVideos).catch((seenErr) =>
+    await saveSeenVideos(journalId, seenVideos).catch((seenErr) =>
       console.warn("Error guardando vídeos procesados:", seenErr)
     );
 
-    await markNewsletterEmailsProcessed(newsletterUpdates).catch((nlErr) =>
+    await markNewsletterEmailsProcessed(journalId, newsletterUpdates).catch((nlErr) =>
       console.warn("Error marcando newsletters procesadas:", nlErr)
     );
 
@@ -1173,7 +1177,7 @@ export async function generateFullEdition(
     );
 
     const timedOut = hitSoftDeadline || hitRepoDeadline || hitSectionDeadline;
-    await saveEditionLog({
+    await saveEditionLog(journalId, {
       editionId: saved.edition.id,
       slot,
       source: logSource,
@@ -1208,7 +1212,7 @@ export async function generateFullEdition(
         ? err.message
         : String(err);
     steps.push(`[ERROR] ${errMsg}`);
-    await saveEditionLog({
+    await saveEditionLog(journalId, {
       editionId: null,
       slot,
       source: logSource,
