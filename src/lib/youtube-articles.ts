@@ -112,6 +112,7 @@ No inventes datos ni pongas URLs.`;
 }
 
 export async function addYouTubeVideos({
+  journalId,
   ai,
   primaryLimiter,
   videoLimiter,
@@ -119,6 +120,7 @@ export async function addYouTubeVideos({
   mutedLabels,
   deadlineMs,
 }: {
+  journalId: string;
   ai: GoogleGenAI;
   primaryLimiter: GeminiRpmLimiter;
   videoLimiter: GeminiRpmLimiter;
@@ -128,7 +130,7 @@ export async function addYouTubeVideos({
 }): Promise<{ articles: DraftArticle[]; seen: SeenVideo[]; summary: string | null }> {
   const articles = [...sectionArticles];
   const seen: SeenVideo[] = [];
-  const channels = (await listYouTubeChannels()).filter((c) => c.status === "active");
+  const channels = (await listYouTubeChannels(journalId)).filter((c) => c.status === "active");
   if (!channels.length) return { articles, seen, summary: null };
   const skip = (reason: string) => ({ articles, seen, summary: `YouTube: fase omitida (${reason})` });
   if (!process.env.YOUTUBE_API_KEY) return skip("falta YOUTUBE_API_KEY");
@@ -149,7 +151,7 @@ export async function addYouTubeVideos({
     })
   );
   const recent: Video[] = feeds.flat().filter((v) => isCandidate(v, now.getTime()));
-  const known = await listSeenVideoIds(recent.map((v) => v.videoId));
+  const known = await listSeenVideoIds(journalId, recent.map((v) => v.videoId));
   // Oldest first, so a deferred video does not age out of the window.
   let videos = recent
     .filter((v) => !known.has(v.videoId))

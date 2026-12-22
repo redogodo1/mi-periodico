@@ -33,7 +33,7 @@ yarn-error.log*
 !.env.example
 
 # local fallback data cache
-/data/local-store.json
+/data/local-store*.json
 
 # vercel
 .vercel

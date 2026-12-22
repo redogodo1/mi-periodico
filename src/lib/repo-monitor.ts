@@ -232,8 +232,11 @@ export async function resolveTrackedRepo(url: string): Promise<TrackedRepoConfig
   };
 }
 
-export async function inspectAllTrackedRepos(checkpoints: RepoCheckpoint[]): Promise<RepoUpdateReport[]> {
-  const trackedRepos = await getTrackedRepos();
+export async function inspectAllTrackedRepos(
+  journalId: string,
+  checkpoints: RepoCheckpoint[]
+): Promise<RepoUpdateReport[]> {
+  const trackedRepos = await getTrackedRepos(journalId);
   const byKey = new Map(checkpoints.map((cp) => [cp.repoKey, cp]));
   return Promise.all(trackedRepos.map((repo) => inspectSingleRepo(repo, byKey.get(repo.repoKey))));
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isSessionAuthenticated } from "@/lib/auth";
+import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import {
   addNewsletterSource,
   getNewsletterSlot,
@@ -16,9 +17,9 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 
 async function payload() {
   const [sources, slot, emails] = await Promise.all([
-    listNewsletterSources(),
-    getNewsletterSlot(),
-    listRecentNewsletterEmails(10),
+    listNewsletterSources(FIRST_JOURNAL_ID),
+    getNewsletterSlot(FIRST_JOURNAL_ID),
+    listRecentNewsletterEmails(FIRST_JOURNAL_ID, 10),
   ]);
   const pendingCount = emails.filter((e) => e.processedAt === null).length;
   return NextResponse.json({
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
   if (!(await isSessionAuthenticated())) return unauthorized();
   const parsed = PostSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Escribe el nombre de la newsletter.", 400);
-  const added = await addNewsletterSource(parsed.data);
+  const added = await addNewsletterSource(FIRST_JOURNAL_ID, parsed.data);
   if (!added) return fail("Ya sigues esa newsletter.", 409);
   return payload();
 }
@@ -69,9 +70,9 @@ export async function PATCH(req: NextRequest) {
   const parsed = PatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Datos inválidos", 400);
   if ("slot" in parsed.data) {
-    await setNewsletterSlot(parsed.data.slot);
+    await setNewsletterSlot(FIRST_JOURNAL_ID, parsed.data.slot);
   } else {
-    await setNewsletterSourceStatus(parsed.data.id, parsed.data.status);
+    await setNewsletterSourceStatus(FIRST_JOURNAL_ID, parsed.data.id, parsed.data.status);
   }
   return payload();
 }
@@ -80,6 +81,6 @@ export async function DELETE(req: NextRequest) {
   if (!(await isSessionAuthenticated())) return unauthorized();
   const parsed = DeleteSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Datos inválidos", 400);
-  await removeNewsletterSource(parsed.data.id);
+  await removeNewsletterSource(FIRST_JOURNAL_ID, parsed.data.id);
   return payload();
 }
