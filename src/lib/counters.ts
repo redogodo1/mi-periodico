@@ -1,8 +1,10 @@
 import { fetchJsonSafe } from "./repo-monitor";
-import type { Counter } from "./types";
+import { listCustomCounters } from "./storage";
+import type { Counter, CustomCounter } from "./types";
+import { locateNumber, readPageNumbers } from "./web-number";
 
 interface CounterReading {
-  value: number | null;
+  value: string | null;
   /** Replaces the counter's tooltip when the source gives more detail. */
   title?: string;
 }
@@ -11,31 +13,44 @@ interface CounterDefinition extends Omit<Counter, "value"> {
   read: () => Promise<CounterReading>;
 }
 
-/** Header counters, in display order. To add one, add an entry here. */
+/** Built-in header counters, in display order. The reader's own ones follow them. */
 const COUNTERS: CounterDefinition[] = [
   {
     id: "portwatch",
     label: "GTA VI PC",
     title: "Progreso general GTA VI en PC (PortWatch VI)",
     href: "https://portwatch-vi.xyz/",
-    decimals: 1,
     read: readPortWatch,
   },
 ];
 
-/** The counters without a value, for the first paint. */
+/** The built-in counters without a value, for the first paint. */
 export function emptyCounters(): Counter[] {
   return COUNTERS.map(({ read: _read, ...counter }) => ({ ...counter, value: null }));
 }
 
 /** Reads every counter at once. One that fails keeps its place with a null value. */
 export async function readCounters(): Promise<Counter[]> {
+  const custom = (await listCustomCounters()).map(toDefinition);
   return Promise.all(
-    COUNTERS.map(async ({ read, ...counter }) => {
+    [...COUNTERS, ...custom].map(async ({ read, ...counter }) => {
       const reading = await read().catch((): CounterReading => ({ value: null }));
       return { ...counter, ...reading };
     })
   );
+}
+
+function toDefinition(counter: CustomCounter): CounterDefinition {
+  return {
+    id: counter.id,
+    label: counter.label,
+    title: `${counter.label} (${new URL(counter.url).hostname})`,
+    href: counter.url,
+    read: async () => {
+      const page = await readPageNumbers(counter.url);
+      return { value: page && locateNumber(page.numbers, counter) };
+    },
+  };
 }
 
 const LAB_MIN_TESTERS = 25;
@@ -64,7 +79,8 @@ async function readPortWatch(): Promise<CounterReading> {
     }
   }
   if (!best) return { value: null };
+  const value = `${best.score.toFixed(1)}%`;
   return best.leader
-    ? { value: best.score, title: `Progreso general GTA VI PC en PortWatch Lab (Líder: ${best.leader})` }
-    : { value: best.score };
+    ? { value, title: `Progreso general GTA VI PC en PortWatch Lab (Líder: ${best.leader})` }
+    : { value };
 }

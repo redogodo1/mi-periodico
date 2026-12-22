@@ -31,9 +31,9 @@ function CounterBubble({ counter }: { counter: Counter }) {
       }}
     >
       <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-      <span>{counter.label}:</span>
+      <span className="max-w-32 truncate">{counter.label}:</span>
       <span className="font-mono font-bold">
-        {counter.value !== null ? `${counter.value.toFixed(counter.decimals)}%` : "—"}
+        {counter.value ?? "—"}
       </span>
       <ExternalLink className="w-3 h-3 opacity-70" />
     </a>

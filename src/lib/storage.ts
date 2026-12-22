@@ -7,6 +7,7 @@ import type { ArticleLikeSignal } from "./learning";
 import type {
   Article,
   ArticleSurveyFeedback,
+  CustomCounter,
   Edition,
   EditionLogEntry,
   EditionSlot,
@@ -229,6 +230,7 @@ interface LocalStore {
   newsletterSources: NewsletterSource[];
   newsletterInbox: NewsletterEmail[];
   newsletterSlot: NewsletterPublishSlot;
+  customCounters: CustomCounter[];
   authAttempts: Record<string, AuthAttemptEntry>;
 }
 
@@ -298,6 +300,7 @@ function readLocalStore(): LocalStore {
         newsletterSources: parsed.newsletterSources ?? [...DEFAULT_NEWSLETTER_SOURCES],
         newsletterInbox: parsed.newsletterInbox ?? [],
         newsletterSlot: parsed.newsletterSlot === "evening" ? "evening" : "morning",
+        customCounters: parsed.customCounters ?? [],
         authAttempts: parsed.authAttempts ?? {},
       };
     }
@@ -319,6 +322,7 @@ function readLocalStore(): LocalStore {
     newsletterSources: [...DEFAULT_NEWSLETTER_SOURCES],
     newsletterInbox: [],
     newsletterSlot: "morning",
+    customCounters: [],
     authAttempts: {},
   };
 }
@@ -1446,6 +1450,36 @@ export async function setNewsletterSlot(slot: NewsletterPublishSlot): Promise<vo
     .from("app_settings")
     .upsert({ key: "newsletter_slot", value: slot, updated_at: new Date().toISOString() }, { onConflict: "key" });
   if (error) throw new Error(`setNewsletterSlot: ${error.message}`);
+}
+
+/** The reader's own header counters, stored as one JSON value because they are always read together. */
+export async function listCustomCounters(): Promise<CustomCounter[]> {
+  const sb = getSupabaseClient();
+  if (!sb) return readLocalStore().customCounters;
+  const { data, error } = await sb
+    .from("app_settings")
+    .select("value")
+    .eq("key", "custom_counters")
+    .maybeSingle();
+  if (error) throw new Error(`listCustomCounters: ${error.message}`);
+  return data ? (JSON.parse(data.value) as CustomCounter[]) : [];
+}
+
+export async function saveCustomCounters(counters: CustomCounter[]): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore();
+    store.customCounters = counters;
+    writeLocalStore(store);
+    return;
+  }
+  const { error } = await sb
+    .from("app_settings")
+    .upsert(
+      { key: "custom_counters", value: JSON.stringify(counters), updated_at: new Date().toISOString() },
+      { onConflict: "key" }
+    );
+  if (error) throw new Error(`saveCustomCounters: ${error.message}`);
 }
 
 /** Returns false if an email with the same dedupeKey was already stored. */

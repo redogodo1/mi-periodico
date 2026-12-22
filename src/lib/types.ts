@@ -167,12 +167,21 @@ export interface SectionDefinition {
   source?: "youtube" | "newsletter";
 }
 
-/** A header counter as the browser receives it. `value` is null when its source can't be read. */
+/** A header counter as the browser receives it. `value` is ready to show, or null when its source can't be read. */
 export interface Counter {
   id: string;
   label: string;
   title: string;
   href: string;
-  decimals: number;
-  value: number | null;
+  value: string | null;
+}
+
+/** A counter the reader added: a number in a web page, found again by the text around it. */
+export interface CustomCounter {
+  id: string;
+  label: string;
+  url: string;
+  before: string;
+  after: string;
+  index: number;
 }

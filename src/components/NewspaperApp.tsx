@@ -69,7 +69,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
     return () => window.removeEventListener("keydown", onSlash);
   }, [authenticated]);
 
-  const counters = useCounters(initial.counters, authenticated);
+  const { counters, reload: reloadCounters } = useCounters(initial.counters, authenticated);
   const { generating, handleGenerateNow } = useGenerateNow(loadEdition, setStatusError);
   useAutoCatchUp(authenticated, editions, generating, handleGenerateNow);
 
@@ -195,6 +195,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
         onClose={() => setPrefsOpen(false)}
         accent={accent}
         onChangeAccent={changeAccent}
+        onCountersChange={reloadCounters}
       />
       <LogsModal open={logsOpen} onClose={() => setLogsOpen(false)} />
     </div>
