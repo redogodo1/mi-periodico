@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
-import { isSessionAuthenticated } from "@/lib/auth";
-import { FIRST_JOURNAL_ID } from "@/lib/journal";
+import { getSessionJournalId } from "@/lib/auth";
 import { listSavedArticleIds, listSearchableArticles } from "@/lib/storage";
 
 /** Everything the browser needs to search: all stored articles and the saved ids. */
 export async function GET() {
-  if (!(await isSessionAuthenticated())) {
+  const journalId = await getSessionJournalId();
+  if (!journalId) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
-  const [articles, savedIds] = await Promise.all([listSearchableArticles(FIRST_JOURNAL_ID), listSavedArticleIds(FIRST_JOURNAL_ID)]);
+  const [articles, savedIds] = await Promise.all([listSearchableArticles(journalId), listSavedArticleIds(journalId)]);
   return NextResponse.json({ articles, savedIds }, { headers: { "Cache-Control": "no-store" } });
 }

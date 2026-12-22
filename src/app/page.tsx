@@ -1,5 +1,4 @@
-import { isSessionAuthenticated } from "@/lib/auth";
-import { FIRST_JOURNAL_ID } from "@/lib/journal";
+import { getSessionJournalId } from "@/lib/auth";
 import { getEditionWithArticles, listEditions } from "@/lib/storage";
 import { emptyCounters } from "@/lib/counters";
 import { NewspaperApp } from "@/components/NewspaperApp";
@@ -7,12 +6,12 @@ import { NewspaperApp } from "@/components/NewspaperApp";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const authenticated = await isSessionAuthenticated();
-  if (!authenticated) {
+  const journalId = await getSessionJournalId();
+  if (!journalId) {
     return (
       <NewspaperApp
         initial={{
-          authenticated: false,
+          journalId: null,
           editions: [],
           edition: null,
           articles: [],
@@ -23,15 +22,15 @@ export default async function HomePage() {
   }
 
   const [editions, current, counters] = await Promise.all([
-    listEditions(FIRST_JOURNAL_ID, 14),
-    getEditionWithArticles(FIRST_JOURNAL_ID),
-    emptyCounters(FIRST_JOURNAL_ID),
+    listEditions(journalId, 14),
+    getEditionWithArticles(journalId),
+    emptyCounters(journalId),
   ]);
 
   return (
     <NewspaperApp
       initial={{
-        authenticated: true,
+        journalId,
         editions,
         edition: current.edition,
         articles: current.articles,

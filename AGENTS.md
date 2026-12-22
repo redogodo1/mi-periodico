@@ -110,7 +110,8 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/lib/client-fetch.ts` | `apiFetch` for client components calling our own `/api` routes: checks `res.ok`, parses JSON only on success, and a 401 fires `UNAUTHORIZED_EVENT` so `NewspaperApp` shows the PinGate. Use it instead of raw `fetch`. |
 | `src/lib/repo-monitor.ts` | Reads the watched repos with `getTrackedRepos()`. `resolveTrackedRepo(url)` validates a repo link through the API (SSRF-guarded fetch). GitHub/Forgejo releases and commits, trivial-commit filter, 72 h recency, and the AnyPS5 percentage for its drafting prompt. |
 | `src/lib/counters.ts` | `COUNTERS`, the registry of built-in header counters, each with its own reader, `readCounters` (built-in ones the reader has not removed, then their own), `listCounters` for "Preferencias", and `emptyCounters` for the first paint. Removed built-in ids are JSON in `app_settings.hidden_counters`. Server only: client files import only the `Counter` type. |
-| `src/lib/journal.ts` | `FIRST_JOURNAL_ID`, the journal every route and script uses until the session picks one. |
+| `src/lib/journal.ts` | `FIRST_JOURNAL_ID`, the owner of the data from before multi-user, used where there is no session. |
+| `src/lib/session.ts` | Passphrase hashing (scrypt), `findJournal` (which journal a passphrase opens) and the signed session token. `auth.ts` adds the cookie and the environment variables. |
 | `src/lib/web-number.ts` | Finds the numbers of a web page and finds a chosen one again by the text around it (digits masked). No JavaScript runs, so numbers a page loads later are not seen. Used by the reader's own counters, stored as JSON in `app_settings.custom_counters`. |
 | `src/lib/learning.ts` | Turns 1–5 ratings and likes into section weight multipliers (0.55–1.45) and prompt directives. Depth directives need at least `MIN_RATINGS_FOR_DIRECTIVES` (3) ratings in the section. Likes (last 14 days, passed in by the caller with the per-section article counts) add a bonus to the multiplier: `(sectionRate / averageRate - 1) * 0.2`, floored at 0 and capped at +0.25, where rate is likes divided by articles published. The 4 newest likes per section join the "liked" titles of the prompt, and nothing changes until there are 3 likes in total. Likes never touch depth or novelty. |
 | `src/lib/preference-updater.ts` | Turns "Preferencias" free text into `topic_preferences` changes via Gemini. |
@@ -179,8 +180,8 @@ The main session sets up each worktree and passes these rules in the subagent's 
 16. `sourceLinks[].isOfficial` is a hostname match (exact or subdomain) against `OFFICIAL_DOMAIN_HINTS`, and a section article keeps `verificationStatus` "official" only if at least one of its sources has `isOfficial` true; otherwise code downgrades it to "corroborated". Both are still heuristics (any github.com URL counts as official), so don't use them for trust or access decisions. Newsletter articles are always "official", because the source is the email itself.
 
 ### Security and data access
-17. There is no `middleware.ts`. Each route under `src/app/api/` must call `isSessionAuthenticated()` itself; a new route without it is public. Three routes use a bearer secret instead: `/api/generate` (session or `CRON_SECRET`), `/api/health/edition` (`CRON_SECRET`) and `/api/newsletters/inbound` (`NEWSLETTER_WEBHOOK_SECRET`; it writes to the database).
-18. Auth fails closed in production: `getAuthConfig()` in `src/lib/auth.ts` denies every session-cookie login and check unless `APP_PIN` (6+ characters; the throttle below is what makes 6 enough) and `CRON_SECRET` are both set; `POST /api/auth` then answers 503. Login attempts are throttled per IP (5 per 15 min) and globally (30 per hour) through `auth_attempts` in Supabase (local JSON without it): the route answers 429 with `Retry-After` when blocked, and 503 ("No se puede comprobar el acceso ahora") when the throttle store fails, so the login fails closed. A correct passphrase refunds its attempt. The `CRON_SECRET` bearer on `/api/generate` keeps working. Outside production, an unset `APP_PIN` leaves every route open and the cookie uses a dev salt. Set both in Vercel, in Production and Preview.
+17. There is no `middleware.ts`. Each route under `src/app/api/` must call `getSessionJournalId()` itself, answer 401 when it is null and pass the id to `storage.ts`; a new route without it is public. Three routes use a bearer secret instead: `/api/generate` (session, or `CRON_SECRET` for the first journal), `/api/health/edition` (`CRON_SECRET`) and `/api/newsletters/inbound` (`NEWSLETTER_WEBHOOK_SECRET`; it writes to the database).
+18. Auth fails closed in production: `getAuthConfig()` in `src/lib/auth.ts` denies every session-cookie login and check unless `APP_PIN` (6+ characters; the throttle below is what makes 6 enough) and `SESSION_SECRET` (32+) are both set; `POST /api/auth` then answers 503. Login attempts are throttled per IP (5 per 15 min) and globally (30 per hour) through `auth_attempts` in Supabase (local JSON without it): the route answers 429 with `Retry-After` when blocked, and 503 ("No se puede comprobar el acceso ahora") when the throttle store fails, so the login fails closed. A correct passphrase refunds its attempt. Changing `APP_PIN` or `SESSION_SECRET` closes the sessions they opened. The `CRON_SECRET` bearer on `/api/generate` keeps working. Outside production, an unset `APP_PIN` leaves every route open and the cookie uses a dev salt. Set both in Vercel, in Production and Preview.
 19. Don't put quota-spending or mutating work behind GET with cookie auth. The cookie is `SameSite=Lax`, so cross-site top-level GETs carry it.
 20. The service-role key bypasses RLS. `anon` and `authenticated` have no privileges in `public` (`revoke_anon_privileges`), and RLS with no policies on every table is a second layer. `storage.ts` keeps journals apart instead: query their tables only through `journalTable`, and `articles` only through a journal's editions. `storage.test.ts` fails when a request lacks the journal or a new function is not listed in it.
 21. Enable RLS on every new table in the same migration. Otherwise the table is readable through the Supabase Data API if a role other than `postgres` (for example a tool that connects as `supabase_admin`) creates it, because only `postgres`'s default privileges were revoked.
@@ -202,12 +203,12 @@ The main session sets up each worktree and passes these rules in the subagent's 
 
 ## 7. Multi-user target (in progress)
 
-Built: the `journals` table, `journal_id` on every table except `articles` and `auth_attempts`, and the `journalId` parameter in `storage.ts` and generation. Issue #18 has the plan and the order of what is left.
+Built: the `journals` table, `journal_id` on every table except `articles` and `auth_attempts`, the `journalId` parameter in `storage.ts` and generation, and the session of each journal (`session.ts`): the passphrase picks the journal, the cookie is `journalId.expiry.sessionVersion.HMAC`, and raising `session_version` closes its sessions. `APP_PIN` opens the first journal until it has its own passphrase. Issue #18 has the plan and the order of what is left.
 
 Code that blocks multi-user today:
 - The global unique and primary keys (such as `topic_preferences.label`) still exist next to the per-journal ones, and `journal_id` still defaults to the first journal.
-- Routes and scripts always pass `FIRST_JOURNAL_ID`.
-- `auth.ts` returns a boolean, and the cookie is the same token for every visitor.
+- Nothing creates a second journal or gives one a passphrase yet.
+- Scheduled generation, `/api/health/edition` and the newsletter webhook only cover `FIRST_JOURNAL_ID`.
 - Sections, search plans, depth rules and tracked repos are code constants, and the client imports them.
 - One process generates one edition.
 
@@ -217,7 +218,6 @@ Agreed direction:
 - `journal_id` goes on every table, with composite unique keys.
 - A partial unique index on `(journal_id, edition_date, slot)` covers `morning`/`evening`.
 - Login throttling is built (`auth_attempts` table, per-IP and global buckets, no `journal_id` because the passphrase picks the journal). Keep it in front of the journal lookup.
-- A separate required `SESSION_SECRET` signs the cookie.
 - Scheduled generation loops over journals sequentially in one Actions process, with one shared limiter.
 - Existing data migrates to the first journal.
 

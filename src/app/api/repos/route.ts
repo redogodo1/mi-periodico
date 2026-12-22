@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isSessionAuthenticated } from "@/lib/auth";
+import { getSessionJournalId } from "@/lib/auth";
 import { resolveTrackedRepo } from "@/lib/repo-monitor";
-import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import { addTrackedRepo, getTrackedRepos, removeTrackedRepo } from "@/lib/storage";
 
 export async function GET() {
-  if (!(await isSessionAuthenticated())) {
+  const journalId = await getSessionJournalId();
+  if (!journalId) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
-  return NextResponse.json({ repos: await getTrackedRepos(FIRST_JOURNAL_ID) });
+  return NextResponse.json({ repos: await getTrackedRepos(journalId) });
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await isSessionAuthenticated())) {
+  const journalId = await getSessionJournalId();
+  if (!journalId) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
   const body = (await req.json().catch(() => ({}))) as { url?: string };
@@ -27,20 +28,21 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-  if (!(await addTrackedRepo(FIRST_JOURNAL_ID, config))) {
+  if (!(await addTrackedRepo(journalId, config))) {
     return NextResponse.json({ error: "Ese repositorio ya está vigilado." }, { status: 409 });
   }
-  return NextResponse.json({ repos: await getTrackedRepos(FIRST_JOURNAL_ID) });
+  return NextResponse.json({ repos: await getTrackedRepos(journalId) });
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!(await isSessionAuthenticated())) {
+  const journalId = await getSessionJournalId();
+  if (!journalId) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
   const body = (await req.json().catch(() => ({}))) as { repoKey?: string };
   if (!body.repoKey) {
     return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   }
-  await removeTrackedRepo(FIRST_JOURNAL_ID, body.repoKey);
-  return NextResponse.json({ repos: await getTrackedRepos(FIRST_JOURNAL_ID) });
+  await removeTrackedRepo(journalId, body.repoKey);
+  return NextResponse.json({ repos: await getTrackedRepos(journalId) });
 }

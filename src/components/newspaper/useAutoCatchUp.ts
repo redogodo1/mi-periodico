@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import type { Edition } from "@/lib/types";
 
 export function useAutoCatchUp(
-  authenticated: boolean,
+  journalId: string | null,
   editions: Edition[],
   generating: boolean,
   handleGenerateNow: (slot: "manual" | "morning" | "evening") => Promise<void>
@@ -10,7 +10,7 @@ export function useAutoCatchUp(
   // Auto-catchup: if user opens the app after 06:35 or 18:45 and today's scheduled slot wasn't published yet
   // (e.g. GitHub Actions queue delay), automatically generate it once, in full mode (1-2 min; 60-min cooldown, so an empty or failed run doesn't burn Gemini quota on every open tab).
   useEffect(() => {
-    if (!authenticated || generating) return;
+    if (!journalId || generating) return;
     const now = new Date();
     const parts = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Europe/Madrid",
@@ -51,11 +51,11 @@ export function useAutoCatchUp(
     });
     if (alreadyHasSlotToday) return;
 
-    const cooldownKey = `mp_autocatchup_${today}_${expectedSlot}`;
+    const cooldownKey = `mp_autocatchup_${journalId}_${today}_${expectedSlot}`;
     const lastAttempt = Number(localStorage.getItem(cooldownKey) ?? "0");
     if (Date.now() - lastAttempt < 60 * 60 * 1000) return;
 
     localStorage.setItem(cooldownKey, String(Date.now()));
     void handleGenerateNow(expectedSlot);
-  }, [authenticated, editions, generating, handleGenerateNow]);
+  }, [journalId, editions, generating, handleGenerateNow]);
 }

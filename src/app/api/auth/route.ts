@@ -8,21 +8,21 @@ import {
   getClientIpBucket,
   isAuthMisconfigured,
   isPinEnabled,
-  isSessionAuthenticated,
-  setAuthCookie,
+  getSessionJournalId,
+  logIn,
 } from "@/lib/auth";
 import { beginAuthAttempt, refundAuthAttempt, type AuthAttemptResult } from "@/lib/storage";
 
 export async function GET() {
   return NextResponse.json({
     pinEnabled: isPinEnabled(),
-    authenticated: await isSessionAuthenticated(),
+    authenticated: (await getSessionJournalId()) !== null,
   });
 }
 
 export async function POST(req: NextRequest) {
   if (isAuthMisconfigured()) {
-    return NextResponse.json({ error: "El servidor no está configurado (APP_PIN o CRON_SECRET). Revisa Vercel." }, { status: 503 });
+    return NextResponse.json({ error: "El servidor no está configurado (APP_PIN o SESSION_SECRET). Revisa Vercel." }, { status: 503 });
   }
   const body = (await req.json().catch(() => ({}))) as { pin?: unknown };
   if (typeof body.pin !== "string" || body.pin.length < 1 || body.pin.length > 256) {
@@ -52,7 +52,13 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const ok = await setAuthCookie(body.pin);
+  let ok: boolean;
+  try {
+    ok = await logIn(body.pin);
+  } catch (err) {
+    console.error("Could not read the journals, denying login:", err);
+    return NextResponse.json({ error: "No se puede comprobar el acceso ahora" }, { status: 503 });
+  }
   if (!ok) {
     return NextResponse.json({ error: "Frase incorrecta" }, { status: 401 });
   }

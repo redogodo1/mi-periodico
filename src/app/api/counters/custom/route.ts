@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isSessionAuthenticated } from "@/lib/auth";
-import { FIRST_JOURNAL_ID } from "@/lib/journal";
+import { getSessionJournalId } from "@/lib/auth";
 import { listCounters } from "@/lib/counters";
 import { isSafeExternalUrl } from "@/lib/safe-fetch";
 import { rankNumbers, readPageNumbers } from "@/lib/web-number";
@@ -10,13 +9,15 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 
 /** The reader's counters, without reading their pages. */
 export async function GET() {
-  if (!(await isSessionAuthenticated())) return unauthorized();
-  return NextResponse.json(await listCounters(FIRST_JOURNAL_ID));
+  const journalId = await getSessionJournalId();
+  if (!journalId) return unauthorized();
+  return NextResponse.json(await listCounters(journalId));
 }
 
 /** Lists the numbers of a page so the reader can pick one. Saves nothing. */
 export async function POST(req: NextRequest) {
-  if (!(await isSessionAuthenticated())) return unauthorized();
+  const journalId = await getSessionJournalId();
+  if (!journalId) return unauthorized();
   const body = (await req.json().catch(() => null)) as { url?: unknown } | null;
   const raw = typeof body?.url === "string" ? body.url.trim() : "";
   const url = isSafeExternalUrl(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
