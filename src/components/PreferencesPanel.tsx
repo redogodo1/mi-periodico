@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Check, GitBranch, Loader2, LogOut, Plus, Send, SlidersHorizontal, VolumeX, X } from "lucide-react";
+import { Collapsible } from "./Collapsible";
 import { SECTIONS } from "@/lib/profile";
 import { apiFetch } from "@/lib/client-fetch";
 import { ACCENTS, type AccentId } from "@/lib/theme";
@@ -187,7 +188,7 @@ export function PreferencesPanel({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
+      className="overlay-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
       {...backdropProps(onClose)}
     >
       <div
@@ -310,37 +311,39 @@ export function PreferencesPanel({
               <Loader2 className="w-4 h-4 animate-spin" /> Cargando tus preferencias...
             </div>
           ) : (
-            <div className="flex flex-wrap gap-2">
-              {topics.map((topic) => {
-                const isActive = topic.status === "active";
-                return (
-                  <span key={topic.id} className="group relative inline-flex max-w-full">
-                  <button
-                    onClick={() => handleToggle(topic)}
-                    className="inline-flex items-center gap-1.5 rounded-full border text-left pl-3 pr-7 py-1.5 text-xs font-medium transition cursor-pointer any-pointer-coarse:min-h-11 any-pointer-coarse:pr-11"
-                    style={{
-                      backgroundColor: isActive ? "var(--bg-subtle)" : "transparent",
-                      borderColor: isActive ? "var(--accent)" : "var(--border-color)",
-                      color: isActive ? "var(--text-primary)" : "var(--text-muted)",
-                    }}
-                  >
-                    {isActive ? (
-                      <Check className="w-3.5 h-3.5 shrink-0 text-[var(--badge-official)]" />
-                    ) : (
-                      <VolumeX className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span className="min-w-0 wrap-anywhere">{topic.label}</span>
-                    <span className="shrink-0 whitespace-nowrap text-[var(--text-muted)]">· {sectionNames.get(topic.sectionSlug) ?? topic.sectionSlug}</span>
-                  </button>
-                  <DeleteButton
-                    label={`Eliminar tema ${topic.label}`}
-                    className="right-1.5 top-1/2 -translate-y-1/2 any-pointer-coarse:right-0"
-                    onClick={() => handleDeleteTopic(topic)}
-                  />
-                  </span>
-                );
-              })}
-            </div>
+            <Collapsible>
+              <div className="flex flex-wrap gap-2">
+                {topics.map((topic) => {
+                  const isActive = topic.status === "active";
+                  return (
+                    <span key={topic.id} className="group relative inline-flex max-w-full">
+                    <button
+                      onClick={() => handleToggle(topic)}
+                      className="inline-flex items-center gap-1.5 rounded-full border text-left pl-3 pr-7 py-1.5 text-xs font-medium transition cursor-pointer any-pointer-coarse:min-h-11 any-pointer-coarse:pr-11"
+                      style={{
+                        backgroundColor: isActive ? "var(--bg-subtle)" : "transparent",
+                        borderColor: isActive ? "var(--accent)" : "var(--border-color)",
+                        color: isActive ? "var(--text-primary)" : "var(--text-muted)",
+                      }}
+                    >
+                      {isActive ? (
+                        <Check className="w-3.5 h-3.5 shrink-0 text-[var(--badge-official)]" />
+                      ) : (
+                        <VolumeX className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span className="min-w-0 wrap-anywhere">{topic.label}</span>
+                      <span className="shrink-0 whitespace-nowrap text-[var(--text-muted)]">· {sectionNames.get(topic.sectionSlug) ?? topic.sectionSlug}</span>
+                    </button>
+                    <DeleteButton
+                      label={`Eliminar tema ${topic.label}`}
+                      className="right-1.5 top-1/2 -translate-y-1/2 any-pointer-coarse:right-0"
+                      onClick={() => handleDeleteTopic(topic)}
+                    />
+                    </span>
+                  );
+                })}
+              </div>
+            </Collapsible>
           )}
         </div>
 
@@ -378,32 +381,34 @@ export function PreferencesPanel({
               {repoError}
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {repos.map((r) => (
-              <div key={r.repoKey} className="group relative">
-                <a
-                  href={r.htmlUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block rounded-xl border p-2.5 pr-8 text-xs transition hover:opacity-80 any-pointer-coarse:pr-11"
-                  style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-subtle)" }}
-                >
-                  <div>
-                    <span className="font-mono font-bold">{r.repo}</span>{" "}
-                    <span style={{ color: "var(--text-muted)" }}>de {r.owner}</span>
-                  </div>
-                  <div className="truncate mt-0.5" style={{ color: "var(--text-muted)" }}>
-                    {r.description}
-                  </div>
-                </a>
-                <DeleteButton
-                  label={`Quitar repositorio ${r.repoKey}`}
-                  className="right-2 top-2 any-pointer-coarse:right-0 any-pointer-coarse:top-1/2 any-pointer-coarse:-translate-y-1/2"
-                  onClick={() => handleDeleteRepo(r)}
-                />
-              </div>
-            ))}
-          </div>
+          <Collapsible>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {repos.map((r) => (
+                <div key={r.repoKey} className="group relative">
+                  <a
+                    href={r.htmlUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-xl border p-2.5 pr-8 text-xs transition hover:opacity-80 any-pointer-coarse:pr-11"
+                    style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-subtle)" }}
+                  >
+                    <div>
+                      <span className="font-mono font-bold">{r.repo}</span>{" "}
+                      <span style={{ color: "var(--text-muted)" }}>de {r.owner}</span>
+                    </div>
+                    <div className="truncate mt-0.5" style={{ color: "var(--text-muted)" }}>
+                      {r.description}
+                    </div>
+                  </a>
+                  <DeleteButton
+                    label={`Quitar repositorio ${r.repoKey}`}
+                    className="right-2 top-2 any-pointer-coarse:right-0 any-pointer-coarse:top-1/2 any-pointer-coarse:-translate-y-1/2"
+                    onClick={() => handleDeleteRepo(r)}
+                  />
+                </div>
+              ))}
+            </div>
+          </Collapsible>
         </div>
 
         <CounterSources onChange={onCountersChange} />
@@ -418,14 +423,16 @@ export function PreferencesPanel({
             <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
               Aprendido de tus encuestas y me gusta{learnedTotal > 0 ? ` (${learnedTotal} artículos valorados)` : ""}
             </h3>
-            <ul className="space-y-1 text-xs" style={{ color: "var(--text-secondary)" }}>
-              {learnedLines.map((line, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <span style={{ color: "var(--accent)" }}>•</span>
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
+            <Collapsible>
+              <ul className="space-y-1 text-xs" style={{ color: "var(--text-secondary)" }}>
+                {learnedLines.map((line, i) => (
+                  <li key={i} className="flex items-start gap-2">
+                    <span style={{ color: "var(--accent)" }}>•</span>
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </Collapsible>
           </div>
         )}
 

@@ -30,9 +30,9 @@ function CounterBubble({ counter }: { counter: Counter }) {
         color: "var(--bubble-text)",
       }}
     >
-      <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+      <span className="w-2 h-2 rounded-full bg-cyan-400 motion-safe:animate-pulse" />
       <span className="max-w-32 truncate">{counter.label}:</span>
-      <span className="font-mono font-bold">
+      <span key={counter.value} className="value-in font-mono font-bold">
         {counter.value ?? "—"}
       </span>
       <ExternalLink className="w-3 h-3 opacity-70" />

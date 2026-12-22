@@ -28,7 +28,7 @@ export function LeadArticleCard({ article, liked, saved, onOpen, onToggleLike, o
   return (
     <article
       onClick={onOpen}
-      className={`group cursor-pointer overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md ${
+      className={`card-in group cursor-pointer overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md ${
         showImage ? "grid md:grid-cols-12" : ""
       }`}
       style={{

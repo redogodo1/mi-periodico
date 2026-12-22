@@ -164,7 +164,7 @@ export function ArticleModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-0 sm:p-6"
+      className="overlay-in fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-0 sm:p-6"
       {...backdropProps(onClose)}
     >
       <article

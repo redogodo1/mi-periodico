@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Loader2, Mail, Plus, Trash2 } from "lucide-react";
+import { Collapsible } from "./Collapsible";
 import { apiFetch } from "@/lib/client-fetch";
 import type { NewsletterPublishSlot, NewsletterSource } from "@/lib/types";
 
@@ -140,61 +141,63 @@ export function NewsletterSources() {
         </div>
       )}
 
-      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {sources.map((s) => {
-          const active = s.status === "active";
-          return (
-            <li
-              key={s.id}
-              className="flex min-w-0 items-center gap-2 rounded-xl border p-2 text-xs"
-              style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-subtle)" }}
-            >
-              <span
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full"
-                style={{ backgroundColor: "var(--bg-page)" }}
-              >
-                <Mail className="w-4 h-4" style={{ color: "var(--text-muted)" }} />
-              </span>
-              <div className="min-w-0 flex-1" style={{ opacity: active ? 1 : 0.55 }}>
-                <p className="font-medium truncate">{s.name}</p>
-                {s.senderHint && (
-                  <p className="text-[11px] truncate" style={{ color: "var(--text-muted)" }}>
-                    {s.senderHint}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={active}
-                aria-label={`Activar ${s.name}`}
-                title={active ? "Activa" : "Silenciada"}
-                onClick={() => send("PATCH", { id: s.id, status: active ? "muted" : "active" })}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center cursor-pointer"
+      <Collapsible>
+        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {sources.map((s) => {
+            const active = s.status === "active";
+            return (
+              <li
+                key={s.id}
+                className="flex min-w-0 items-center gap-2 rounded-xl border p-2 text-xs"
+                style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-subtle)" }}
               >
                 <span
-                  className="flex h-5 w-9 items-center rounded-full p-0.5 transition-colors"
-                  style={{
-                    backgroundColor: active ? "var(--accent)" : "var(--border-color)",
-                    justifyContent: active ? "flex-end" : "flex-start",
-                  }}
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full"
+                  style={{ backgroundColor: "var(--bg-page)" }}
                 >
-                  <span className="size-4 rounded-full bg-white shadow" />
+                  <Mail className="w-4 h-4" style={{ color: "var(--text-muted)" }} />
                 </span>
-              </button>
-              <button
-                type="button"
-                aria-label={`Quitar newsletter ${s.name}`}
-                onClick={() => send("DELETE", { id: s.id })}
-                className="inline-flex h-11 w-9 shrink-0 items-center justify-center cursor-pointer"
-                style={{ color: "var(--text-muted)" }}
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                <div className="min-w-0 flex-1" style={{ opacity: active ? 1 : 0.55 }}>
+                  <p className="font-medium truncate">{s.name}</p>
+                  {s.senderHint && (
+                    <p className="text-[11px] truncate" style={{ color: "var(--text-muted)" }}>
+                      {s.senderHint}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={active}
+                  aria-label={`Activar ${s.name}`}
+                  title={active ? "Activa" : "Silenciada"}
+                  onClick={() => send("PATCH", { id: s.id, status: active ? "muted" : "active" })}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center cursor-pointer"
+                >
+                  <span
+                    className="flex h-5 w-9 items-center rounded-full p-0.5 transition-colors"
+                    style={{
+                      backgroundColor: active ? "var(--accent)" : "var(--border-color)",
+                      justifyContent: active ? "flex-end" : "flex-start",
+                    }}
+                  >
+                    <span className="size-4 rounded-full bg-white shadow" />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Quitar newsletter ${s.name}`}
+                  onClick={() => send("DELETE", { id: s.id })}
+                  className="inline-flex h-11 w-9 shrink-0 items-center justify-center cursor-pointer"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Collapsible>
     </div>
   );
 }

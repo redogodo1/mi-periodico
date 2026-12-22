@@ -137,6 +137,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/components/ArticleModal.tsx` | Article reader, sources, YouTube embeds, 1–5 survey. |
 | `src/components/SearchModal.tsx` | Search dialog (header magnifier or `/`). Loads `/api/search` on each opening and opens a result in `ArticleModal` on top of itself. |
 | `src/components/useDialog.ts` | Escape, focus trap and scroll lock for every overlay. With several open, only the last one reacts to the keyboard. |
+| `src/components/Collapsible.tsx` | Cuts long lists in "Preferencias" with a fade and a "Mostrar todo" button; short ones show whole. Entry animations are CSS classes at the end of `globals.css`, off with reduced motion. |
 | `src/components/MarkdownRenderer.tsx` | Hand-written Markdown → React elements. No raw HTML. |
 | `src/components/YouTubeChannels.tsx` | Channel list of the "Preferencias" drawer (avatar, active switch, delete). |
 | `src/components/{PreferencesPanel,LogsModal,PinGate}.tsx` | "Preferencias" drawer (includes the secondary color swatches), logs viewer, passphrase form. |
