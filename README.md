@@ -9,7 +9,7 @@
   # El Diario Personal
 
   **Periódico técnico digital 100% automatizado, contrastado y personalizado con IA.**  
-  *Ediciones automáticas a las 06:30 y 18:40 (hora de España), seguimiento de 6 repositorios de emulación/recompilación, contadores en vivo y aprendizaje continuo mediante encuestas 1–5.*
+  *Ediciones automáticas a las 06:30 y 18:40 (hora de España), seguimiento de los repositorios que elijas, contadores en vivo y aprendizaje continuo mediante encuestas 1–5.*
 
   ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs)
   ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -45,19 +45,20 @@ En la barra superior aparecen dos indicadores en tiempo real:
 
 ---
 
-## Mis 9 secciones y perfil editorial
+## Mis secciones y perfil editorial
 
 | Sección | Enfoque y fuentes principales |
 | :--- | :--- |
 | **Hardware PC** | AMD (Ryzen/Radeon/FSR), NVIDIA (RTX/DLSS/Ray & Path Tracing/Frame Gen con análisis crítico de ghosting e input lag), TSMC, OLED, periféricos y modding estilo Nate Gentile. *Intel menor silenciado.* Feeds: Phoronix, El Chapuzas Informático, Ars Technica, Bing/Google News y YouTube semanal. |
 | **Videojuegos** | GTA VI en PC y GTA V, Minecraft mods de rendimiento (Sodium, Lithium, Distant Horizons, Voxy, C2ME), Zelda, Satisfactory, Silksong, Forza Horizon, Portal, Rocket League, etc. Feeds: Vandal, 3DJuegos, VidaExtra, DSOGaming. |
-| **Repos & Emu** | Vigilancia obligatoria de los **6 repositorios clave** + escena general de emulación y recompilación estática. |
+| **Repos & Emu** | Vigilancia obligatoria de los repositorios configurados en "Preferencias" + escena general de emulación y recompilación estática. |
 | **IA y Móviles** | Comparativas entre modelos de IA con porcentajes exactos de benchmarks y relación precio/rendimiento; Apple, Xiaomi, Samsung, Huawei y consolas. |
 | **Espacio / Motor** | NASA, SpaceX, telescopios y divulgación (Pol Bertrán, QuantumFracture), además de coches eléctricos e hiperdeportivos. |
 | **Bolsa Explicada** | Evolución de IBEX 35, Nasdaq, NVIDIA, AMD, TSMC y Apple con variaciones reales explicadas en lenguaje claro sin jerga financiera. |
 | **Voleibol** | Federación Aragonesa de Voleibol (`favb.es`), competiciones de Zaragoza/Aragón y grandes citas nacionales. |
 | **Cine & Anime** | Animes (*Haikyuu!!*, *MHA*, *HxH*, *Gachiakuta*, *OPM*, *AoT*, *Vinland Saga*) y cine/series (*Spider-Man*, *MCU*, *Project Hail Mary*, *Interstellar*, *Harry Potter*). |
 | **YouTube** | Vídeos de las últimas 48 h de los canales que sigues (se gestionan en "Preferencias"), vistos por Gemini una vez al día, en la edición de la mañana. Los que son noticia van a su sección o se añaden al artículo que ya la cuenta. |
+| **Newsletters** | Resumen de los correos de newsletters recibidos, en la edición de la mañana o de la tarde, según "Preferencias". |
 | **Política (Dosis Breve)** | Máximo 1 noticia breve y contrastada si hay actualidad relevante en España (SALF, VOX, PP). |
 
 ### Repositorios bajo vigilancia directa
@@ -145,13 +146,13 @@ mi-periodico/
 │   └── prune-editions.ts        # Limpieza de ediciones y registros antiguos
 ├── supabase/
 │   ├── migrations/              # Migraciones SQL con marca de tiempo, aplicadas al fusionar en main
-│   └── schema.sql               # Tablas editions, articles, preferences, feedback, logs y auth_attempts
+│   └── schema.sql               # Todas las tablas, para una instalación nueva
 └── src/
     ├── app/
-    │   ├── api/                 # anyps5, portwatch, article-feedback, auth, edition, generate, health, logs, preferences
+    │   ├── api/                 # Rutas; AGENTS.md describe cada una
     │   ├── icon.svg             # Favicon automático Next.js
     │   └── page.tsx             # Portada SSR
-    ├── components/              # NewspaperApp, ArticleModal (+encuesta), LogsModal, PreferencesPanel, PinGate
+    ├── components/              # Interfaz
     └── lib/                     # profile, repo-monitor, web-search, link-verifier, learning, news-generator, storage, auth
 ```
 
@@ -209,8 +210,6 @@ npm run generate -- manual --quick
 1. Entra en **Supabase → SQL Editor → New Query**.
 2. Pega todo el contenido de [`supabase/schema.sql`](./supabase/schema.sql).
 3. Pulsa el botón verde **`Run` (`Ctrl + Enter`)** hasta que abajo ponga `Success. No rows returned`.
-
-Tablas incluidas: `editions`, `articles`, `topic_preferences`, `repo_checkpoints`, `user_feedback_log`, `article_feedback`, `article_likes`, `article_saves`, `edition_logs`, `auth_attempts`, `youtube_channels` y `youtube_seen_videos`.
 
 ---
 
