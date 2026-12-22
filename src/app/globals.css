@@ -2,12 +2,18 @@
 
 :root,
 [data-theme="light"] {
+  color-scheme: light;
   --bg-page: #f4f6f9;
   --bg-surface: #ffffff;
   --bg-subtle: #eef2f6;
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-muted: #566377;
+  --danger: #b91c1c;
+  --badge-official: #166534;
+  --badge-corroborated: #1d4ed8;
+  --badge-rumor: #92400e;
+  --badge-repo: #6d28d9;
   --border-color: #e2e8f0;
   --accent-default: #b91c1c;
   --accent: var(--accent-default);
@@ -19,12 +25,18 @@
 }
 
 [data-theme="warm"] {
+  color-scheme: light;
   --bg-page: #f3ead8;
   --bg-surface: #fbf6eb;
   --bg-subtle: #ede1ca;
   --text-primary: #241d15;
   --text-secondary: #57493a;
-  --text-muted: #786754;
+  --text-muted: #6b5b49;
+  --danger: #b91c1c;
+  --badge-official: #166534;
+  --badge-corroborated: #1d4ed8;
+  --badge-rumor: #92400e;
+  --badge-repo: #6d28d9;
   --border-color: #dfd1b8;
   --accent-default: #9a3412;
   --accent: var(--accent-default);
@@ -36,12 +48,18 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg-page: #0b0f17;
   --bg-surface: #131a24;
   --bg-subtle: #1c2533;
   --text-primary: #e6edf3;
   --text-secondary: #9fb0c3;
-  --text-muted: #76879b;
+  --text-muted: #8b9cb0;
+  --danger: #fca5a5;
+  --badge-official: #4ade80;
+  --badge-corroborated: #93c5fd;
+  --badge-rumor: #fbbf24;
+  --badge-repo: #c4b5fd;
   --border-color: #263244;
   --accent-default: #f59e0b;
   --accent: var(--accent-default);
@@ -120,7 +138,7 @@ html[data-theme="dark"][data-accent]:not([data-accent="default"]) {
 }
 
 /* The accent beyond buttons: native controls, the text cursor, selected text and keyboard focus.
-   In the base layer so utilities such as outline-none still win. */
+   In the base layer, so an outline utility still wins. */
 @layer base {
   html {
     accent-color: var(--accent);
@@ -132,6 +150,14 @@ html[data-theme="dark"][data-accent]:not([data-accent="default"]) {
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .alert-error {
+    border: 1px solid var(--danger);
+    background-color: color-mix(in srgb, var(--danger) 12%, var(--bg-surface));
+    color: var(--danger);
   }
 }
 

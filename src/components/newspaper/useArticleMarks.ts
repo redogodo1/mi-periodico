@@ -68,6 +68,7 @@ export function useArticleMarks(
           return next;
         });
       apply(marked);
+      setStatusError(null);
       const res = await apiFetch<{ ok: boolean }>(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
