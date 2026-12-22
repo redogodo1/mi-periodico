@@ -13,7 +13,7 @@ import type { InitialData } from "./newspaper/types";
 import { useTheme } from "./newspaper/useTheme";
 import { useEditions } from "./newspaper/useEditions";
 import { LIKE_MARK, SAVE_MARK, useArticleMarks } from "./newspaper/useArticleMarks";
-import { useHeaderMetrics } from "./newspaper/useHeaderMetrics";
+import { useCounters } from "./newspaper/useCounters";
 import { useGenerateNow } from "./newspaper/useGenerateNow";
 import { useAutoCatchUp } from "./newspaper/useAutoCatchUp";
 import { Header } from "./newspaper/Header";
@@ -24,7 +24,6 @@ import { ArticleCard } from "./newspaper/ArticleCard";
 
 export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [authenticated, setAuthenticated] = useState(initial.authenticated);
-  const [anyps5Percent, setAnyps5Percent] = useState<number | null>(initial.anyps5Percent);
   const [selectedSection, setSelectedSection] = useState<string>("all");
   const [savedOnly, setSavedOnly] = useState(false);
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
@@ -36,7 +35,6 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const { theme, changeTheme, accent, changeAccent } = useTheme();
   const { editions, currentEdition, articles, loadEdition } = useEditions(
     initial,
-    setAnyps5Percent,
     setStatusError
   );
   const { markedIds: likedIds, toggle: toggleLike } = useArticleMarks(
@@ -71,11 +69,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
     return () => window.removeEventListener("keydown", onSlash);
   }, [authenticated]);
 
-  const { portwatchPercent, portwatchLeader } = useHeaderMetrics(
-    initial,
-    authenticated,
-    setAnyps5Percent
-  );
+  const counters = useCounters(initial.counters, authenticated);
   const { generating, handleGenerateNow } = useGenerateNow(loadEdition, setStatusError);
   useAutoCatchUp(authenticated, editions, generating, handleGenerateNow);
 
@@ -119,9 +113,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
       <Header
         theme={theme}
         onChangeTheme={changeTheme}
-        portwatchPercent={portwatchPercent}
-        portwatchLeader={portwatchLeader}
-        anyps5Percent={anyps5Percent}
+        counters={counters}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenLogs={() => setLogsOpen(true)}
         onOpenPrefs={() => setPrefsOpen(true)}

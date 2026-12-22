@@ -338,11 +338,6 @@ export function mapEditionRow(row: Record<string, unknown>): Edition {
     editionDate: String(row.edition_date),
     title: String(row.title),
     summary: String(row.summary ?? ""),
-    anyps5Percent:
-      row.anyps5_percent !== null && row.anyps5_percent !== undefined
-        ? Number(row.anyps5_percent)
-        : null,
-    anyps5UpdatedAt: row.anyps5_updated_at ? String(row.anyps5_updated_at) : null,
     createdAt: String(row.created_at),
   };
 }
@@ -391,10 +386,6 @@ function mapCheckpointRow(row: Record<string, unknown>): RepoCheckpoint {
     lastReleaseTag: row.last_release_tag ? String(row.last_release_tag) : null,
     lastCommitSha: row.last_commit_sha ? String(row.last_commit_sha) : null,
     lastCommitTitle: row.last_commit_title ? String(row.last_commit_title) : null,
-    anyps5Percent:
-      row.anyps5_percent !== null && row.anyps5_percent !== undefined
-        ? Number(row.anyps5_percent)
-        : null,
     lastCheckedAt: String(row.last_checked_at),
   };
 }
@@ -513,8 +504,6 @@ export async function saveEditionWithArticles(
       edition_date: editionInput.editionDate,
       title: editionInput.title,
       summary: editionInput.summary,
-      anyps5_percent: editionInput.anyps5Percent,
-      anyps5_updated_at: editionInput.anyps5UpdatedAt,
     })
     .select("*")
     .single();
@@ -774,29 +763,11 @@ export async function saveRepoCheckpoint(cp: RepoCheckpoint): Promise<void> {
       last_release_tag: cp.lastReleaseTag,
       last_commit_sha: cp.lastCommitSha,
       last_commit_title: cp.lastCommitTitle,
-      anyps5_percent: cp.anyps5Percent,
       last_checked_at: cp.lastCheckedAt,
     },
     { onConflict: "repo_key" }
   );
   if (error) throw new Error(`Supabase saveRepoCheckpoint error: ${error.message}`);
-}
-
-export async function getLatestAnyPS5Percent(): Promise<{
-  percent: number | null;
-  updatedAt: string | null;
-}> {
-  const checkpoints = await getRepoCheckpoints();
-  const cp = checkpoints.find((c) => c.repoKey === "boykopovar/AnyPS5");
-  if (cp?.anyps5Percent !== null && cp?.anyps5Percent !== undefined) {
-    return { percent: cp.anyps5Percent, updatedAt: cp.lastCheckedAt };
-  }
-  const editions = await listEditions(5);
-  const withVal = editions.find((e) => e.anyps5Percent !== null);
-  return {
-    percent: withVal?.anyps5Percent ?? null,
-    updatedAt: withVal?.anyps5UpdatedAt ?? null,
-  };
 }
 
 export async function addFeedbackLog(

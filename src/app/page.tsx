@@ -1,5 +1,6 @@
 import { isSessionAuthenticated } from "@/lib/auth";
-import { getEditionWithArticles, getLatestAnyPS5Percent, listEditions } from "@/lib/storage";
+import { getEditionWithArticles, listEditions } from "@/lib/storage";
+import { emptyCounters } from "@/lib/counters";
 import { NewspaperApp } from "@/components/NewspaperApp";
 
 export const dynamic = "force-dynamic";
@@ -14,18 +15,15 @@ export default async function HomePage() {
           editions: [],
           edition: null,
           articles: [],
-          anyps5Percent: null,
-          portwatchPercent: null,
-          portwatchLeader: null,
+          counters: emptyCounters(),
         }}
       />
     );
   }
 
-  const [editions, current, anyps5] = await Promise.all([
+  const [editions, current] = await Promise.all([
     listEditions(14),
     getEditionWithArticles(),
-    getLatestAnyPS5Percent(),
   ]);
 
   return (
@@ -35,9 +33,7 @@ export default async function HomePage() {
         editions,
         edition: current.edition,
         articles: current.articles,
-        anyps5Percent: anyps5.percent,
-        portwatchPercent: null,
-        portwatchLeader: null,
+        counters: emptyCounters(),
       }}
     />
   );
