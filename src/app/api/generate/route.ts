@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSessionAuthenticated } from "@/lib/auth";
 import { generateFullEdition } from "@/lib/news-generator";
+import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import { EditionSlotTakenError, listEditions } from "@/lib/storage";
 import type { EditionSlot } from "@/lib/types";
 
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
       month: "2-digit",
       day: "2-digit",
     }).format(new Date());
-    const recent = await listEditions(8);
+    const recent = await listEditions(FIRST_JOURNAL_ID, 8);
     const existing = recent.find(
       (e) => e.editionDate === todaySpain && e.slot === slot
     );
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const result = await generateFullEdition(slot, { webDeadline: true, source: "web_manual" });
+    const result = await generateFullEdition(FIRST_JOURNAL_ID, slot, { webDeadline: true, source: "web_manual" });
     return NextResponse.json({
       ok: true,
       edition: result.edition,
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     if (err instanceof EditionSlotTakenError) {
-      const edition = (await listEditions(8)).find(
+      const edition = (await listEditions(FIRST_JOURNAL_ID, 8)).find(
         (e) => e.editionDate === err.editionDate && e.slot === err.slot
       );
       return NextResponse.json({

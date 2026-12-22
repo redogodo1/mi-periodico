@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSessionAuthenticated } from "@/lib/auth";
 import { buildEditorialLearningProfile } from "@/lib/learning";
+import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import {
   getArticleFeedbackByArticleId,
   countRecentArticlesBySection,
@@ -21,14 +22,14 @@ export async function GET(req: NextRequest) {
   }
   const articleId = req.nextUrl.searchParams.get("articleId");
   if (articleId) {
-    const existing = await getArticleFeedbackByArticleId(articleId);
+    const existing = await getArticleFeedbackByArticleId(FIRST_JOURNAL_ID, articleId);
     return NextResponse.json({ feedback: existing });
   }
 
   const [feedbacks, likes, articleCounts] = await Promise.all([
-    listArticleFeedback(80),
-    listRecentLikes(),
-    countRecentArticlesBySection(),
+    listArticleFeedback(FIRST_JOURNAL_ID, 80),
+    listRecentLikes(FIRST_JOURNAL_ID),
+    countRecentArticlesBySection(FIRST_JOURNAL_ID),
   ]);
   const profile = buildEditorialLearningProfile(feedbacks, likes, articleCounts);
   return NextResponse.json({ feedbacks, profile });
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Faltan datos del artículo." }, { status: 400 });
   }
 
-  const saved = await saveArticleFeedback({
+  const saved = await saveArticleFeedback(FIRST_JOURNAL_ID, {
     articleId: String(body.articleId),
     sectionSlug: String(body.sectionSlug),
     sectionName: String(body.sectionName ?? body.sectionSlug),

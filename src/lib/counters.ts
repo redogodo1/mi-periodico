@@ -26,14 +26,14 @@ const COUNTERS: CounterDefinition[] = [
 
 export const isBuiltInCounter = (id: string) => COUNTERS.some((c) => c.id === id);
 
-async function listDefinitions(): Promise<CounterDefinition[]> {
-  const { custom, hidden } = await getCounterSettings();
+async function listDefinitions(journalId: string): Promise<CounterDefinition[]> {
+  const { custom, hidden } = await getCounterSettings(journalId);
   return [...COUNTERS.filter((c) => !hidden.includes(c.id)), ...custom.map(toDefinition)];
 }
 
 /** The counters for "Preferencias": the ones in the header, and the built-in ones the reader removed. */
-export async function listCounters(): Promise<CounterList> {
-  const { custom, hidden } = await getCounterSettings();
+export async function listCounters(journalId: string): Promise<CounterList> {
+  const { custom, hidden } = await getCounterSettings(journalId);
   const builtIn = COUNTERS.map(({ id, label, href }) => ({ id, label, url: href }));
   return {
     counters: [
@@ -45,14 +45,14 @@ export async function listCounters(): Promise<CounterList> {
 }
 
 /** The reader's counters without a value, for the first paint. */
-export async function emptyCounters(): Promise<Counter[]> {
-  return (await listDefinitions()).map(({ read: _read, ...counter }) => ({ ...counter, value: null }));
+export async function emptyCounters(journalId: string): Promise<Counter[]> {
+  return (await listDefinitions(journalId)).map(({ read: _read, ...counter }) => ({ ...counter, value: null }));
 }
 
 /** Reads every counter at once. One that fails keeps its place with a null value. */
-export async function readCounters(): Promise<Counter[]> {
+export async function readCounters(journalId: string): Promise<Counter[]> {
   return Promise.all(
-    (await listDefinitions()).map(async ({ read, ...counter }) => {
+    (await listDefinitions(journalId)).map(async ({ read, ...counter }) => {
       const reading = await read().catch((): CounterReading => ({ value: null }));
       return { ...counter, ...reading };
     })

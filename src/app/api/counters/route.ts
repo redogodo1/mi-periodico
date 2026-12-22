@@ -4,6 +4,7 @@ import { z } from "zod";
 import { isSessionAuthenticated } from "@/lib/auth";
 import { isBuiltInCounter, listCounters, readCounters } from "@/lib/counters";
 import { isSafeExternalUrl } from "@/lib/safe-fetch";
+import { FIRST_JOURNAL_ID } from "@/lib/journal";
 import { getCounterSettings, saveCustomCounters, saveHiddenCounters } from "@/lib/storage";
 import { locateNumber, readPageNumbers } from "@/lib/web-number";
 
@@ -25,7 +26,7 @@ const IdSchema = z.object({ id: z.string().min(1).max(80) });
 /** Current values. Private: the list is the reader's, so only their browser may cache it. */
 export async function GET() {
   if (!(await isSessionAuthenticated())) return unauthorized();
-  const counters = await readCounters();
+  const counters = await readCounters(FIRST_JOURNAL_ID);
   const maxAge = counters.some((c) => c.value === null) ? 30 : 300;
   return NextResponse.json({ counters }, { headers: { "Cache-Control": `private, max-age=${maxAge}` } });
 }
@@ -41,10 +42,10 @@ export async function POST(req: NextRequest) {
   if (!page) return fail("No se puede leer esa página ahora.", 502);
   if (!locateNumber(page.numbers, parsed.data)) return fail("Ese número ya no está en la página. Búscalo otra vez.", 409);
 
-  const { custom } = await getCounterSettings();
+  const { custom } = await getCounterSettings(FIRST_JOURNAL_ID);
   if (custom.length >= MAX_CUSTOM_COUNTERS) return fail(`Puedes tener hasta ${MAX_CUSTOM_COUNTERS} contadores.`, 409);
-  await saveCustomCounters([...custom, { ...parsed.data, id: crypto.randomUUID(), url: url.toString() }]);
-  return NextResponse.json(await listCounters());
+  await saveCustomCounters(FIRST_JOURNAL_ID, [...custom, { ...parsed.data, id: crypto.randomUUID(), url: url.toString() }]);
+  return NextResponse.json(await listCounters(FIRST_JOURNAL_ID));
 }
 
 /** Adds back a built-in counter the reader removed. */
@@ -52,9 +53,9 @@ export async function PATCH(req: NextRequest) {
   if (!(await isSessionAuthenticated())) return unauthorized();
   const parsed = IdSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Datos inválidos", 400);
-  const { hidden } = await getCounterSettings();
-  await saveHiddenCounters(hidden.filter((id) => id !== parsed.data.id));
-  return NextResponse.json(await listCounters());
+  const { hidden } = await getCounterSettings(FIRST_JOURNAL_ID);
+  await saveHiddenCounters(FIRST_JOURNAL_ID, hidden.filter((id) => id !== parsed.data.id));
+  return NextResponse.json(await listCounters(FIRST_JOURNAL_ID));
 }
 
 export async function DELETE(req: NextRequest) {
@@ -62,8 +63,8 @@ export async function DELETE(req: NextRequest) {
   const parsed = IdSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Datos inválidos", 400);
   const { id } = parsed.data;
-  const { custom, hidden } = await getCounterSettings();
-  if (isBuiltInCounter(id)) await saveHiddenCounters([...new Set([...hidden, id])]);
-  else await saveCustomCounters(custom.filter((c) => c.id !== id));
-  return NextResponse.json(await listCounters());
+  const { custom, hidden } = await getCounterSettings(FIRST_JOURNAL_ID);
+  if (isBuiltInCounter(id)) await saveHiddenCounters(FIRST_JOURNAL_ID, [...new Set([...hidden, id])]);
+  else await saveCustomCounters(FIRST_JOURNAL_ID, custom.filter((c) => c.id !== id));
+  return NextResponse.json(await listCounters(FIRST_JOURNAL_ID));
 }
