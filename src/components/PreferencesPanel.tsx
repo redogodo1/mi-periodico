@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/client-fetch";
 import { ACCENTS, type AccentId } from "@/lib/theme";
 import { backdropProps, useDialog } from "./useDialog";
 import { DeleteButton } from "./DeleteButton";
+import { CounterSources } from "./CounterSources";
 import { YouTubeChannels } from "./YouTubeChannels";
 import { NewsletterSources } from "./NewsletterSources";
 import type { TopicPreference, TrackedRepoConfig, UserFeedbackEntry } from "@/lib/types";
@@ -30,11 +31,13 @@ export function PreferencesPanel({
   onClose,
   accent,
   onChangeAccent,
+  onCountersChange,
 }: {
   open: boolean;
   onClose: () => void;
   accent: AccentId;
   onChangeAccent: (next: AccentId) => void;
+  onCountersChange: () => void;
 }) {
   const [topics, setTopics] = useState<TopicPreference[]>([]);
   const [feedback, setFeedback] = useState<UserFeedbackEntry[]>([]);
@@ -402,6 +405,8 @@ export function PreferencesPanel({
             ))}
           </div>
         </div>
+
+        <CounterSources onChange={onCountersChange} />
 
         <YouTubeChannels />
 

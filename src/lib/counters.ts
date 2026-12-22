@@ -1,8 +1,10 @@
 import { fetchJsonSafe } from "./repo-monitor";
-import type { Counter } from "./types";
+import { getCounterSettings } from "./storage";
+import type { Counter, CounterList, CustomCounter } from "./types";
+import { locateNumber, readPageNumbers } from "./web-number";
 
 interface CounterReading {
-  value: number | null;
+  value: string | null;
   /** Replaces the counter's tooltip when the source gives more detail. */
   title?: string;
 }
@@ -11,31 +13,63 @@ interface CounterDefinition extends Omit<Counter, "value"> {
   read: () => Promise<CounterReading>;
 }
 
-/** Header counters, in display order. To add one, add an entry here. */
+/** Built-in header counters, in display order. The reader can remove them; their own ones follow. */
 const COUNTERS: CounterDefinition[] = [
   {
     id: "portwatch",
     label: "GTA VI PC",
     title: "Progreso general GTA VI en PC (PortWatch VI)",
     href: "https://portwatch-vi.xyz/",
-    decimals: 1,
     read: readPortWatch,
   },
 ];
 
-/** The counters without a value, for the first paint. */
-export function emptyCounters(): Counter[] {
-  return COUNTERS.map(({ read: _read, ...counter }) => ({ ...counter, value: null }));
+export const isBuiltInCounter = (id: string) => COUNTERS.some((c) => c.id === id);
+
+async function listDefinitions(): Promise<CounterDefinition[]> {
+  const { custom, hidden } = await getCounterSettings();
+  return [...COUNTERS.filter((c) => !hidden.includes(c.id)), ...custom.map(toDefinition)];
+}
+
+/** The counters for "Preferencias": the ones in the header, and the built-in ones the reader removed. */
+export async function listCounters(): Promise<CounterList> {
+  const { custom, hidden } = await getCounterSettings();
+  const builtIn = COUNTERS.map(({ id, label, href }) => ({ id, label, url: href }));
+  return {
+    counters: [
+      ...builtIn.filter((c) => !hidden.includes(c.id)),
+      ...custom.map(({ id, label, url }) => ({ id, label, url })),
+    ],
+    removed: builtIn.filter((c) => hidden.includes(c.id)),
+  };
+}
+
+/** The reader's counters without a value, for the first paint. */
+export async function emptyCounters(): Promise<Counter[]> {
+  return (await listDefinitions()).map(({ read: _read, ...counter }) => ({ ...counter, value: null }));
 }
 
 /** Reads every counter at once. One that fails keeps its place with a null value. */
 export async function readCounters(): Promise<Counter[]> {
   return Promise.all(
-    COUNTERS.map(async ({ read, ...counter }) => {
+    (await listDefinitions()).map(async ({ read, ...counter }) => {
       const reading = await read().catch((): CounterReading => ({ value: null }));
       return { ...counter, ...reading };
     })
   );
+}
+
+function toDefinition(counter: CustomCounter): CounterDefinition {
+  return {
+    id: counter.id,
+    label: counter.label,
+    title: `${counter.label} (${new URL(counter.url).hostname})`,
+    href: counter.url,
+    read: async () => {
+      const page = await readPageNumbers(counter.url);
+      return { value: page && locateNumber(page.numbers, counter) };
+    },
+  };
 }
 
 const LAB_MIN_TESTERS = 25;
@@ -64,7 +98,8 @@ async function readPortWatch(): Promise<CounterReading> {
     }
   }
   if (!best) return { value: null };
+  const value = `${best.score.toFixed(1)}%`;
   return best.leader
-    ? { value: best.score, title: `Progreso general GTA VI PC en PortWatch Lab (Líder: ${best.leader})` }
-    : { value: best.score };
+    ? { value, title: `Progreso general GTA VI PC en PortWatch Lab (Líder: ${best.leader})` }
+    : { value };
 }

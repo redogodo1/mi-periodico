@@ -7,6 +7,7 @@ import type { ArticleLikeSignal } from "./learning";
 import type {
   Article,
   ArticleSurveyFeedback,
+  CustomCounter,
   Edition,
   EditionLogEntry,
   EditionSlot,
@@ -229,6 +230,8 @@ interface LocalStore {
   newsletterSources: NewsletterSource[];
   newsletterInbox: NewsletterEmail[];
   newsletterSlot: NewsletterPublishSlot;
+  customCounters: CustomCounter[];
+  hiddenCounters: string[];
   authAttempts: Record<string, AuthAttemptEntry>;
 }
 
@@ -298,6 +301,8 @@ function readLocalStore(): LocalStore {
         newsletterSources: parsed.newsletterSources ?? [...DEFAULT_NEWSLETTER_SOURCES],
         newsletterInbox: parsed.newsletterInbox ?? [],
         newsletterSlot: parsed.newsletterSlot === "evening" ? "evening" : "morning",
+        customCounters: parsed.customCounters ?? [],
+        hiddenCounters: parsed.hiddenCounters ?? [],
         authAttempts: parsed.authAttempts ?? {},
       };
     }
@@ -319,6 +324,8 @@ function readLocalStore(): LocalStore {
     newsletterSources: [...DEFAULT_NEWSLETTER_SOURCES],
     newsletterInbox: [],
     newsletterSlot: "morning",
+    customCounters: [],
+    hiddenCounters: [],
     authAttempts: {},
   };
 }
@@ -1446,6 +1453,51 @@ export async function setNewsletterSlot(slot: NewsletterPublishSlot): Promise<vo
     .from("app_settings")
     .upsert({ key: "newsletter_slot", value: slot, updated_at: new Date().toISOString() }, { onConflict: "key" });
   if (error) throw new Error(`setNewsletterSlot: ${error.message}`);
+}
+
+/** The reader's own header counters, stored as one JSON value because they are always read together. */
+export interface CounterSettings {
+  custom: CustomCounter[];
+  /** Ids of the built-in counters the reader removed. */
+  hidden: string[];
+}
+
+export async function getCounterSettings(): Promise<CounterSettings> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const { customCounters, hiddenCounters } = readLocalStore();
+    return { custom: customCounters, hidden: hiddenCounters };
+  }
+  const { data, error } = await sb
+    .from("app_settings")
+    .select("key, value")
+    .in("key", ["custom_counters", "hidden_counters"]);
+  if (error) throw new Error(`getCounterSettings: ${error.message}`);
+  const read = (key: string) => JSON.parse(data.find((row) => row.key === key)?.value ?? "[]");
+  return { custom: read("custom_counters"), hidden: read("hidden_counters") };
+}
+
+async function saveCounterSetting(key: "custom_counters" | "hidden_counters", value: unknown[]): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error("saveCounterSetting: Supabase is not configured");
+  const { error } = await sb
+    .from("app_settings")
+    .upsert({ key, value: JSON.stringify(value), updated_at: new Date().toISOString() }, { onConflict: "key" });
+  if (error) throw new Error(`saveCounterSetting: ${error.message}`);
+}
+
+export async function saveCustomCounters(counters: CustomCounter[]): Promise<void> {
+  if (getSupabaseClient()) return saveCounterSetting("custom_counters", counters);
+  const store = readLocalStore();
+  store.customCounters = counters;
+  writeLocalStore(store);
+}
+
+export async function saveHiddenCounters(ids: string[]): Promise<void> {
+  if (getSupabaseClient()) return saveCounterSetting("hidden_counters", ids);
+  const store = readLocalStore();
+  store.hiddenCounters = ids;
+  writeLocalStore(store);
 }
 
 /** Returns false if an email with the same dedupeKey was already stored. */
