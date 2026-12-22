@@ -7,6 +7,8 @@ import { apiFetch } from "@/lib/client-fetch";
 import { ACCENTS, type AccentId } from "@/lib/theme";
 import { backdropProps, useDialog } from "./useDialog";
 import { DeleteButton } from "./DeleteButton";
+import { ExperimentSettings } from "./experiments/ExperimentSettings";
+import type { Experiments } from "./experiments/useExperiments";
 import { CounterSources } from "./CounterSources";
 import { YouTubeChannels } from "./YouTubeChannels";
 import { NewsletterSources } from "./NewsletterSources";
@@ -32,12 +34,14 @@ export function PreferencesPanel({
   accent,
   onChangeAccent,
   onCountersChange,
+  experiments,
 }: {
   open: boolean;
   onClose: () => void;
   accent: AccentId;
   onChangeAccent: (next: AccentId) => void;
   onCountersChange: () => void;
+  experiments: Experiments;
 }) {
   const [topics, setTopics] = useState<TopicPreference[]>([]);
   const [feedback, setFeedback] = useState<UserFeedbackEntry[]>([]);
@@ -405,6 +409,8 @@ export function PreferencesPanel({
             ))}
           </div>
         </div>
+
+        <ExperimentSettings experiments={experiments} />
 
         <CounterSources onChange={onCountersChange} />
 

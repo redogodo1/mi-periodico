@@ -125,6 +125,8 @@ export interface DraftingGemini {
   fallbackLimiter: GeminiRpmLimiter;
   lostBatches: number;
   rescuedBatches: number;
+  /** Added to every drafting prompt. */
+  extraInstructions?: string;
 }
 
 /**
@@ -133,14 +135,17 @@ export interface DraftingGemini {
  */
 export async function draftArticlesWithGemini<T>(
   gemini: DraftingGemini,
-  prompt: string,
+  basePrompt: string,
   timeoutMs: number,
   maxAttempts: number,
   deadlineMs: number | undefined,
   state: { deadlineHit: boolean }
 ): Promise<{ articles: T[] } | null> {
   type Draft = { articles: T[] };
-  const { ai, limiter, fallbackLimiter } = gemini;
+  const { ai, limiter, fallbackLimiter, extraInstructions } = gemini;
+  const prompt = extraInstructions ? `${basePrompt}
+
+${extraInstructions}` : basePrompt;
   const first = await generateJsonWithGemini<Draft>(ai, limiter, prompt, timeoutMs, maxAttempts - 1, deadlineMs, state, {
     overloadDelayMs: OVERLOAD_RETRY_DELAY_MS,
   });

@@ -1,3 +1,4 @@
+import type { ExperimentsState } from "@/lib/experiments/catalog";
 import type { Article, Counter, Edition } from "@/lib/types";
 
 export interface InitialData {
@@ -7,4 +8,5 @@ export interface InitialData {
   edition: Edition | null;
   articles: Article[];
   counters: Counter[];
+  experiments: ExperimentsState;
 }

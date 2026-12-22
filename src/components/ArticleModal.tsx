@@ -18,6 +18,8 @@ import { apiFetch } from "@/lib/client-fetch";
 import { scrollBehavior } from "@/lib/motion";
 import type { Article, ArticleSurveyFeedback, VerificationStatus } from "@/lib/types";
 import { ArticleBodyWithImages } from "./MarkdownRenderer";
+import { CLIENT_EXPERIMENTS } from "./experiments";
+import type { Experiments } from "./experiments/useExperiments";
 import { backdropProps, useDialog } from "./useDialog";
 
 export function VerificationBadge({ status }: { status: VerificationStatus }) {
@@ -60,9 +62,11 @@ export function VerificationBadge({ status }: { status: VerificationStatus }) {
 
 export function ArticleModal({
   article,
+  experiments,
   onClose,
 }: {
   article: Article | null;
+  experiments: Experiments;
   onClose: () => void;
 }) {
   const [surveyOpen, setSurveyOpen] = useState(false);
@@ -358,6 +362,20 @@ export function ArticleModal({
               </div>
             </section>
           )}
+
+          {experiments.enabled.map((id) => {
+            const { ArticleExtra } = CLIENT_EXPERIMENTS[id];
+            return (
+              ArticleExtra && (
+                <ArticleExtra
+                  key={id}
+                  article={article}
+                  data={experiments.data[id] ?? null}
+                  act={(action) => experiments.act(id, action)}
+                />
+              )
+            );
+          })}
 
           {/* Mini Survey CTA & Expandable 1-5 Questionnaire */}
           <section

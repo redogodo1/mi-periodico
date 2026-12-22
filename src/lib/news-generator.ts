@@ -8,6 +8,7 @@ import {
   toImportance,
   type DraftingGemini,
 } from "./gemini";
+import { startEditionExperiments } from "./experiments";
 import { GeminiRpmLimiter } from "./gemini-limiter";
 import { buildEditorialLearningProfile, type EditorialLearningProfile } from "./learning";
 import { SECTIONS, SEED_TOPIC_LABELS } from "./profile";
@@ -743,6 +744,9 @@ export async function generateFullEdition(
       listRecentSourceUrls(journalId, 8),
     ]);
 
+    const experiments = await startEditionExperiments({ journalId, slot, log: logStep }, { ai, limiter, deadlineMs: geminiDeadlineMs });
+    gemini.extraInstructions = await experiments.draftingInstructions();
+
     const learning = buildEditorialLearningProfile(surveyFeedbacks, recentLikes, recentArticleCounts);
     const recentTitles: string[] = [];
     for (const ed of recentEditions.slice(0, 2)) {
@@ -1110,6 +1114,10 @@ export async function generateFullEdition(
     }
     const webCount = webArticles.length + videoArticles + newsletterArticlesCount;
 
+    if (allArticles.length) {
+      allArticles = (await experiments.afterDraft(allArticles)).sort((a, b) => b.importance - a.importance);
+    }
+
     const waitMs =
       options.publishNotBefore && allArticles.length
         ? publishWaitMs(options.publishNotBefore, Date.now())
@@ -1175,6 +1183,8 @@ export async function generateFullEdition(
     logStep(
       `Edición publicada: ${saved.articles.length} artículos (${repoArticles.length} repos, ${webCount} web) a las ${actualSpainTime}`
     );
+
+    await experiments.afterSave(saved.edition, saved.articles);
 
     const timedOut = hitSoftDeadline || hitRepoDeadline || hitSectionDeadline;
     await saveEditionLog(journalId, {

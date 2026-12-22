@@ -122,6 +122,16 @@ const SCOPED: Record<string, () => Promise<unknown>> = {
   },
   saveCustomCounters: () => storage.saveCustomCounters(JOURNAL, []),
   saveHiddenCounters: () => storage.saveHiddenCounters(JOURNAL, []),
+  getEnabledExperiments: async () => {
+    emptyReads = true;
+    await storage.getEnabledExperiments(JOURNAL);
+  },
+  saveEnabledExperiments: () => storage.saveEnabledExperiments(JOURNAL, ["x"]),
+  getExperimentState: async () => {
+    emptyReads = true;
+    await storage.getExperimentState(JOURNAL, "x");
+  },
+  saveExperimentState: () => storage.saveExperimentState(JOURNAL, "x", {}),
   enqueueNewsletterEmail: () =>
     storage.enqueueNewsletterEmail(JOURNAL, {
       dedupeKey: "k", senderEmail: "e", senderName: "", subject: "", bodyText: "", webUrl: "",

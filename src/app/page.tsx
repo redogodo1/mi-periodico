@@ -1,6 +1,7 @@
 import { getSessionJournalId } from "@/lib/auth";
 import { getEditionWithArticles, listEditions } from "@/lib/storage";
 import { emptyCounters } from "@/lib/counters";
+import { readExperiments } from "@/lib/experiments";
 import { NewspaperApp } from "@/components/NewspaperApp";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ export default async function HomePage() {
           edition: null,
           articles: [],
           counters: [],
+          experiments: { enabled: [], data: {} },
         }}
       />
     );
@@ -35,6 +37,7 @@ export default async function HomePage() {
         edition: current.edition,
         articles: current.articles,
         counters,
+        experiments: await readExperiments(journalId, current.edition, current.articles),
       }}
     />
   );

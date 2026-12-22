@@ -112,6 +112,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/lib/counters.ts` | `COUNTERS`, the registry of built-in header counters, each with its own reader, `readCounters` (built-in ones the reader has not removed, then their own), `listCounters` for "Preferencias", and `emptyCounters` for the first paint. Removed built-in ids are JSON in `app_settings.hidden_counters`. Server only: client files import only the `Counter` type. |
 | `src/lib/journal.ts` | `FIRST_JOURNAL_ID`, the owner of the data from before multi-user, used where there is no session. |
 | `src/lib/session.ts` | Passphrase hashing (scrypt), `findJournal` (which journal a passphrase opens) and the signed session token. `auth.ts` adds the cookie and the environment variables. |
+| `src/lib/experiments/` | Optional features each reader switches on. `catalog.ts` lists them (browser-safe), `types.ts` has the server hooks, `index.ts` runs them, and each one lives in its own file. See playbook E. |
 | `src/lib/web-number.ts` | Finds the numbers of a web page and finds a chosen one again by the text around it (digits masked). No JavaScript runs, so numbers a page loads later are not seen. Used by the reader's own counters, stored as JSON in `app_settings.custom_counters`. |
 | `src/lib/learning.ts` | Turns 1–5 ratings and likes into section weight multipliers (0.55–1.45) and prompt directives. Depth directives need at least `MIN_RATINGS_FOR_DIRECTIVES` (3) ratings in the section. Likes (last 14 days, passed in by the caller with the per-section article counts) add a bonus to the multiplier: `(sectionRate / averageRate - 1) * 0.2`, floored at 0 and capped at +0.25, where rate is likes divided by articles published. The 4 newest likes per section join the "liked" titles of the prompt, and nothing changes until there are 3 likes in total. Likes never touch depth or novelty. |
 | `src/lib/preference-updater.ts` | Turns "Preferencias" free text into `topic_preferences` changes via Gemini. |
@@ -132,8 +133,10 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/app/api/health/edition/route.ts` | 200 if today's edition for `?slot=` exists, 503 if not. Bearer `CRON_SECRET`. |
 | `src/app/api/youtube-channels/route.ts` | Session-checked `GET`/`POST {input}`/`PATCH {channelId, status}`/`DELETE {channelId}` for the followed channels. The pasted text is parsed, never fetched. |
 | `src/app/api/counters/route.ts` | Session-checked. `GET`: every header counter in one response, cached 5 min in the reader's browser (30 s while a counter has no value). `POST` adds one of the reader's own (max 6), `DELETE` removes any counter and `PATCH` adds a removed built-in one back. `page.tsx` lists them without values; the client reads the values. `custom/route.ts` lists them without values and, with `POST {url}`, the numbers of a page. |
+| `src/app/api/experiments/route.ts`, `src/app/api/experiments/[id]/route.ts` | Session-checked. `GET` returns the enabled experiments and their data for `?editionId=`, `PATCH {id, on}` switches one, and `POST` to an id runs one of its actions. |
 | `src/components/NewspaperApp.tsx` | Main UI composition: owns the auth, section, modal and error state and wires the pieces below. |
 | `src/components/newspaper/` | Pieces of the main UI. Hooks: `useTheme`, `useEditions` (edition loading), `useArticleMarks` (likes and saves, with the `pendingRef`/`touchedRef` race guards), `useCounters` (header counters), `useCoverImage` (card cover that falls back to the inline images when it fails to load), `useGenerateNow`, `useAutoCatchUp`. `useTheme` also owns the secondary color (`mp_accent` in `localStorage`, `data-accent` on `<html>`, presets in `src/lib/theme.ts` and `globals.css`), which replaces the `--accent` family. Components: `Header` (masthead, counters, theme switcher), `SectionFilterBar`, `EditionBar`, `EmptyState`, `LeadArticleCard`, `ArticleCard`, `MarkButton` (heart and bookmark). The "Guardadas" chip filters the selected edition and its section counters; it is not kept across reloads. `types.ts` holds `InitialData`. |
+| `src/components/experiments/` | Browser side of the experiments, one file each: a cover around the front page, an extra in the article reader and settings under its switch. |
 | `src/components/ArticleModal.tsx` | Article reader, sources, YouTube embeds, 1–5 survey. |
 | `src/components/SearchModal.tsx` | Search dialog (header magnifier or `/`). Loads `/api/search` on each opening and opens a result in `ArticleModal` on top of itself. |
 | `src/components/useDialog.ts` | Escape, focus trap and scroll lock for every overlay. With several open, only the last one reacts to the keyboard. |
@@ -247,6 +250,13 @@ Agreed direction:
 ### D. Add a built-in header counter
 Readers add simple ones in "Preferencias"; this is for sources that need code.
 Add an entry to `COUNTERS` in `src/lib/counters.ts` with its `read` function. The route and the header take it from there. Read the source with `fetchJsonSafe`, or with `safeFetch` inside `withAbortTimeout` (8 s or less), and return `value: null` when it can't be read.
+
+### E. Build an experiment
+1. Fill in its two files, `src/lib/experiments/<id>.ts` and `src/components/experiments/<Id>.tsx`, and set `ready: true` in `catalog.ts`. Everything specific to it stays in those files or in new ones, so two experiments never touch the same lines.
+2. Keep its state in `loadState`/`saveState`, one JSON value per journal. Read it defensively: an older version of the code may have written it.
+3. `read` runs on every page load, so it only reads the database. Gemini goes in the generation hooks or in `act`, with a fallback for a null answer.
+4. Opinion, fiction and games carry a visible label, and never change the facts of an article without saying so.
+5. It must do something on editions that already exist, because a preview has no new edition to show.
 
 ## 9. Before you say you're done
 
