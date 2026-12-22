@@ -1,13 +1,11 @@
-import type { ThemeMode } from "@/lib/types";
+import type { Counter, ThemeMode } from "@/lib/types";
 import { ExternalLink, Moon, ScrollText, Search, SlidersHorizontal, Sun, Terminal } from "lucide-react";
 import { SectionFilterBar } from "./SectionFilterBar";
 
 interface HeaderProps {
   theme: ThemeMode;
   onChangeTheme: (next: ThemeMode) => void;
-  portwatchPercent: number | null;
-  portwatchLeader: string | null;
-  anyps5Percent: number | null;
+  counters: Counter[];
   onOpenSearch: () => void;
   onOpenLogs: () => void;
   onOpenPrefs: () => void;
@@ -19,12 +17,33 @@ interface HeaderProps {
   onToggleSavedOnly: () => void;
 }
 
+function CounterBubble({ counter }: { counter: Counter }) {
+  return (
+    <a
+      href={counter.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={counter.title}
+      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm transition hover:opacity-90"
+      style={{
+        backgroundColor: "var(--bubble-bg)",
+        color: "var(--bubble-text)",
+      }}
+    >
+      <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+      <span>{counter.label}:</span>
+      <span className="font-mono font-bold">
+        {counter.value !== null ? `${counter.value.toFixed(counter.decimals)}%` : "—"}
+      </span>
+      <ExternalLink className="w-3 h-3 opacity-70" />
+    </a>
+  );
+}
+
 export function Header({
   theme,
   onChangeTheme,
-  portwatchPercent,
-  portwatchLeader,
-  anyps5Percent,
+  counters,
   onOpenSearch,
   onOpenLogs,
   onOpenPrefs,
@@ -62,51 +81,11 @@ export function Header({
           </div>
         </div>
 
-        {/* Right Controls: PortWatch VI + AnyPS5 Bubbles + Theme Switcher + Search + Logs + Preferences */}
+        {/* Right Controls: Counters + Theme Switcher + Search + Logs + Preferences */}
         <div className="flex items-center gap-2 flex-wrap justify-end">
-          {/* PortWatch VI Live Progress Bubble */}
-          <a
-            href="https://portwatch-vi.xyz/"
-            target="_blank"
-            rel="noopener noreferrer"
-            title={
-              portwatchLeader
-                ? `Progreso general GTA VI PC en PortWatch Lab (Líder: ${portwatchLeader})`
-                : "Progreso general GTA VI en PC (PortWatch VI)"
-            }
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm transition hover:opacity-90"
-            style={{
-              backgroundColor: "var(--bubble-bg)",
-              color: "var(--bubble-text)",
-            }}
-          >
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span>GTA VI PC:</span>
-            <span className="font-mono font-bold">
-              {portwatchPercent !== null ? `${portwatchPercent.toFixed(1)}%` : "—"}
-            </span>
-            <ExternalLink className="w-3 h-3 opacity-70" />
-          </a>
-
-          {/* AnyPS5 Live Progress Bubble (top-right) */}
-          <a
-            href="https://boykopovar.github.io/AnyPS5/progress.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Progreso en directo de librerías del sistema implementadas en AnyPS5"
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm transition hover:opacity-90"
-            style={{
-              backgroundColor: "var(--bubble-bg)",
-              color: "var(--bubble-text)",
-            }}
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>AnyPS5 Libs:</span>
-            <span className="font-mono font-bold">
-              {anyps5Percent !== null ? `${anyps5Percent.toFixed(2)}%` : "—"}
-            </span>
-            <ExternalLink className="w-3 h-3 opacity-70" />
-          </a>
+          {counters.map((counter) => (
+            <CounterBubble key={counter.id} counter={counter} />
+          ))}
 
           {/* 3-Mode Theme Switcher */}
           <div

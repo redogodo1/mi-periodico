@@ -68,9 +68,7 @@ async function main() {
     throw err;
   }
   console.log(
-    `[MiPeriódico] Edición creada: "${result.edition.title}" | Total: ${result.articles.length} | Repos: ${result.stats.repoUpdates} | Noticias web: ${result.stats.webArticles} | AnyPS5: ${
-      result.stats.anyps5Percent !== null ? `${result.stats.anyps5Percent}%` : "N/A"
-    }`
+    `[MiPeriódico] Edición creada: "${result.edition.title}" | Total: ${result.articles.length} | Repos: ${result.stats.repoUpdates} | Noticias web: ${result.stats.webArticles}`
   );
   process.exit(0);
 }

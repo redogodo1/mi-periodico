@@ -83,8 +83,6 @@ export interface Edition {
   editionDate: string;
   title: string;
   summary: string;
-  anyps5Percent: number | null;
-  anyps5UpdatedAt: string | null;
   createdAt: string;
 }
 
@@ -107,7 +105,6 @@ export interface RepoCheckpoint {
   lastReleaseTag: string | null;
   lastCommitSha: string | null;
   lastCommitTitle: string | null;
-  anyps5Percent: number | null;
   lastCheckedAt: string;
 }
 
@@ -168,4 +165,14 @@ export interface SectionDefinition {
   editorialFocus: string;
   /** Filled from the followed channels or newsletters instead of the news search. */
   source?: "youtube" | "newsletter";
+}
+
+/** A header counter as the browser receives it. `value` is null when its source can't be read. */
+export interface Counter {
+  id: string;
+  label: string;
+  title: string;
+  href: string;
+  decimals: number;
+  value: number | null;
 }

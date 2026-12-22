@@ -687,7 +687,7 @@ export async function generateFullEdition(
 ): Promise<{
   edition: Edition;
   articles: Article[];
-  stats: { repoUpdates: number; webArticles: number; anyps5Percent: number | null };
+  stats: { repoUpdates: number; webArticles: number };
 }> {
   const runStartedMs = Date.now();
   const startedAtIso = new Date(runStartedMs).toISOString();
@@ -750,8 +750,8 @@ export async function generateFullEdition(
     }
     const recentFeedback = feedbackLog.map((f) => `- ${f.userMessage}`);
 
-    logStep("Revisando los repositorios vigilados + progreso AnyPS5...");
-    const { reports, anyps5Percent } = await inspectAllTrackedRepos(checkpoints);
+    logStep("Revisando los repositorios vigilados...");
+    const reports = await inspectAllTrackedRepos(checkpoints);
 
     const latestEditionId = recentEditions[0]?.id;
     const latestEditionRepoKeys = new Set<string>();
@@ -784,12 +784,11 @@ export async function generateFullEdition(
         lastReleaseTag: report.latestRelease?.tag ?? null,
         lastCommitSha: report.latestHeadSha,
         lastCommitTitle: report.latestHeadMessage,
-        anyps5Percent: report.config.repoKey === "boykopovar/AnyPS5" ? anyps5Percent : null,
         lastCheckedAt: now.toISOString(),
       });
     }
     logStep(
-      `Repos comprobados: ${reportsToPublish.length} con novedades (${reportsToPublish.map((r) => r.config.repo).join(", ") || "ninguno"}) · AnyPS5=${anyps5Percent ?? "N/A"}%`
+      `Repos comprobados: ${reportsToPublish.length} con novedades (${reportsToPublish.map((r) => r.config.repo).join(", ") || "ninguno"})`
     );
 
     const customActiveBySection = new Map<string, string[]>();
@@ -1151,8 +1150,6 @@ export async function generateFullEdition(
         editionDate: slot === "manual" ? actualSpainDate : spainDate,
         title: `${slotLabel} · ${actualSpainDate} · ${actualSpainTime}`,
         summary: topHeadline,
-        anyps5Percent,
-        anyps5UpdatedAt: anyps5Percent !== null ? publishedDate.toISOString() : null,
       },
       allArticles
     );
@@ -1201,7 +1198,6 @@ export async function generateFullEdition(
       stats: {
         repoUpdates: repoArticles.length,
         webArticles: webCount,
-        anyps5Percent,
       },
     };
   } catch (err) {

@@ -5,7 +5,6 @@ import type { InitialData } from "./types";
 
 export function useEditions(
   initial: InitialData,
-  setAnyps5Percent: (percent: number) => void,
   setStatusError: (message: string | null) => void
 ) {
   const [editions, setEditions] = useState<Edition[]>(initial.editions);
@@ -21,7 +20,6 @@ export function useEditions(
       editions?: Edition[];
       edition?: Edition | null;
       articles?: Article[];
-      anyps5?: { percent?: number | null };
     }>(url);
     if (requestId !== latestRequestRef.current) return;
     if (!res.ok) {
@@ -32,9 +30,6 @@ export function useEditions(
     setEditions(data.editions ?? []);
     setCurrentEdition(data.edition ?? null);
     setArticles(data.articles ?? []);
-    if (data.anyps5?.percent !== null && data.anyps5?.percent !== undefined) {
-      setAnyps5Percent(data.anyps5.percent);
-    }
   }, []);
 
   return { editions, currentEdition, articles, loadEdition };

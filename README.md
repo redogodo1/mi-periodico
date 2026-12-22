@@ -36,12 +36,11 @@ Las redes sociales, YouTube y los agregadores genéricos mezclan noticias viejas
 
 ## Contadores en vivo en cabecera
 
-En la barra superior aparecen dos indicadores en tiempo real:
+La barra superior muestra los contadores registrados en [`src/lib/counters.ts`](./src/lib/counters.ts), que se actualizan cada 5 minutos:
 
 | Indicador | Fuente real | Qué mide |
 | :--- | :--- | :--- |
 | **GTA VI PC (PortWatch VI)** | [`portwatch-vi.xyz/data/community.json`](https://portwatch-vi.xyz/) | Progreso general mejor clasificado en **PortWatch Lab** (replicando el criterio oficial de ≥ 25 probadores y métricas completas de FPS, fidelidad y memoria). |
-| **AnyPS5 Libs** | [`boykopovar.github.io/AnyPS5`](https://boykopovar.github.io/AnyPS5/progress.html) | Porcentaje exacto de librerías de sistema implementadas extraído del badge SVG oficial del proyecto. |
 
 ---
 
@@ -89,7 +88,7 @@ flowchart TB
       NG["news-generator.ts<br/>Cuotas dinámicas 12–50 + control <= 11 RPM"]
       WS["web-search.ts<br/>RSS especializados + Bing + Google News + YouTube semanal"]
       LV["link-verifier.ts<br/>HTTP GET real + texto + og:image aislada + fecha"]
-      RM["repo-monitor.ts<br/>GitHub + Forgejo + AnyPS5 + PortWatch VI"]
+      RM["repo-monitor.ts<br/>GitHub + Forgejo"]
       LR["learning.ts<br/>Encuestas 1-5 + Preferencias"]
     end
 
@@ -148,7 +147,7 @@ mi-periodico/
 │   └── schema.sql               # Tablas editions, articles, preferences, feedback, logs y auth_attempts
 └── src/
     ├── app/
-    │   ├── api/                 # anyps5, portwatch, article-feedback, auth, edition, generate, health, logs, preferences
+    │   ├── api/                 # counters, article-feedback, auth, edition, generate, health, logs, preferences
     │   ├── icon.svg             # Favicon automático Next.js
     │   └── page.tsx             # Portada SSR
     ├── components/              # NewspaperApp, ArticleModal (+encuesta), LogsModal, PreferencesPanel, PinGate
@@ -302,7 +301,7 @@ Si rotas `CRON_SECRET`, cámbialo también en estas dos tareas.
 - **Secciones y gustos base:** edita `SECTIONS` y `getDefaultTopicPreferences()` en [`src/lib/profile.ts`](./src/lib/profile.ts) y empareja cada `slug` en `SECTION_SEARCH_PLANS` dentro de [`src/lib/news-generator.ts`](./src/lib/news-generator.ts).
 - **Repositorios vigilados:** pega el enlace del repositorio en "Preferencias" (soporta GitHub y Forgejo). Se guardan en la tabla `tracked_repos`.
 - **Canales de YouTube:** añádelos en "Preferencias" con su `@handle`, URL o ID. Requiere `YOUTUBE_API_KEY` (YouTube Data API v3, cuota gratuita).
-- **Contadores en vivo y logs:** añade burbujas en cabecera siguiendo el patrón de `src/app/api/anyps5` y `src/app/api/portwatch` (helper en `repo-monitor.ts` + ruta API + fetch en `NewspaperApp.tsx`), y consulta cualquier fallo desde el botón **`Logs`** de la app.
+- **Contadores en vivo y logs:** añade una entrada a `COUNTERS` en [`src/lib/counters.ts`](./src/lib/counters.ts), y consulta cualquier fallo desde el botón **`Logs`** de la app.
 
 ---
 

@@ -53,7 +53,7 @@ export function isMeaningfulCommitMessage(rawMessage: string): boolean {
   return true;
 }
 
-async function fetchJsonSafe<T>(url: string): Promise<T | null> {
+export async function fetchJsonSafe<T>(url: string): Promise<T | null> {
   try {
     const headersFor = (target: URL): Record<string, string> => {
       const headers: Record<string, string> = {
@@ -76,7 +76,7 @@ async function fetchJsonSafe<T>(url: string): Promise<T | null> {
   }
 }
 
-export async function fetchAnyPS5LibraryPercent(): Promise<number | null> {
+async function fetchAnyPS5LibraryPercent(): Promise<number | null> {
   try {
     const svg = await withAbortTimeout(7000, async (signal) => {
       const res = await fetch("https://boykopovar.github.io/AnyPS5/badge-libraries.svg", {
@@ -92,82 +92,6 @@ export async function fetchAnyPS5LibraryPercent(): Promise<number | null> {
     return Number.isFinite(value) ? value : null;
   } catch {
     return null;
-  }
-}
-
-export interface PortWatchProgress {
-  percent: number | null;
-  leader: string | null;
-  updatedAt: string | null;
-}
-
-export async function fetchPortWatchVIProgress(): Promise<PortWatchProgress> {
-  try {
-    const data = await fetchJsonSafe<{
-      updated?: string;
-      builds?: Record<
-        string,
-        {
-          name?: string;
-          testers?: number;
-          lab?: { score?: number };
-          need?: { perf?: number; render?: number; memory?: number };
-          modes?: Record<
-            string,
-            {
-              testers?: number;
-              lab?: { score?: number };
-              need?: { perf?: number; render?: number; memory?: number };
-            }
-          >;
-        }
-      >;
-    }>("https://portwatch-vi.xyz/data/community.json");
-
-    if (!data?.builds) {
-      return { percent: null, leader: null, updatedAt: null };
-    }
-
-    const LAB_MIN_TESTERS = 25;
-    let bestScore: number | null = null;
-    let bestLeader: string | null = null;
-
-    for (const build of Object.values(data.builds)) {
-      const candidates = build.modes
-        ? Object.values(build.modes)
-        : [{ testers: build.testers, lab: build.lab, need: build.need }];
-
-      for (const view of candidates) {
-        const score = view?.lab?.score;
-        const testers = view?.testers ?? 0;
-        const need = view?.need;
-        const complete =
-          !need ||
-          ((need.perf ?? 0) === 0 &&
-            (need.render ?? 0) === 0 &&
-            (need.memory ?? 0) === 0);
-
-        if (
-          typeof score === "number" &&
-          Number.isFinite(score) &&
-          testers >= LAB_MIN_TESTERS &&
-          complete
-        ) {
-          if (bestScore === null || score > bestScore) {
-            bestScore = score;
-            bestLeader = build.name ?? null;
-          }
-        }
-      }
-    }
-
-    return {
-      percent: bestScore,
-      leader: bestLeader,
-      updatedAt: data.updated ?? new Date().toISOString(),
-    };
-  } catch {
-    return { percent: null, leader: null, updatedAt: null };
   }
 }
 
@@ -188,7 +112,7 @@ async function inspectSingleRepo(
   const [releasesRaw, commitsRaw, anyps5Percent] = await Promise.all([
     fetchJsonSafe<Array<Record<string, unknown>>>(releasesUrl),
     fetchJsonSafe<Array<Record<string, unknown>>>(commitsUrl),
-    config.repoKey === "boykopovar/AnyPS5" ? fetchAnyPS5LibraryPercent() : Promise.resolve(null),
+    config.repoKey === "boykopovar/AnyPS5" ? fetchAnyPS5LibraryPercent() : null,
   ]);
 
   let latestRelease: RepoReleaseSummary | null = null;
@@ -308,20 +232,8 @@ export async function resolveTrackedRepo(url: string): Promise<TrackedRepoConfig
   };
 }
 
-export async function inspectAllTrackedRepos(
-  checkpoints: RepoCheckpoint[]
-): Promise<{
-  reports: RepoUpdateReport[];
-  anyps5Percent: number | null;
-}> {
+export async function inspectAllTrackedRepos(checkpoints: RepoCheckpoint[]): Promise<RepoUpdateReport[]> {
   const trackedRepos = await getTrackedRepos();
   const byKey = new Map(checkpoints.map((cp) => [cp.repoKey, cp]));
-  const reports = await Promise.all(
-    trackedRepos.map((repo) => inspectSingleRepo(repo, byKey.get(repo.repoKey)))
-  );
-  const anyps5Report = reports.find((r) => r.config.repoKey === "boykopovar/AnyPS5");
-  return {
-    reports,
-    anyps5Percent: anyps5Report?.anyps5Percent ?? null,
-  };
+  return Promise.all(trackedRepos.map((repo) => inspectSingleRepo(repo, byKey.get(repo.repoKey))));
 }
