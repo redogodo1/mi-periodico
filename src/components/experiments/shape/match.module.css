@@ -1,0 +1,117 @@
+/* A pitch-side poster: the accent floods the page and the lines of the court are drawn on it. */
+.stadium {
+  --floor: var(--accent);
+  --line: var(--on-accent);
+  color: var(--text-primary);
+}
+.stadium h2, .stadium .flap, .stadium .teams span, .stadium li > span:first-child, .stadium .fixtures b {
+  font-family: var(--font-jersey), Impact, sans-serif;
+  font-weight: 400;
+}
+
+.scoreboard { position: relative; display: grid; gap: 1.25rem; }
+.score { display: flex; align-items: center; gap: 0.75rem; }
+.flap {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  height: clamp(9.5rem, 46vw, 19rem);
+  background: var(--bubble-bg);
+  color: var(--bubble-text);
+  font-size: clamp(8rem, 40vw, 16.5rem);
+  line-height: 1;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  animation: flip 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  transform-origin: 50% 50%;
+}
+.flap:last-child { animation-delay: 0.18s; }
+.flap::after { content: ""; position: absolute; inset: 50% 0 auto; height: 3px; background: var(--bg-page); }
+.score i { width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--accent); box-shadow: 0 2.2rem 0 var(--accent); translate: 0 -1.1rem; }
+@keyframes flip { from { transform: perspective(700px) rotateX(-88deg); } }
+
+.teams { display: grid; line-height: 1.1; font-size: clamp(2.6rem, 11.5vw, 6.5rem); text-wrap: balance; }
+.teams span { overflow-wrap: anywhere; animation: enter 0.55s cubic-bezier(0.2, 0.9, 0.2, 1) both; --from: -3rem; }
+.teams span:last-child { --from: 3rem; color: var(--accent-text); text-align: right; }
+.teams em { font-style: normal; font-size: 1rem; line-height: 1; padding: 0.7rem 0; display: flex; align-items: center; gap: 1rem; color: var(--text-secondary); }
+.teams em::before, .teams em::after { content: ""; flex: 1; height: 2px; background: var(--accent); }
+@keyframes enter { from { transform: translateX(var(--from)); opacity: 0; } }
+
+.report h2 { font-family: inherit; font-weight: 800; font-size: clamp(1.25rem, 2.6vw, 1.75rem); line-height: 1.2; letter-spacing: -0.02em; }
+.reportAlone h2 { font-size: clamp(2.2rem, 7.4vw, 5rem); line-height: 1.08; text-wrap: balance; }
+.scoreboard p:last-child { margin-top: 0.6rem; color: var(--text-secondary); max-width: 65ch; }
+
+.fixtures { margin-top: 1.25rem; border-top: 2px solid var(--text-primary); }
+.fixtures li { position: relative; display: flex; gap: 0.9rem; align-items: center; min-height: 3rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border-color); }
+.fixtures b { font-size: 1.35rem; line-height: 1; color: var(--accent-text); }
+.fixtures h3 { font-weight: 600; font-size: 0.9375rem; line-height: 1.35; }
+
+/* Full bleed on a phone, as the floor of the hall */
+.game { margin: 2rem -0.75rem 0; padding: 0.75rem 0.75rem 1rem; background: var(--floor); color: var(--line); }
+.gameHead { display: flex; align-items: center; justify-content: space-between; }
+.gameHead h2, .lower h2 { font-size: 1.75rem; line-height: 1.2; }
+.gameHead button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 1.1rem; border-radius: 99px; background: var(--on-accent); color: var(--accent); font-weight: 700; font-size: 0.9375rem; cursor: pointer; }
+.gameHead button svg { transition: rotate 0.6s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.gameHead button:focus-visible { outline: 3px solid var(--on-accent); outline-offset: 3px; }
+.court {
+  position: relative;
+  margin-top: 0.75rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 3px solid var(--line);
+  border-top: 0;
+}
+.court::before {
+  content: "";
+  grid-column: 1 / -1;
+  height: 1.4rem;
+  border-block: 3px solid var(--line);
+  background:
+    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 7px);
+  opacity: 0.85;
+}
+.court li {
+  position: relative;
+  min-height: 9.5rem;
+  padding: 0.6rem 0.75rem 0.9rem;
+  animation: rotateIn 0.5s calc(var(--i) * 0.06s) cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+@keyframes rotateIn { from { transform: translate(-1.2rem, 1.2rem); opacity: 0; } }
+.court li:nth-child(2) { border-bottom: 3px solid var(--line); }
+.court li:nth-child(1) { border-bottom: 3px solid var(--line); }
+.court li > span:first-child { display: block; font-size: 2.6rem; line-height: 1.1; }
+.court h3 { font-size: 0.9375rem; font-weight: 600; line-height: 1.3; }
+
+.lower { margin-top: 2.25rem; display: grid; gap: 2.5rem; }
+.bench { margin-top: 0.5rem; }
+.bench li { position: relative; min-height: 44px; display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); align-items: start; padding: 0.6rem 0; border-top: 1px solid var(--border-color); }
+.bench li > span:first-child { font-size: 1.35rem; line-height: 1; color: var(--accent-text); }
+.bench h3 { font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
+.standings table { width: 100%; margin-top: 0.5rem; font-size: 0.875rem; font-variant-numeric: tabular-nums; border-collapse: collapse; }
+.standings th { text-align: left; font-weight: 500; padding: 0.55rem 0.5rem 0.55rem 0; }
+.standings thead th { color: var(--text-muted); font-size: 0.8125rem; }
+.standings td, .standings thead th:not(:first-child) { text-align: right; padding-inline: 0.5rem 0; }
+.standings td:last-child { font-weight: 800; }
+.standings tbody tr { border-top: 1px solid var(--border-color); }
+.standings tbody tr:first-child { color: var(--accent-text); font-weight: 700; }
+.standings p { margin-top: 0.75rem; font-size: 0.8125rem; color: var(--text-muted); }
+
+@media (min-width: 640px) { .game { margin-inline: 0; padding: 1rem 1.5rem 1.5rem; } }
+@media (min-width: 900px) {
+  .scoreboard:has(.score) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: 2.5rem; }
+  .fixtures { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2.5rem; }
+  .court { grid-template-columns: repeat(3, 1fr); }
+  .court li { min-height: 12rem; padding: 1rem 1.25rem 1.25rem; }
+  .court li:nth-child(-n + 3) { border-bottom: 3px solid var(--line); }
+  .court li > span:first-child { font-size: 4.5rem; }
+  .court h3 { font-size: 1.0625rem; }
+  .lower { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 3.5rem; }
+  .lower:not(:has(.bench)) { grid-template-columns: 1fr; }
+  .standings { position: sticky; top: 9rem; align-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flap, .teams span, .court li { animation: none; }
+  .gameHead button svg { transition: none; }
+}

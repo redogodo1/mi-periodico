@@ -1,0 +1,80 @@
+/* What every shape shares. Each one has its own stylesheet. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+.bar strong { color: var(--text-primary); }
+.why { display: block; color: var(--text-muted); }
+@media (min-width: 640px) { .why { display: inline; margin-left: 0.6rem; } }
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.25rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.6rem;
+  background: var(--bg-surface);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.option[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.option:disabled { opacity: 0.6; }
+
+.waiting {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  animation: appear 0.3s 0.4s both;
+}
+@keyframes appear { from { opacity: 0; } }
+
+.headline {
+  display: inline;
+  text-align: left;
+  cursor: pointer;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+/* The whole block opens the article: whatever holds a headline needs position: relative */
+.headline::after { content: ""; position: absolute; inset: 0; }
+.headline:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.headline:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.rumor {
+  display: inline-block;
+  margin-left: 0.5em;
+  padding: 0 0.4em;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: max(0.6em, 11px);
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: 0.15em;
+}
+
+.sober { border-top: 1px solid var(--text-primary); padding-top: 0.9rem; }
+.sober h2 { font-size: 0.8125rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.75rem; }
+.sober ul { display: grid; gap: 1.1rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.sober li { position: relative; }
+.sober button { font-family: var(--font-serif), Georgia, serif; font-size: 1.125rem; font-weight: 700; line-height: 1.3; min-height: 44px; }
+.sober p { margin-top: 0.25rem; font-size: 0.875rem; color: var(--text-secondary); }

@@ -1,0 +1,88 @@
+/* Mostly paper. The only things on it are a sentence, one story and a fly. */
+.page { font-family: var(--font-serif), Georgia, serif; }
+.sheet {
+  position: relative;
+  min-height: min(78vh, 46rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4rem;
+  padding: 2.5rem 0.25rem 2rem;
+}
+.statement {
+  max-width: 9ch;
+  font-size: clamp(3.9rem, 19.5vw, 10.5rem);
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  animation: settle 1.6s ease-out both;
+}
+@keyframes settle { from { opacity: 0; } }
+.only { position: relative; max-width: 25rem; align-self: flex-end; }
+.lede { font-size: 1rem; color: var(--text-muted); }
+.only h3 { margin-top: 0.35rem; font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
+.only p:last-child { margin-top: 0.5rem; font-size: 1rem; line-height: 1.5; color: var(--text-secondary); }
+
+.fly {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  /* The padding is the distance it lets you get to */
+  padding: 1.4rem;
+  margin: -1.4rem;
+  color: var(--text-primary);
+  transition: left 0.9s cubic-bezier(0.5, -0.4, 0.3, 1.3), top 0.9s cubic-bezier(0.2, 1.6, 0.6, 0.8);
+}
+.fly svg { rotate: var(--turn); animation: walk 11s steps(5) infinite alternate; transition: rotate 0.5s; }
+@keyframes walk {
+  0%, 30% { translate: 0 0; }
+  45%, 70% { translate: 1.1rem -0.5rem; }
+  85%, 100% { translate: 0.4rem 0.8rem; }
+}
+
+/* The lower half of a broadsheet, folded over itself */
+.fold { perspective: 1400px; }
+.fold summary {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 6.5rem;
+  padding: 1rem 1.25rem;
+  text-align: center;
+  list-style: none;
+  cursor: pointer;
+  font-size: 1.125rem;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--text-primary) 13%, var(--bg-surface)), var(--bg-surface) 2.6rem);
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 30%, transparent);
+  clip-path: polygon(0 0, 100% 0, 98.6% 100%, 1.4% 100%);
+  transition: padding 0.35s;
+}
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary:hover { padding-top: 1.6rem; }
+.fold summary:focus-visible { outline: 3px solid var(--accent); outline-offset: -8px; }
+.fold[open] summary { min-height: 3.5rem; clip-path: none; color: var(--text-secondary); font-size: 1rem; }
+.opened, .fold[open] .closed { display: none; }
+.fold[open] .opened { display: inline; }
+.inside {
+  padding: 1.5rem 1.25rem 2rem;
+  background: var(--bg-surface);
+  columns: 18rem;
+  column-gap: 2.5rem;
+  column-rule: 1px solid var(--border-color);
+  transform-origin: 50% 0;
+}
+.fold[open] .inside { animation: unfold 0.75s cubic-bezier(0.25, 0.9, 0.3, 1) both; }
+@keyframes unfold { from { transform: rotateX(-86deg); } }
+.inside section { margin-bottom: 1.75rem; }
+.inside h3 { break-after: avoid; font-size: 0.9375rem; font-weight: 700; color: var(--accent-text); border-bottom: 1px solid var(--border-color); padding-bottom: 0.3rem; }
+.inside li { position: relative; min-height: 44px; break-inside: avoid; padding: 0.55rem 0; font-size: 1.0625rem; line-height: 1.35; }
+
+@media (min-width: 900px) {
+  .sheet { padding-top: 3.5rem; }
+  .only { margin-right: 4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .statement, .fly svg, .fold[open] .inside { animation: none; }
+  .fly, .fold summary { transition: none; }
+}
