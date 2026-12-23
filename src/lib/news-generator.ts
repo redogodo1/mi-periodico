@@ -744,7 +744,9 @@ export async function generateFullEdition(
       listRecentSourceUrls(journalId, 8),
     ]);
 
-    const experiments = await startEditionExperiments({ journalId, slot, log: logStep }, { ai, limiter, deadlineMs: geminiDeadlineMs });
+    const experiments = await startEditionExperiments({ journalId, slot, log: logStep }, {
+      ai, limiter, deadlineMs: geminiDeadlineMs, publishNotBefore: options.publishNotBefore,
+    });
     gemini.extraInstructions = await experiments.draftingInstructions();
 
     const learning = buildEditorialLearningProfile(surveyFeedbacks, recentLikes, recentArticleCounts);
@@ -1115,7 +1117,7 @@ export async function generateFullEdition(
     const webCount = webArticles.length + videoArticles + newsletterArticlesCount;
 
     if (allArticles.length) {
-      allArticles = (await experiments.afterDraft(allArticles)).sort((a, b) => b.importance - a.importance);
+      allArticles = await experiments.afterDraft(allArticles);
     }
 
     const waitMs =

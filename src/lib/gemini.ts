@@ -143,9 +143,9 @@ export async function draftArticlesWithGemini<T>(
 ): Promise<{ articles: T[] } | null> {
   type Draft = { articles: T[] };
   const { ai, limiter, fallbackLimiter, extraInstructions } = gemini;
-  const prompt = extraInstructions ? `${basePrompt}
-
-${extraInstructions}` : basePrompt;
+  const prompt = extraInstructions
+    ? `${basePrompt}\n\n${extraInstructions}\n\nLo anterior no cambia el formato: devuelve SOLO el JSON válido descrito arriba.`
+    : basePrompt;
   const first = await generateJsonWithGemini<Draft>(ai, limiter, prompt, timeoutMs, maxAttempts - 1, deadlineMs, state, {
     overloadDelayMs: OVERLOAD_RETRY_DELAY_MS,
   });
@@ -153,7 +153,8 @@ ${extraInstructions}` : basePrompt;
   // The primary may have given up only because its retry wait did not fit.
   const primaryHitDeadline = state.deadlineHit;
   state.deadlineHit = false;
-  const second = await generateJsonWithGemini<Draft>(ai, fallbackLimiter, prompt, timeoutMs, 1, deadlineMs, state, {
+  // Without the extra instructions, in case they are what broke the first answer
+  const second = await generateJsonWithGemini<Draft>(ai, fallbackLimiter, basePrompt, timeoutMs, 1, deadlineMs, state, {
     model: FALLBACK_MODEL,
   });
   if (Array.isArray(second?.articles)) {
