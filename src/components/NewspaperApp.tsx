@@ -20,6 +20,8 @@ import { Header } from "./newspaper/Header";
 import { EditionBar } from "./newspaper/EditionBar";
 import { EmptyState } from "./newspaper/EmptyState";
 import { LeadArticleCard } from "./newspaper/LeadArticleCard";
+import { ExperimentCovers } from "./experiments/ExperimentCovers";
+import { useExperiments } from "./experiments/useExperiments";
 import { ArticleCard } from "./newspaper/ArticleCard";
 
 export function NewspaperApp({ initial }: { initial: InitialData }) {
@@ -72,6 +74,8 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const { counters, reload: reloadCounters } = useCounters(initial.counters, authenticated ? initial.journalId : null);
   const { generating, handleGenerateNow } = useGenerateNow(loadEdition, setStatusError);
   useAutoCatchUp(authenticated ? initial.journalId : null, editions, generating, handleGenerateNow);
+
+  const experiments = useExperiments(initial.experiments, currentEdition?.id ?? null);
 
   const visibleArticles = useMemo(
     () => (savedOnly ? articles.filter((a) => savedIds.has(a.id)) : articles),
@@ -139,32 +143,40 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
           />
         )}
 
-        {leadArticle && (
-          <LeadArticleCard
-            article={leadArticle}
-            liked={likedIds.has(leadArticle.id)}
-            saved={savedIds.has(leadArticle.id)}
-            onOpen={() => setActiveArticle(leadArticle)}
-            onToggleLike={() => toggleLike(leadArticle)}
-            onToggleSave={() => toggleSave(leadArticle)}
-          />
-        )}
+        <ExperimentCovers
+          experiments={experiments}
+          edition={currentEdition}
+          articles={filteredArticles}
+          openArticle={setActiveArticle}
+          reloadEdition={() => loadEdition(currentEdition?.id)}
+        >
+          {leadArticle && (
+            <LeadArticleCard
+              article={leadArticle}
+              liked={likedIds.has(leadArticle.id)}
+              saved={savedIds.has(leadArticle.id)}
+              onOpen={() => setActiveArticle(leadArticle)}
+              onToggleLike={() => toggleLike(leadArticle)}
+              onToggleSave={() => toggleSave(leadArticle)}
+            />
+          )}
 
-        {secondaryArticles.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            {secondaryArticles.map((art) => (
-              <ArticleCard
-                key={art.id}
-                article={art}
-                liked={likedIds.has(art.id)}
-                saved={savedIds.has(art.id)}
-                onOpen={() => setActiveArticle(art)}
-                onToggleLike={() => toggleLike(art)}
-                onToggleSave={() => toggleSave(art)}
-              />
-            ))}
-          </div>
-        )}
+          {secondaryArticles.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+              {secondaryArticles.map((art) => (
+                <ArticleCard
+                  key={art.id}
+                  article={art}
+                  liked={likedIds.has(art.id)}
+                  saved={savedIds.has(art.id)}
+                  onOpen={() => setActiveArticle(art)}
+                  onToggleLike={() => toggleLike(art)}
+                  onToggleSave={() => toggleSave(art)}
+                />
+              ))}
+            </div>
+          )}
+        </ExperimentCovers>
       </main>
 
       <footer
@@ -193,13 +205,14 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
 
       {/* before ArticleModal, so an article opened from a result is painted on top */}
       {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} onOpenArticle={setActiveArticle} />}
-      <ArticleModal article={activeArticle} onClose={() => setActiveArticle(null)} />
+      <ArticleModal article={activeArticle} experiments={experiments} onClose={() => setActiveArticle(null)} />
       <PreferencesPanel
         open={prefsOpen}
         onClose={() => setPrefsOpen(false)}
         accent={accent}
         onChangeAccent={changeAccent}
         onCountersChange={reloadCounters}
+        experiments={experiments}
       />
       <LogsModal open={logsOpen} onClose={() => setLogsOpen(false)} />
     </div>

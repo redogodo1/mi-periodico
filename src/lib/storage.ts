@@ -240,6 +240,7 @@ interface LocalStore {
   newsletterSlot: NewsletterPublishSlot;
   customCounters: CustomCounter[];
   hiddenCounters: string[];
+  experiments: Record<string, unknown>;
   authAttempts: Record<string, AuthAttemptEntry>;
   /** Only in the first journal's file. Missing: that journal is the only one. */
   journals?: Journal[];
@@ -364,6 +365,7 @@ function readLocalStore(journalId: string): LocalStore {
         newsletterSlot: parsed.newsletterSlot === "evening" ? "evening" : "morning",
         customCounters: parsed.customCounters ?? [],
         hiddenCounters: parsed.hiddenCounters ?? [],
+        experiments: parsed.experiments ?? {},
         authAttempts: parsed.authAttempts ?? {},
         journals: parsed.journals,
       };
@@ -388,6 +390,7 @@ function readLocalStore(journalId: string): LocalStore {
     newsletterSlot: "morning",
     customCounters: [],
     hiddenCounters: [],
+    experiments: {},
     authAttempts: {},
   };
 }
@@ -1584,6 +1587,47 @@ export async function saveHiddenCounters(journalId: string, ids: string[]): Prom
   const store = readLocalStore(journalId);
   store.hiddenCounters = ids;
   writeLocalStore(journalId, store);
+}
+
+/** JSON values of the experiments, one `app_settings` row each. */
+async function readExperimentValue(journalId: string, key: string): Promise<unknown> {
+  const sb = getSupabaseClient();
+  if (!sb) return readLocalStore(journalId).experiments[key] ?? null;
+  const { data, error } = await journalTable(sb, journalId, "app_settings").select("value").eq("key", key).maybeSingle();
+  if (error) throw new Error(`readExperimentValue(${key}): ${error.message}`);
+  return data ? JSON.parse(data.value) : null;
+}
+
+async function writeExperimentValue(journalId: string, key: string, value: unknown): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const store = readLocalStore(journalId);
+    store.experiments[key] = value;
+    writeLocalStore(journalId, store);
+    return;
+  }
+  const { error } = await journalTable(sb, journalId, "app_settings").upsert(
+    { key, value: JSON.stringify(value), updated_at: new Date().toISOString() },
+    { onConflict: "journal_id,key" }
+  );
+  if (error) throw new Error(`writeExperimentValue(${key}): ${error.message}`);
+}
+
+export async function getEnabledExperiments(journalId: string): Promise<string[]> {
+  return ((await readExperimentValue(journalId, "experiments")) as string[] | null) ?? [];
+}
+
+export async function saveEnabledExperiments(journalId: string, ids: string[]): Promise<void> {
+  await writeExperimentValue(journalId, "experiments", ids);
+}
+
+/** The state an experiment saved, or null the first time. */
+export async function getExperimentState(journalId: string, id: string): Promise<unknown> {
+  return readExperimentValue(journalId, `experiment:${id}`);
+}
+
+export async function saveExperimentState(journalId: string, id: string, value: unknown): Promise<void> {
+  await writeExperimentValue(journalId, `experiment:${id}`, value);
 }
 
 /** Returns false if an email with the same dedupeKey was already stored. */
