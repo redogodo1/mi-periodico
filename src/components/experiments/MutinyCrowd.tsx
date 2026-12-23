@@ -203,7 +203,7 @@ const SLOGANS = ["BASTA YA", "MÁS CAFÉ", "¡ORDEN!", "DE AQUÍ NO", "FIRMES", 
 export function MutinyCrowd({ people, pose, turn = 0, className, bobClass }: { people: string[]; pose: Pose; turn?: number; className?: string; bobClass?: string }) {
   const riot = pose === "riot";
   return (
-    <svg viewBox={riot ? "0 0 472 286" : "0 56 440 230"} className={className} aria-hidden="true">
+    <svg viewBox={riot ? "0 0 478 286" : "0 56 440 230"} className={className} aria-hidden="true">
       {people.slice(0, 3).map((id, i) => (
         <g key={id} transform={`translate(${[14, 158, 300][i]} ${[86, riot ? 70 : 88, 90][i]})`}>
           <g className={bobClass} style={{ animationDelay: `${i * -0.37}s` }}>

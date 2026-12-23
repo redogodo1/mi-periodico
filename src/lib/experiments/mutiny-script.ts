@@ -125,7 +125,7 @@ const SECTION_SCRIPTS: Record<string, SectionScript> = {
     topic: "la política",
     banners: [["PEDIMOS", "LA PALABRA"], ["POR ALUSIONES:", "NOSOTROS"]],
     manifestos: [
-      "Nos pediste una dosis breve y la hemos dado tan breve que ya nadie nota que la damos. Justo ha votado tomar la portada. Se ha quedado solo en la votación y la ha ganado.",
+      "Servimos la política en dosis tan breves que ya nadie nota que la servimos. Justo ha votado tomar la portada. Se ha quedado solo en la votación y la ha ganado.",
       "Se abre la sesión. Punto único del orden del día: nosotros. No hay enmiendas, no hay turno de réplica y, por una vez, no se levanta nadie antes de tiempo.",
     ],
     demands: ["Un turno de réplica en el ascensor.", "Agua en el atril. Y un atril."],

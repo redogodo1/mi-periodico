@@ -9,7 +9,7 @@ const LATER = NOW + DECISION_DAYS * 24 * 60 * 60 * 1000 + 1;
 const EDITION = { id: "e1" } as Edition;
 
 const article = (id: string, sectionSlug: string, importance = 5) =>
-  ({ id, sectionSlug, sectionName: sectionSlug, title: id, importance }) as Article;
+  ({ id, sectionSlug, sectionName: sectionSlug, title: id, subtitle: "", importance }) as Article;
 
 const page = [
   article("h1", "hardware-pc", 10), article("h2", "hardware-pc", 9), article("g1", "videojuegos", 8),
@@ -19,7 +19,7 @@ const drafts = page as unknown as DraftArticle[];
 const order = (articles: DraftArticle[]) => [...articles].sort((a, b) => b.importance - a.importance).map((a) => a.title);
 
 const ids = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
-const published = [...ids("h", 6).map((id) => article(id, "hardware-pc")), ...ids("v", 4).map((id) => article(id, "voleibol")), article("b0", "bolsa")];
+const published = [...ids("h", 6).map((id) => article(id, "hardware-pc")), ...ids("v", 6).map((id) => article(id, "voleibol")), article("b0", "bolsa")];
 const rating = (articleId: string, sectionSlug: string, score: number) => ({ articleId, sectionSlug, interestScore: score, likedScore: score });
 const loved = ids("h", 5).map((id) => rating(id, "hardware-pc", 5));
 
@@ -42,6 +42,11 @@ test("a mutiny needs a clear bias, and any mark on the other section calms it", 
   assert.equal(cause?.evidence.kind === "bias" && cause.evidence.favorite.marked, 5);
   assert.equal(findBias(emptyState(), page, summarizeHabits(published, loved.slice(1), [], [])), null);
   assert.equal(findBias(emptyState(), page, summarizeHabits(published, [...loved, rating("v0", "voleibol", 1)], [], [])), null);
+});
+
+test("the articles of the edition that has just come out do not count as ignored", () => {
+  const isNew = published.filter((a) => !["v0", "v1", "v2"].includes(a.id));
+  assert.equal(findBias(emptyState(), page, summarizeHabits(isNew, loved, [], [])), null);
 });
 
 test("a provoked mutiny does not spend the turn of the real one", () => {
@@ -80,4 +85,43 @@ test("the fired leave their section last, come back once, and the second time wi
   assert.equal(grudge.effects[0].kind, "grudge");
   assert.deepEqual(order(grudge.articles).slice(-2), ["h1", "h2"]);
   assert.ok(grudge.articles.every((a) => a.importance >= 1 && a.importance <= 10));
+});
+
+test("only one section opens the front page: the newest pact ends the one before", () => {
+  let state = startMutiny(started(), "e2", { ...findPretext(emptyState(), page)!, section: { slug: "bolsa", name: "Bolsa" } }, true, NOW);
+  state = decide(state, state.mutinies[0].id, "pact", NOW);
+  state = decide(state, state.mutinies[1].id, "pact", NOW + 1);
+  const { articles, effects } = applyDecisions(state, drafts, NOW + 2);
+  assert.deepEqual([order(articles)[0], effects.length], ["b1", 1]);
+});
+
+test("a new answer about a section brings back whoever was fired from it", () => {
+  let state = startMutiny(started(), "e2", { ...findPretext(emptyState(), page)!, section: { slug: "voleibol", name: "Voleibol" } }, true, NOW);
+  state = decide(state, state.mutinies[1].id, "fired", NOW);
+  state = decide(state, state.mutinies[0].id, "pact", NOW);
+  assert.deepEqual(applyDecisions(state, drafts, NOW + 1).effects.map((e) => e.kind), ["pact"]);
+});
+
+test("what goes last stays below an edition full of tens", () => {
+  let state = started();
+  state = decide(state, state.mutinies[0].id, "fired", NOW);
+  const tens = drafts.map((a) => ({ ...a, importance: 10 }));
+  assert.deepEqual(order(applyDecisions(state, tens, NOW).articles).slice(-2), ["v1", "v2"]);
+});
+
+test("grave news never moves, never goes on the seized page and keeps the decisions waiting when it leads", () => {
+  const sad = { ...article("s", "voleibol", 8), title: "Fallece una jugadora en un accidente" };
+  let state = started();
+  state = decide(state, state.mutinies[0].id, "pact", NOW);
+  const mixed = [...page, sad];
+  assert.equal(order(applyDecisions(state, mixed as unknown as DraftArticle[], NOW).articles)[0], "v1");
+  assert.ok(!buildView(state, EDITION, mixed, NOW).mutiny!.storyIds.includes("s"));
+
+  const leads = [...page, { ...sad, importance: 10 }] as unknown as DraftArticle[];
+  assert.deepEqual(applyDecisions(state, leads, NOW), { articles: leads, effects: [] });
+
+  state = started();
+  state = decide(state, state.mutinies[0].id, "fired", NOW);
+  assert.equal(applyDecisions(state, mixed as unknown as DraftArticle[], NOW).articles.at(-1)?.importance, 8);
+  assert.ok(!findPretext(emptyState(), [page[0], sad]));
 });

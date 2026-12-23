@@ -176,11 +176,12 @@ function SeizedStories({ articles, onOpen }: { articles: Article[]; onOpen: (art
 function Takeover({
   riot,
   days,
+  rival,
   stories,
   openArticle,
   act,
   onLeave,
-}: { riot: Riot; days: number; stories: Article[]; onLeave: () => void } & Pick<CoverProps, "act" | "openArticle">) {
+}: { riot: Riot; days: number; rival: string | undefined; stories: Article[]; onLeave: () => void } & Pick<CoverProps, "act" | "openArticle">) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const titleId = useId();
@@ -252,10 +253,13 @@ function Takeover({
           </div>
           <p className="font-editorial text-base italic leading-snug" style={{ color: "var(--text-secondary)" }}>{riot.memory}</p>
 
-          <div className="grid gap-4 pt-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <p className="border-t pt-4 text-sm leading-snug" style={{ borderColor: "var(--border-color)" }}>
+            <b>Lo que contestes va en serio{riot.provoked && ", aunque el motín lo hayas provocado tú"}:</b> cambia el orden de tus próximas ediciones, sin quitar ninguna noticia.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <button type="button" disabled={busy} onClick={() => decide("pact")} className={css.choice} style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}>
               <span className="text-lg font-black leading-tight">Tenéis razón</span>
-              <span className="text-xs leading-snug">{section.name} abre las ediciones de los próximos {days} días.</span>
+              <span className="text-xs leading-snug">{section.name} abre las ediciones de los próximos {days} días{rival && `, en lugar de ${rival}`}.</span>
             </button>
             <button type="button" disabled={busy} onClick={() => decide("fired")} className={css.choice} style={{ backgroundColor: "var(--bg-surface)" }}>
               <span className="text-lg font-black leading-tight">A la calle</span>
@@ -272,7 +276,7 @@ function Takeover({
         </h3>
         <SeizedStories articles={stories} onOpen={openArticle} />
         <button type="button" onClick={onLeave} className={`${css.exit} mt-6`}>
-          Todo lo demás sigue en su sitio <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+          Ver la portada normal, con todo en su sitio <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
         </button>
       </div>
     </section>
@@ -293,7 +297,7 @@ function Outcome({ riot, stories, openArticle }: { riot: Riot; stories: Article[
           </h2>
           {pact ? (
             <p className="text-base leading-relaxed">
-              {riot.section.name} abrirá las próximas ediciones hasta el {until}. Las otras dos peticiones quedan «en estudio»: {riot.demands
+              {riot.over ? `El acuerdo para que ${riot.section.name} abriera las ediciones terminó el ${until}.` : `${riot.section.name} abrirá las próximas ediciones hasta el ${until}.`} Las otras dos peticiones quedan «en estudio»: {riot.demands
                 .map((d) => d.charAt(0).toLowerCase() + d.slice(1).replace(/\.$/, ""))
                 .join("; ")}.
             </p>
@@ -301,11 +305,13 @@ function Outcome({ riot, stories, openArticle }: { riot: Riot; stories: Article[
             <>
               <p className="text-base leading-relaxed">{riot.farewell}</p>
               <p className="text-base leading-relaxed">
-                {riot.section.name} irá al final de las próximas ediciones hasta el {until}, sin perder ninguna noticia. Después volverán. Con qué cara, no lo sabemos.
+                {riot.over
+                  ? `Ya han vuelto, y ${riot.section.name} ha dejado de ir al final.`
+                  : `${riot.section.name} irá al final de las próximas ediciones hasta el ${until}, sin perder ninguna noticia. Después volverán. Con qué cara, no lo sabemos.`}
               </p>
             </>
           )}
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>Ficción · El motín. El cambio de orden sí es de verdad.</p>
+          <p className="text-xs" style={{ color: "var(--text-muted)" }}>Ficción · El motín. El cambio de orden sí es de verdad{!riot.over && ", y se para apagando el experimento en Preferencias"}.</p>
         </div>
         <MutinyCrowd people={riot.signers.map((s) => s.id)} pose={pact ? "deal" : "fired"} className="mx-auto w-full max-w-xs md:max-w-none" />
       </div>
@@ -323,24 +329,24 @@ function noticeText(n: Notice): string {
   if (n.kind === "pact") {
     return n.moved
       ? `Abre esta edición porque dijiste «tenéis razón». El acuerdo dura hasta el ${day(n.until)}.`
-      : `Hoy no había ninguna noticia de ${n.target} que subir. El acuerdo sigue hasta el ${day(n.until)}.`;
+      : `Esta edición no traía ninguna noticia de ${n.target} que poner en primera. El acuerdo dura hasta el ${day(n.until)}.`;
   }
   if (n.kind === "empty") {
     return n.moved
-      ? `Despediste a ${names.format(n.people.map((p) => p.name))}. Sus noticias están al final, completas. Vuelven a partir del ${day(n.until)}.`
-      : `Despediste a ${names.format(n.people.map((p) => p.name))}. Hoy tampoco había nada suyo que mandar al final. Vuelven a partir del ${day(n.until)}.`;
+      ? `Despediste a ${names.format(n.people.map((p) => p.name))}. Sus noticias están al final, completas; las graves no se mueven. Vuelven a partir del ${day(n.until)}.`
+      : `Despediste a ${names.format(n.people.map((p) => p.name))}. Esta edición no traía nada suyo que mandar al final. Vuelven a partir del ${day(n.until)}.`;
   }
   if (!n.applied) return "Has adelantado su regreso, así que esta edición conserva el orden que tenía.";
   if (n.kind === "letter") {
-    return n.moved ? `Se estrena abriendo esta edición con ${n.target} y ha devuelto ${n.takes}.` : `Ha devuelto ${n.takes}. Hoy no traía ninguna noticia de ${n.target}.`;
+    return n.moved ? `Se estrena abriendo esta edición con ${n.target} y ha devuelto ${n.takes}.` : `Ha devuelto ${n.takes}. Esta edición no la abre: la portada estaba prometida o no traía noticia de ${n.target} que poner en primera.`;
   }
   return n.moved
-    ? `Por rencor ha mandado ${n.target} al final de esta edición. Están todas las noticias. Mañana se le pasa.`
+    ? `Por rencor ha mandado ${n.target} al final de esta edición. Están todas las noticias, y en la próxima se le pasa.`
     : "Quería desordenarte la portada, pero hoy no ha encontrado cómo.";
 }
 
 const NOTICE_TITLES: Record<Notice["kind"], (n: Notice) => string> = {
-  pact: (n) => `${n.section}, en primera por acuerdo`,
+  pact: (n) => (n.moved ? `${n.section}, en primera por acuerdo` : `${n.section} tiene un acuerdo y nada que enseñar`),
   empty: (n) => `La mesa de ${n.section} está vacía`,
   letter: (n) => `${n.people[0].name} vuelve con carta de recomendación`,
   grudge: (n) => `${n.people[0].name} ha vuelto, y se acuerda de todo`,
@@ -379,13 +385,16 @@ function Cover({ data, act, articles, openArticle, children }: CoverProps) {
   const top = useRef<HTMLDivElement>(null);
   const riot = view?.mutiny ?? null;
   const scene = !riot ? "none" : riot.status !== "open" ? riot.status : left === riot.id ? "left" : "riot";
-  const news = `${riot?.id} ${scene} ${view?.notices.length}`;
+  const news = view && `${riot?.id} ${scene} ${view.notices.length}`;
   const shownNews = useRef(news);
 
   // The button that was pressed is gone, so focus and scroll go to what replaced it
   useEffect(() => {
     if (shownNews.current === news) return;
+    const loading = shownNews.current === null;
     shownNews.current = news;
+    // Nothing happened: the data of an edition the reader has just picked arrived, and they are still in the selector
+    if (loading) return;
     // "Preferencias" keeps the focus while it is open
     if (!document.querySelector('[role="dialog"]')) top.current?.focus({ preventScroll: true });
     top.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
@@ -394,7 +403,7 @@ function Cover({ data, act, articles, openArticle, children }: CoverProps) {
   // With a filter on, the reader is looking for something: this is not the front page
   if (!view || articles.length !== view.total) return children;
 
-  const stories = riot ? articles.filter((a) => a.sectionSlug === riot.section.slug).slice(0, 3) : [];
+  const stories = articles.filter((a) => riot?.storyIds.includes(a.id));
   const leave = (id: string | null) => {
     walkedOut = id;
     setLeft(id);
@@ -403,7 +412,7 @@ function Cover({ data, act, articles, openArticle, children }: CoverProps) {
   return (
     <div ref={top} tabIndex={-1} className="scroll-mt-50 space-y-6 outline-none sm:scroll-mt-32">
       {riot && scene === "riot" ? (
-        <Takeover riot={riot} days={view.days} stories={stories} openArticle={openArticle} act={act} onLeave={() => leave(riot.id)} />
+        <Takeover riot={riot} days={view.days} rival={view.desk.pacts.find((p) => p.section !== riot.section.name)?.section} stories={stories} openArticle={openArticle} act={act} onLeave={() => leave(riot.id)} />
       ) : (
         <>
           {scene === "left" && (
@@ -481,7 +490,7 @@ function Settings({ data, act }: ExperimentProps) {
         )}
       </div>
       <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-        Lo provocas en la edición que tienes abierta y no gasta el turno del motín espontáneo. Lo que decidas sí cambia el orden de las próximas ediciones.
+        Lo provocas en la edición que tienes abierta y no gasta el turno del motín espontáneo. Lo que decidas sí cambia el orden de las próximas ediciones, salvo de las que abran con una noticia grave.
       </p>
       <p role="status" className="text-sm font-semibold empty:hidden" style={{ color: result && !result.ok ? "var(--danger)" : "var(--accent-text)" }}>
         {result?.text}

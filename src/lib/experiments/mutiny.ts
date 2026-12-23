@@ -3,7 +3,7 @@ import { SECTIONS } from "../profile";
 import { LEARNING_WINDOW_DAYS, listArticleFeedback, listRecentLikes, listSavedArticleIds, listSearchableArticles } from "../storage";
 import type { Article, Edition } from "../types";
 import { FAREWELLS, GRUDGES, RECOMMENDATIONS, agitators, sectionScript, type Journalist } from "./mutiny-script";
-import { ExperimentError, type DraftArticle, type JournalContext, type ReadContext, type ServerExperiment } from "./types";
+import { ExperimentError, type DraftArticle, type GenerationContext, type JournalContext, type ReadContext, type ServerExperiment } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long a decision lasts, whether the section opens the front page or its desk is empty. */
@@ -25,9 +25,8 @@ const EvidenceSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal("pretext"),
-    /** The section that opens the edition, with how many articles it has there. */
-    favorite: SectionSchema.extend({ count: z.number() }),
-    count: z.number(),
+    /** The section that opens the edition. */
+    favorite: SectionSchema,
     total: z.number(),
     position: z.number(),
   }),
@@ -65,8 +64,6 @@ const StateSchema = z.object({
   turn: z.number().int().min(0),
   lastRealAt: z.string().nullable(),
   mutinies: z.array(MutinySchema),
-  /** Done to the articles of an edition that has no id yet. */
-  pending: z.array(EffectSchema),
   effects: z.array(EffectSchema.extend({ editionId: z.string() })),
 });
 
@@ -92,7 +89,11 @@ export interface MutinyView {
     evidence: Evidence;
     signers: Array<{ id: string; name: string; job: string; record: string }>;
     until: string | null;
+    /** The decision no longer moves anything: it ran out or a newer one replaced it. */
+    over: boolean;
     farewell: string;
+    /** Its articles that go on the seized front page. */
+    storyIds: string[];
   } | null;
   notices: Array<{
     id: string;
@@ -116,7 +117,7 @@ export interface MutinyView {
   };
 }
 
-export const emptyState = (): MutinyState => ({ turn: 0, lastRealAt: null, mutinies: [], pending: [], effects: [] });
+export const emptyState = (): MutinyState => ({ turn: 0, lastRealAt: null, mutinies: [], effects: [] });
 
 async function load(ctx: JournalContext): Promise<MutinyState> {
   const parsed = StateSchema.safeParse(await ctx.loadState());
@@ -134,6 +135,22 @@ const sectionOf = (a: Pick<Article, "sectionSlug" | "sectionName">) => ({
 
 const isAway = (m: Mutiny) => m.status === "fired" && !m.returnedAt;
 const hasPact = (m: Mutiny, now: number) => m.status === "pact" && m.until !== null && Date.parse(m.until) > now;
+
+// ---- News nobody jokes about
+
+const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Broad on purpose: a false positive only costs a joke. */
+const GRAVE =
+  /\b(muer(e|en|te|tes|to|tos|ta|tas)|muri(o|eron)|fallec\w*|sin vida|(pierden?|perdio|perdieron) la vida|asesin\w*|homicid\w*|feminicid\w*|suicid\w*|cadaver(es)?|victimas?|herid[oa]s?|atentad\w*|terroris\w*|masacre|matanza|genocid\w*|tiroteo|apunal\w*|bombarde\w*|terremotos?|seismos?|tsunami|luto|tragedia|tragic[oa]s?|violador\w*|violencia (machista|de genero|sexual)|(agresion|abuso)(es|s)? sexual(es)?|cancer|guerra(?! (comercial|arancelaria|de precios|de las galaxias))|misil(es)?|rehenes|refugiados|desaparecid[oa]s|naufragio|descarril\w*|incendios?|inundacion(es)?|riadas?|huracan|la dana|catastrofe|accidentes?|derrumbe|epidemia|pandemia)\b/;
+
+export const isGrave = (a: Pick<Article, "title" | "subtitle">) => GRAVE.test(plain(`${a.title}. ${a.subtitle}`));
+
+/** Whether the front page opens with grave news. Ties count, because the database breaks them in any order. */
+function hasGraveLead(articles: DraftArticle[]) {
+  const top = Math.max(...articles.map((a) => a.importance));
+  return articles.some((a) => a.importance === top && isGrave(a));
+}
 
 // ---- The reader's habits
 
@@ -215,10 +232,10 @@ interface Cause {
   evidence: Evidence;
 }
 
-/** Sections of the edition that could rise up: not the one that already opens it, nor one whose journalist is out in the street. */
+/** Sections of the edition that could rise up: not the one that already opens it, nor one with only grave news or whose journalist is out in the street. */
 function candidates(state: MutinyState, articles: Article[]) {
   const away = new Set(state.mutinies.filter(isAway).flatMap((m) => m.signers.map((p) => p.id)));
-  const sections = [...new Map(articles.map((a) => [a.sectionSlug, sectionOf(a)])).values()];
+  const sections = [...new Map(articles.filter((a) => !isGrave(a)).map((a) => [a.sectionSlug, sectionOf(a)])).values()];
   return sections.filter((s) => s.slug !== articles[0].sectionSlug && !away.has(sectionScript(s.slug, s.name).journalist.id));
 }
 
@@ -235,7 +252,9 @@ export function findBias(state: MutinyState, articles: Article[], habits: Sectio
   const favorite = habits.reduce<SectionHabits | null>((best, h) => (h.marked > (best?.marked ?? 0) ? h : best), null);
   if (!favorite || favorite.marked < MIN_FAVORITE_MARKS) return null;
   const publishedIn = new Map(habits.filter((h) => h.touched === 0).map((h) => [h.slug, h.published]));
-  const forgotten = candidates(state, articles).filter((s) => (publishedIn.get(s.slug) ?? 0) >= MIN_FORGOTTEN_PUBLISHED);
+  // Without this edition's: the reader has had no time to mark what has just come out
+  const missed = (slug: string) => (publishedIn.get(slug) ?? 0) - articles.filter((a) => a.sectionSlug === slug).length;
+  const forgotten = candidates(state, articles).filter((s) => missed(s.slug) >= MIN_FORGOTTEN_PUBLISHED);
   const section = takeTurns(state, forgotten);
   if (!section) return null;
   const { slug, marked, high, likes, saves } = favorite;
@@ -258,13 +277,11 @@ export function findPretext(state: MutinyState, articles: Article[]): Cause | nu
   // From the bottom of the page, where the grievances are bigger
   const section = takeTurns(state, candidates(state, articles).reverse());
   if (!section) return null;
-  const count = (slug: string) => articles.filter((a) => a.sectionSlug === slug).length;
   return {
     section,
     evidence: {
       kind: "pretext",
-      favorite: { ...sectionOf(lead), count: count(lead.sectionSlug) },
-      count: count(section.slug),
+      favorite: sectionOf(lead),
       total: articles.length,
       position: articles.findIndex((a) => a.sectionSlug === section.slug) + 1,
     },
@@ -278,7 +295,7 @@ function remember(state: MutinyState, section: Cause["section"]): string {
   if (own?.status === "fired") {
     return own.mood === "letter"
       ? `${journalist.name} ya probó la calle y volvió con carta de recomendación. La lleva encima, plastificada.`
-      : `A ${journalist.name} ya se le enseñó la puerta una vez. Volvió. Se acuerda del día, de la hora y de lo que llevabas puesto, aunque no te viera.`;
+      : `A ${journalist.name} ya se le enseñó la puerta. Volvió. Se acuerda del día, de la hora y de lo que llevabas puesto, aunque no te viera.`;
   }
   if (own?.status === "pact") {
     return `La última vez nos diste la razón, y lo tenemos enmarcado. Lo de «${demands[0].replace(/\.$/, "")}» sigue, según tú, «en estudio».`;
@@ -336,8 +353,10 @@ export function decide(state: MutinyState, id: string, choice: "pact" | "fired",
           mood: choice === "fired" ? (firedBefore % 2 ? "grudge" : "letter") : null,
         };
       }
-      // The newest decision about a section replaces the pact it had
-      return m.section.slug === target.section.slug && hasPact(m, now) ? { ...m, until: new Date(now).toISOString() } : m;
+      // The newest decision about a section replaces the one it had, and only one section can open the front page
+      const same = m.section.slug === target.section.slug;
+      if (hasPact(m, now) && (same || choice === "pact")) return { ...m, until: new Date(now).toISOString() };
+      return same && isAway(m) ? { ...m, returnedAt: new Date(now).toISOString() } : m;
     }),
   };
 }
@@ -345,39 +364,42 @@ export function decide(state: MutinyState, id: string, choice: "pact" | "fired",
 // ---- What the decisions do to the next editions
 
 /**
- * Moves sections up or down by changing only `importance`, and says what it did. No article is ever dropped.
- * One that goes up needs a 10 to itself, because the database breaks ties in any order.
+ * Moves sections up or down by changing only `importance`, and says what it did. No article is ever dropped,
+ * and the grave ones never move. A front page that opens with one is left alone: decisions wait for the next edition.
+ * The one that goes up needs a 10 to itself, because the database breaks ties in any order.
  */
 export function applyDecisions(state: MutinyState, articles: DraftArticle[], now: number): { articles: DraftArticle[]; effects: Effect[] } {
+  if (hasGraveLead(articles)) return { articles, effects: [] };
+  const movable = [...articles].sort((a, b) => b.importance - a.importance).filter((a) => !isGrave(a));
   const effects: Effect[] = [];
-  const present = new Set(articles.map((a) => a.sectionSlug));
-  const up = new Set<string>();
+  let opener: DraftArticle | undefined;
   const down = new Set<string>();
-  const add = (m: Mutiny, kind: Effect["kind"], target: Effect["target"], set: Set<string>) => {
-    // Never both: what goes up is decided first and stays
-    const moved = present.has(target.slug) && !(set === down && up.has(target.slug));
-    if (moved) set.add(target.slug);
-    effects.push({ mutinyId: m.id, kind, target: { slug: target.slug, name: target.name }, moved, applied: true });
+  const add = (m: Mutiny, kind: Effect["kind"], { slug, name }: Effect["target"], move: (first: DraftArticle) => boolean) => {
+    const first = movable.find((a) => a.sectionSlug === slug);
+    effects.push({ mutinyId: m.id, kind, target: { slug, name }, moved: first !== undefined && move(first), applied: true });
+  };
+  const raise = (first: DraftArticle) => {
+    if (opener) return false;
+    opener = first;
+    return true;
+  };
+  const lower = (first: DraftArticle) => {
+    if (opener?.sectionSlug === first.sectionSlug) return false;
+    down.add(first.sectionSlug);
+    return true;
   };
   const returning = state.mutinies.filter((m) => isAway(m) && m.until !== null && Date.parse(m.until) <= now);
-  for (const m of state.mutinies) if (hasPact(m, now)) add(m, "pact", m.section, up);
-  for (const m of returning) if (m.mood !== "grudge") add(m, "letter", m.section, up);
-  for (const m of returning) if (m.mood === "grudge") add(m, "grudge", m.evidence.favorite, down);
-  for (const m of state.mutinies) if (isAway(m) && !returning.includes(m)) add(m, "empty", m.section, down);
-  if (!up.size && !down.size) return { articles, effects };
+  for (const m of state.mutinies) if (hasPact(m, now)) add(m, "pact", m.section, raise);
+  for (const m of returning) if (m.mood !== "grudge") add(m, "letter", m.section, raise);
+  for (const m of returning) if (m.mood === "grudge") add(m, "grudge", m.evidence.favorite, lower);
+  for (const m of state.mutinies) if (isAway(m) && !returning.includes(m)) add(m, "empty", m.section, lower);
 
-  const floor = Math.min(...articles.filter((a) => !down.has(a.sectionSlug)).map((a) => a.importance), 10);
-  const opened = new Set<string>();
+  const sinks = (a: DraftArticle) => down.has(a.sectionSlug) && !isGrave(a);
+  const raised = articles.map((a) => (opener ? { ...a, importance: a === opener ? 10 : Math.min(a.importance, 9) } : a));
+  const floor = Math.min(...raised.filter((a) => !sinks(a)).map((a) => a.importance), 10);
   return {
     effects,
-    articles: [...articles]
-      .sort((a, b) => b.importance - a.importance)
-      .map((a) => {
-        if (down.has(a.sectionSlug)) return { ...a, importance: Math.max(1, Math.min(a.importance, floor - 1)) };
-        const opens = up.has(a.sectionSlug) && !opened.has(a.sectionSlug);
-        if (opens) opened.add(a.sectionSlug);
-        return { ...a, importance: opens ? 10 : up.size ? Math.min(a.importance, 9) : a.importance };
-      }),
+    articles: raised.map((a) => (sinks(a) ? { ...a, importance: Math.max(1, Math.min(a.importance, floor - 1)) } : a)),
   };
 }
 
@@ -386,7 +408,6 @@ export function recordEffects(state: MutinyState, editionId: string, effects: Ef
   const back = new Set(effects.filter((e) => e.kind === "letter" || e.kind === "grudge").map((e) => e.mutinyId));
   return {
     ...state,
-    pending: [],
     effects: [...state.effects, ...effects.map((e) => ({ ...e, editionId }))],
     mutinies: state.mutinies.map((m) => (back.has(m.id) ? { ...m, returnedAt: new Date(now).toISOString() } : m)),
   };
@@ -431,6 +452,8 @@ export function buildView(state: MutinyState, edition: Edition | null, articles:
             evidence: current.evidence,
             signers: current.signers.map((p) => ({ id: p.id, name: p.name, job: p.job, record: recordOf(state, p, current) })),
             until: current.until,
+            over: current.status !== "open" && !hasPact(current, now) && !isAway(current),
+            storyIds: articles.filter((a) => a.sectionSlug === current.section.slug && !isGrave(a)).slice(0, 3).map((a) => a.id),
             farewell: pick(FAREWELLS, current.turn)(current.signers[0].takes),
           }
         : null,
@@ -505,15 +528,23 @@ function recall(state: MutinyState, edition: Edition, now: number): MutinyState 
     moved: false,
     applied: false,
   }));
-  return { ...recordEffects(state, edition.id, effects, now), pending: state.pending };
+  return recordEffects(state, edition.id, effects, now);
 }
+
+/** What each run did to its drafts until they have an edition, by its `log`: two runs can overlap, and one can fail before it saves. */
+const effectsOfRun = new WeakMap<GenerationContext["log"], Effect[]>();
+
+const coolingDown = (state: MutinyState, now: number) =>
+  state.lastRealAt !== null && now - Date.parse(state.lastRealAt) < COOLDOWN_DAYS * DAY_MS;
 
 export const mutiny: ServerExperiment = {
   async afterDraft(ctx, drafts) {
-    const now = Date.now();
     const state = await load(ctx);
-    const { articles, effects } = applyDecisions(state, drafts, now);
-    if (effects.length || state.pending.length) await save(ctx, { ...state, pending: effects });
+    const { articles, effects } = applyDecisions(state, drafts, Date.now());
+    if (!effects.length) return articles;
+    // Throws when this hook ran out of time: its order is discarded, so its notices must be too
+    await save(ctx, state);
+    effectsOfRun.set(ctx.log, effects);
     for (const e of effects) if (e.moved) ctx.log(`El motín: ${e.target.name} ${e.kind === "pact" || e.kind === "letter" ? "abre portada" : "va al final"}`);
     return articles;
   },
@@ -521,15 +552,17 @@ export const mutiny: ServerExperiment = {
   async afterSave(ctx, edition, articles) {
     const now = Date.now();
     let state = await load(ctx);
-    if (state.pending.length) {
-      state = recordEffects(state, edition.id, state.pending, now);
+    const effects = effectsOfRun.get(ctx.log);
+    if (effects) {
+      state = recordEffects(state, edition.id, effects, now);
       await save(ctx, state);
     }
-    if (state.lastRealAt && now - Date.parse(state.lastRealAt) < COOLDOWN_DAYS * DAY_MS) return;
+    if (coolingDown(state, now) || hasGraveLead(articles)) return;
     const habits = await readHabits(ctx.journalId);
     state = await load(ctx);
     const cause = findBias(state, articles, habits);
-    if (!cause) return;
+    // Another edition may have started one meanwhile
+    if (!cause || coolingDown(state, now)) return;
     await save(ctx, startMutiny(state, edition.id, cause, false, now));
     ctx.log(`El motín: la mesa de ${cause.section.name} toma la portada`);
   },
@@ -543,6 +576,9 @@ export const mutiny: ServerExperiment = {
     if (!parsed.success) throw new ExperimentError("La redacción no ha entendido la orden.");
     if (!ctx.edition || !ctx.articles.length) throw new ExperimentError("No hay ninguna portada que tomar todavía.");
     const { edition, articles } = ctx;
+    if (parsed.data.type !== "decide" && hasGraveLead(articles)) {
+      throw new ExperimentError("Esta portada se abre con una noticia grave y la redacción no está para bromas. Prueba en otra edición.");
+    }
     const now = Date.now();
     let state: MutinyState;
     if (parsed.data.type === "provoke") state = await provoke(ctx, edition);
