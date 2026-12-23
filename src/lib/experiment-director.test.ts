@@ -54,6 +54,10 @@ test("grave words are told from the everyday ones", () => {
   for (const title of ["Mueren doce personas en un accidente", "Murió ayer", "Un muerto en la carretera", "Un vecino asesinó a otro"]) {
     assert.ok(isGrave({ title, subtitle: "" }), title);
   }
+  for (const title of ["Un accidente deja doce fallecidos", "Hallan un cadáver", "Un ataque causa 20 heridos"]) assert.ok(isTragedy({ title, subtitle: "" }), title);
+  for (const title of ["Una violación de datos afecta a un banco", "Víctimas de phishing recuperan su dinero", "Secuestro de cuentas"]) {
+    assert.ok(!isGrave({ title, subtitle: "" }), title);
+  }
   assert.ok(!isGrave({ title: "La guerra de precios de las tarjetas", subtitle: "Amortiguado el golpe" }));
 });
 
@@ -113,6 +117,46 @@ test("there are always three candidates, and none of the last three directors", 
   assert.equal(new Set(w.fallen.slice(0, 10).map((f) => f.id)).size, 10);
 });
 
+test("each omen is told once, in order, and grave days only put them off", () => {
+  const w = world();
+  w.reign!.lifespan = 1000;
+  const told: string[] = [];
+  for (let i = 0; i < 200; i++) {
+    publish(w, edition(`o${i}`), i % 3 ? mourning : news, null, NONE, NOW, half);
+    if (w.records[0].omen) told.push(w.records[0].omen);
+    if (w.reign!.age > w.reign!.omens[2] + 30) break;
+  }
+  const { falseAlarm, omens } = CAST.evaristo;
+  assert.deepEqual(told, [falseAlarm, omens.cough, omens.delegates, omens.will]);
+});
+
+test("the list another edition left behind is not counted", () => {
+  const w = world();
+  publish(w, edition("one"), news, { up: ["De otra edición"], down: [] }, NONE, NOW, half);
+  assert.equal(w.records[0].moved, null);
+  publish(w, edition("two"), news, { up: ["Noticia a"], down: ["Noticia b"] }, NONE, NOW, half);
+  assert.equal(w.reign!.tally.moved, 2);
+});
+
+test("the newsroom does not swear anybody in on a day of mourning", () => {
+  const w = world();
+  die(w, edition("death"), null, NONE, NOW, half);
+  age(w, INTERIM_EDITIONS + 2, "morning", mourning);
+  assert.equal(w.reign, null);
+  assert.deepEqual(w.records[0].piece.body, FICUS.sober);
+  age(w, 1);
+  assert.ok(w.reign);
+});
+
+test("an editorial never picks on a death, even when there is nothing else, nor an obituary", () => {
+  const sad = article("s", { title: "Fallece una actriz" });
+  assert.doesNotMatch(reserveWriting("maximo", edition("x"), [sad]).piece.body.join(), /Fallece/);
+  const w = world();
+  die(w, edition("d"), null, { ratings: [], likes: [{ sectionSlug: "cine", articleTitle: sad.title, createdAt: "2026-03-02T00:00:00Z" }] }, NOW, half);
+  assert.equal(w.fallen[0].likes, 1);
+  assert.equal(w.fallen[0].favourite, null);
+});
+
 /** The hooks with a state in memory, through JSON as the database does. */
 function hooks(articles = news, reply: unknown = null) {
   let saved: string | null = null;
@@ -150,7 +194,8 @@ test("the browser never learns when he will die", async () => {
 test("Gemini is asked once per edition, and an invented figure is turned down", async () => {
   const generation = { slot: "morning" as const, log: () => {} };
   const good = { title: "Una columna", body: ["Me gusta."], notes: [{ article: 1, text: "Bien." }, { article: 99, text: "Nada." }] };
-  for (const [reply, fresh] of [[good, true], [{ ...good, body: ["Sube un 99 %."] }, false], [null, false]] as const) {
+  for (const [reply, fresh] of [[good, true], [{ ...good, body: ["Sube un 99 %."] }, false], [{ ...good, body: ["Llega 1 de cada dos."] }, false],
+    [{ ...good, body: ["Esto lo lamentará Fulanito."] }, false], [null, false]] as const) {
     const { ctx, calls, state } = hooks(news, reply);
     await director.read!(ctx);
     await director.afterSave!({ ...ctx, ...generation }, edition("new"), news);
@@ -161,6 +206,21 @@ test("Gemini is asked once per edition, and an invented figure is turned down", 
     await assert.rejects(director.act!({ ...ctx, edition: edition("new") }, { type: "write" }));
     assert.equal(calls(), 1);
   }
+});
+
+test("a new edition ends the rehearsal, and there is none over a tragedy", async () => {
+  const { ctx, state } = hooks();
+  await director.read!(ctx);
+  await director.act!(ctx, { type: "rehearse", step: "death" });
+  await director.afterSave!({ ...ctx, slot: "morning", log: () => {} }, edition("new"), news);
+  assert.equal(state().rehearsal, null);
+  await assert.rejects(director.act!({ ...ctx, articles: mourning }, { type: "rehearse", step: "death" }), /triste/);
+});
+
+test("a date that cannot be drawn is not a state", () => {
+  const state = newState("j", null, [], NOW, half);
+  state.live.reign!.since = "ayer";
+  assert.equal(parseState(state), null);
 });
 
 test("a new state is valid without an edition", () => {

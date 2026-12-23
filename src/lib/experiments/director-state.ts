@@ -19,6 +19,8 @@ const MAX_DELAY = 6;
 
 const Id = z.enum(CHARACTER_IDS);
 const Count = z.number().int().min(0).catch(0);
+/** Anything else would throw when it is drawn, on every load. */
+const When = z.string().refine((text) => !Number.isNaN(Date.parse(text)));
 const NoteSchema = z.object({ articleId: z.string(), text: z.string() });
 const PieceSchema = z.object({ title: z.string(), body: z.array(z.string()) });
 
@@ -26,7 +28,7 @@ const TallySchema = z.object({
   editions: Count,
   articles: Count,
   sources: Count,
-  /** Articles whose place the director changed. */
+  /** Articles whose importance the director changed. */
   moved: Count,
   likes: z.record(z.string(), z.number()).catch({}),
   lastLiked: z.string().nullable().catch(null),
@@ -34,29 +36,29 @@ const TallySchema = z.object({
 
 const ReignSchema = z.object({
   id: Id,
-  since: z.string(),
+  since: When,
   /** Scheduled editions closed so far. */
   age: Count,
   lifespan: z.number(),
   /** Ages at which the omens start: cough, delegates, will. Drawn per reign, so they do not give the day away. */
   omens: z.tuple([z.number(), z.number(), z.number()]),
   falseAlarm: z.number(),
-  likesSeen: z.string(),
+  likesSeen: When,
   tally: TallySchema,
 });
 export type Reign = z.infer<typeof ReignSchema>;
 
 const FallenSchema = z.object({
   id: Id,
-  since: z.string(),
-  until: z.string(),
+  since: When,
+  until: When,
   editions: Count,
   articles: Count,
   sources: Count,
   moved: Count,
   likes: Count,
   ratings: Count,
-  /** The best rated article, or the last liked one when none was rated 4 or more. */
+  /** One of the best rated articles, or a liked one when none was rated 4 or more. Never a grave one. */
   favourite: z.object({ title: z.string(), rated: z.boolean() }).nullable().catch(null),
   topSection: z.string().nullable().catch(null),
 });
@@ -123,11 +125,14 @@ type Readable = Pick<Article, "title" | "subtitle"> & { sectionSlug?: string };
 // No \b, which takes the accented letters for the end of a word.
 const words = (list: string) => new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, "iu");
 const TRAGEDY = words(
-  "atentad\\p{L}*|v[ií]ctimas?|muert[oa]s|mueren|murieron|masacres?|matanzas?|bombarde\\p{L}*|terremotos?|feminicidi\\p{L}*|asesin\\p{L}*|tiroteos?|genocidi\\p{L}*|tragedias?|naufragios?|suicid\\p{L}*|violaci[oó]n|violaciones|secuestr\\p{L}*"
+  "atentad\\p{L}*|v[ií]ctimas?|muert[oa]s|mueren|murieron|fallecid[oa]s|cad[aá]ver\\p{L}*|herid[oa]s|mortal(?:es)?|inundaciones|abusos? sexual\\p{L}*|masacres?|matanzas?|bombarde\\p{L}*|terremotos?|feminicidi\\p{L}*|asesin\\p{L}*|tiroteos?|genocidi\\p{L}*|tragedias?|naufragios?|suicid\\p{L}*|violaci[oó]n|violaciones|secuestr\\p{L}*"
 );
-const DEATH = words("fallec\\p{L}*|muere|muert[oea]|muertes|muri[oó]|esquelas?|luto|funeral\\p{L}*|p[oó]stum\\p{L}*");
+const DEATH = words("fallec\\p{L}*|mata|matan|mat[oó]|mataron|muere|muert[oea]|muertes|muri[oó]|esquelas?|luto|funeral\\p{L}*|p[oó]stum\\p{L}*");
 
-const textOf = (a: Readable) => `${a.title} ${a.subtitle}`;
+/** The same words about something nobody dies of. */
+const HARMLESS = /(?:violaci(?:ón|ones) (?:de|del) (?:datos|seguridad|privacidad|patentes?|contrato|normas?|reglamento|derechos de autor)|v[ií]ctimas? de (?:phishing|estafas?|fraudes?|ransomware)|bombardeo de (?:anuncios|notificaciones|ofertas)|secuestros? de (?:cuentas?|sesi[oó]n|sesiones|datos)|mortal kombat)(?!\p{L})/giu;
+
+const textOf = (a: Readable) => `${a.title} ${a.subtitle}`.replace(HARMLESS, "");
 /** People are kidnapped in games every day. There the words do not silence a whole edition. */
 const isPlay = (a: Readable) => /videojuegos|youtube|repo/.test(a.sectionSlug ?? "");
 export const isTragedy = (a: Readable) => !isPlay(a) && TRAGEDY.test(textOf(a));
@@ -161,7 +166,7 @@ function factsOf(id: CharacterId, articles: Article[]): Facts {
   for (const a of articles) sections.set(a.sectionName, (sections.get(a.sectionName) ?? 0) + 1);
   const [topSection, topCount] = [...sections].sort((a, b) => b[1] - a[1])[0];
   const light = articles.filter((a) => !isTouchy(a));
-  const hook = light.find((a) => likes(CAST[id], a)) ?? light[0] ?? articles[0];
+  const hook = light.find((a) => likes(CAST[id], a)) ?? light[0];
   return {
     articles: articles.length,
     sections: sections.size,
@@ -193,7 +198,8 @@ function reserveNotes(id: CharacterId, articles: Article[], seed: string) {
 
 export function reserveWriting(id: CharacterId, edition: Edition, articles: Article[]): { piece: Piece; notes: Array<z.infer<typeof NoteSchema>> } {
   const seed = `${id}${edition.id}`;
-  if (articles.some(isTragedy)) return { piece: pick(SOBER, seed), notes: [] };
+  // With nothing else to talk about, the editorial would pick on the grave one
+  if (articles.some(isTragedy) || (articles.length && articles.every(isTouchy))) return { piece: pick(SOBER, seed), notes: [] };
   const piece = articles.length ? pick(CAST[id].editorials, seed)(factsOf(id, articles)) : CAST[id].speech;
   return {
     piece: articles.some(isGrave) ? { ...piece, body: [...piece.body, RESPECT] } : piece,
@@ -249,7 +255,7 @@ function countLikes(reign: Reign, likes: Reactions["likes"]) {
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   for (const l of fresh) {
     reign.tally.likes[l.sectionSlug] = (reign.tally.likes[l.sectionSlug] ?? 0) + 1;
-    reign.tally.lastLiked = l.articleTitle;
+    if (!isGrave({ title: l.articleTitle, subtitle: "" })) reign.tally.lastLiked = l.articleTitle;
     reign.likesSeen = l.createdAt;
   }
 }
@@ -260,15 +266,12 @@ function putRecord(world: World, record: EditionRecord) {
 
 const blank = { fresh: false, asked: false, omen: null, moved: null, arrival: null, death: null };
 
-function omenFor(reign: Reign, seed: string): string | null {
-  const c = CAST[reign.id];
-  if (reign.age === reign.falseAlarm) return c.falseAlarm;
-  const [cough, delegates, will] = reign.omens;
-  if (reign.age >= will) return pick(c.omens.will, seed);
-  if (reign.age >= delegates) return pick(c.omens.delegates, seed);
-  // Not every day, or the coughs would work as a countdown
-  if (reign.age >= cough && hash(seed) % 3 !== 0) return pick(c.omens.cough, seed);
-  return null;
+/** Each one is told once, on the first day that is fit for it. */
+function omenFor({ id, age, falseAlarm, omens }: Reign, records: EditionRecord[]): string | null {
+  const c = CAST[id];
+  const [cough, delegates, will] = omens;
+  const text = age >= will ? c.omens.will : age >= delegates ? c.omens.delegates : age >= cough ? c.omens.cough : age >= falseAlarm ? c.falseAlarm : null;
+  return records.some((r) => r.omen === text) ? null : text;
 }
 
 /** Those who never ruled first. When they run out, the family of the earliest ones, never of the last three. */
@@ -293,7 +296,7 @@ export function die(world: World, edition: Edition, moved: EditionRecord["moved"
   const votes = new Map(Object.entries(tally.likes));
   for (const r of ratings) votes.set(r.sectionSlug, (votes.get(r.sectionSlug) ?? 0) + 1);
   const topSlug = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const best = ratings.filter((r) => r.likedScore >= 4).sort((a, b) => b.likedScore + b.interestScore - a.likedScore - a.interestScore)[0];
+  const best = ratings.filter((r) => r.likedScore >= 4 && !isGrave({ title: r.articleTitle, subtitle: "" })).sort((a, b) => b.likedScore + b.interestScore - a.likedScore - a.interestScore)[0];
 
   world.fallen.push({
     id: reign.id,
@@ -343,26 +346,36 @@ export function elect(
   });
 }
 
+const plantWords = (interim: number, articles: Article[]) =>
+  articles.some(isGrave) ? FICUS.sober : FICUS.statements[Math.max(interim - 1, 0) % FICUS.statements.length];
+
+function plantRecord(world: World, edition: Edition, articles: Article[]) {
+  const body = plantWords(world.vacancy!.interim, articles);
+  putRecord(world, { ...blank, editionId: edition.id, by: "ficus", piece: { title: "Sin declaraciones", body }, notes: [] });
+}
+
 /** Moves the world one published edition forward, with texts from the drawer. Says who should write, if anybody. */
 export function publish(
-  world: World, edition: Edition, articles: Article[], moved: EditionRecord["moved"], reactions: Reactions, now: Date, rng: Rng
+  world: World, edition: Edition, articles: Article[], drafted: EditionRecord["moved"], reactions: Reactions, now: Date, rng: Rng
 ): CharacterId | null {
   if (world.records.some((r) => r.editionId === edition.id)) return null;
   const scheduled = edition.slot !== "manual";
 
   if (world.vacancy) {
     if (scheduled) world.vacancy.interim++;
-    if (world.vacancy.interim >= INTERIM_EDITIONS) {
+    // A new director does not take office on a day of mourning
+    if (world.vacancy.interim >= INTERIM_EDITIONS && !articles.some(isTragedy)) {
       elect(world, pick(world.vacancy.candidates, edition.id), "newsroom", edition, articles, now, rng);
       return null;
     }
-    const solemn = articles.some(isGrave);
-    const text = FICUS.statements[Math.max(world.vacancy.interim - 1, 0) % FICUS.statements.length];
-    putRecord(world, { ...blank, editionId: edition.id, by: "ficus", piece: { title: "Sin declaraciones", body: solemn ? FICUS.sober : text }, notes: [] });
+    plantRecord(world, edition, articles);
     return null;
   }
 
   const reign = world.reign!;
+  // Another edition, failed or made at the same time, may have left its own list
+  const titles = new Set(articles.map((a) => a.title));
+  const moved = drafted && [...drafted.up, ...drafted.down].every((title) => titles.has(title)) ? drafted : null;
   countLikes(reign, reactions.likes);
   countEdition(reign, articles, moved);
   if (scheduled) reign.age++;
@@ -382,7 +395,7 @@ export function publish(
     piece,
     notes,
     moved,
-    omen: scheduled && !articles.some(isGrave) ? omenFor(reign, edition.id) : null,
+    omen: scheduled && !articles.some(isGrave) ? omenFor(reign, world.records) : null,
     asked: solemn,
   });
   return solemn ? null : reign.id;
@@ -410,16 +423,15 @@ export function rehearseOmen(world: World, edition: Edition, articles: Article[]
   const record = recordFor(world, edition, articles);
   if (!record || record.by === "ficus") return;
   const { omens, falseAlarm } = CAST[record.by];
-  const all = [falseAlarm, ...omens.cough, ...omens.delegates, ...omens.will];
+  const all = [falseAlarm, omens.cough, omens.delegates, omens.will];
   const next = all[(all.indexOf(record.omen ?? "") + 1) % all.length];
   putRecord(world, { ...record, omen: next });
 }
 
-export function rehearseInterim(world: World, edition: Edition) {
+export function rehearseInterim(world: World, edition: Edition, articles: Article[]) {
   if (!world.vacancy) return;
   world.vacancy.interim++;
-  const body = FICUS.statements[(world.vacancy.interim - 1) % FICUS.statements.length];
-  putRecord(world, { ...blank, editionId: edition.id, by: "ficus", piece: { title: "Sin declaraciones", body }, notes: [] });
+  plantRecord(world, edition, articles);
 }
 
 // ---------- What the browser draws ----------
@@ -447,17 +459,17 @@ export type Persona = ReturnType<typeof persona>;
 /** The figures are the ones counted during the reign. The rest is fiction, and the page says so. */
 function obituary(f: Fallen): string[] {
   const c = CAST[f.id];
-  const closed = !f.editions ? "Se fue sin haber cerrado una sola edición, que es una forma como otra de no equivocarse." : `Cerró ${n(f.editions, "edición", "ediciones")} con ${n(f.articles, "noticia", "noticias")} y ${n(f.sources, "fuente enlazada", "fuentes enlazadas")}.`;
+  const closed = !f.editions ? "Se fue sin haber cerrado una sola edición, que es una forma como otra de no equivocarse." : `Firmó ${n(f.editions, "edición", "ediciones")} con ${n(f.articles, "noticia", "noticias")} y ${n(f.sources, "fuente enlazada", "fuentes enlazadas")}.`;
   const line = f.moved
-    ? ` Cambió de sitio ${n(f.moved, "noticia", "noticias")}, y de todas se acordaba.`
-    : " No llegó a cambiar de sitio ninguna noticia. Decía que ya habría tiempo.";
+    ? ` Cambió el peso de ${n(f.moved, "noticia", "noticias")}, y de todas se acordaba.`
+    : " No llegó a cambiar el peso de ninguna noticia. Decía que ya habría tiempo.";
   const favourite = !f.favourite ? "" : f.favourite.rated
-    ? ` La que mejor puntuó fue «${f.favourite.title}». La tenía recortada.`
-    : ` El último «me gusta» fue para «${f.favourite.title}». La tenía recortada.`;
+    ? ` Entre las que mejor puntuaste está «${f.favourite.title}». La tenía recortada.`
+    : ` Le diste un «me gusta» a «${f.favourite.title}». La tenía recortada.`;
   const votes = f.likes + f.ratings;
   const you = votes
-    ? `Usted reaccionó ${n(votes, "vez", "veces")} durante su mandato${f.topSection ? `, sobre todo por ${f.topSection}` : ""}. ${c.feminine ? "Ella" : "Él"} lo miraba cada mañana antes que el correo.${favourite}`
-    : `Usted no votó ninguna noticia durante su mandato. ${c.feminine ? "Ella" : "Él"} nunca lo mencionó. Nunca lo mencionó varias veces al día.`;
+    ? `Reaccionaste ${n(votes, "vez", "veces")} durante su mandato${f.topSection ? `, sobre todo por ${f.topSection}` : ""}. ${c.feminine ? "Ella" : "Él"} lo miraba cada mañana antes que el correo.${favourite}`
+    : `No votaste ninguna noticia durante su mandato. ${c.feminine ? "Ella" : "Él"} nunca lo mencionó. Nunca lo mencionó varias veces al día.`;
   return [c.death, closed + line, you, c.farewell];
 }
 
@@ -513,7 +525,7 @@ function scene(world: World, edition: Edition, articles: Article[], rehearsal: b
     return {
       kind: "interim" as const,
       name: FICUS.name,
-      body: record?.piece.body ?? FICUS.statements[0],
+      body: record?.piece.body ?? plantWords(0, articles),
       deceased: { name: fallenView(world, last).name, post: fallenView(world, last).post },
       election: vacancy ? election(world, articles) : null,
     };

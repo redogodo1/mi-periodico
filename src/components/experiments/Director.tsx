@@ -51,7 +51,7 @@ function Rehearsal({ act }: { act: Act }) {
   const { busy, error, run } = useAction(act);
   return (
     <div className={css.rehearsal}>
-      <p><strong>Ensayo general.</strong> Nada de esto ha pasado: el director de verdad está bien y no sabe nada.</p>
+      <p><strong>Ensayo general.</strong> Nada de esto ha pasado. Al deshacerlo, cada cual vuelve a su silla.</p>
       <button type="button" disabled={busy} onClick={() => run({ type: "undo" })}>Deshacer el ensayo</button>
       <Problem text={error} />
     </div>
@@ -68,18 +68,18 @@ function EditorialLine({ scene, open }: { scene: Of<"editorial">; open: Open }) 
   return (
     <dl className={css.lineage}>
       <div>
-        <dt>Sube un puesto</dt>
+        <dt>Da más peso a</dt>
         <dd>{listed(director.up)}</dd>
       </div>
       <div>
-        <dt>Baja un puesto</dt>
+        <dt>Da menos peso a</dt>
         <dd>{listed(director.down)}</dd>
       </div>
       <div>
-        <dt>{moved ? "En esta portada" : "Si hubiera cerrado esta portada"}</dt>
+        <dt>{moved ? "En esta portada" : "Si hubiera ordenado esta portada"}</dt>
         <dd>
           {moved
-            ? `Ha subido ${count(moved.up)} y ha bajado ${count(moved.down)}.${moved.up[0] ? ` Entre las que suben, «${moved.up[0]}».` : ""}`
+            ? `Ha dado más peso a ${count(moved.up)} y menos a ${count(moved.down)}.${moved.up[0] ? ` Entre las que ganan, «${moved.up[0]}».` : ""}`
             : opening && (opening.same ? "Abriría con la misma noticia." : <>Abriría con <OpenArticle id={opening.articleId} open={open}>«{opening.title}»</OpenArticle>.</>)}
         </dd>
       </div>
@@ -90,6 +90,13 @@ function EditorialLine({ scene, open }: { scene: Of<"editorial">; open: Open }) 
     </dl>
   );
 }
+
+/** Only drawn on narrow screens, where the news would end up too far down. */
+const Unfold = ({ unfolded, setUnfolded }: { unfolded: boolean; setUnfolded(value: boolean): void }) => (
+  <button type="button" className={css.unfold} aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
+    {unfolded ? "Recoger" : "Seguir leyendo"}
+  </button>
+);
 
 function Editorial({ scene, act, open, headingRef }: { scene: Of<"editorial">; act: Act; open: Open; headingRef: React.Ref<HTMLHeadingElement> }) {
   const { director, piece, notes, arrival, omen } = scene;
@@ -132,19 +139,19 @@ function Editorial({ scene, act, open, headingRef }: { scene: Of<"editorial">; a
           <div className={`font-editorial ${css.prose} ${unfolded ? css.unfolded : ""}`}>
             {piece.body.map((paragraph, i) => <p key={i}>{paragraph}</p>)}
           </div>
-          {!unfolded && (piece.body.length > 1 || notes.length > 1) && (
-            <button type="button" className={css.unfold} onClick={() => setUnfolded(true)}>Seguir leyendo</button>
-          )}
-          <Signature name={director.name} />
-          {scene.canAsk && (
-            <div className={css.drawer}>
-              <p>Este editorial es del cajón, para los días sin inspiración.</p>
-              <button type="button" disabled={busy} onClick={() => run({ type: "write" })}>
-                {busy ? "Está escribiendo. No le hables…" : "Pídele uno sobre esta edición"}
-              </button>
-            </div>
-          )}
-          <Problem text={error} />
+          <Unfold unfolded={unfolded} setUnfolded={setUnfolded} />
+          <div className={unfolded ? undefined : css.folded}>
+            <Signature name={director.name} />
+            {scene.canAsk && (
+              <div className={css.drawer}>
+                <p>Este editorial es del cajón, para los días sin inspiración.</p>
+                <button type="button" disabled={busy} onClick={() => run({ type: "write" })}>
+                  {busy ? "Está escribiendo. No le hables…" : "Pídele uno sobre esta edición"}
+                </button>
+              </div>
+            )}
+            <Problem text={error} />
+          </div>
         </div>
 
         <aside className={`${hand.className} ${css.margin} ${unfolded ? css.unfolded : ""}`} aria-label={`Notas al margen de ${director.name}`}>
@@ -219,55 +226,64 @@ function Ballot({ election, act, open, onElected }: { election: Election; act: A
       <h3 className="font-editorial">El sillón está vacío. Todavía templado.</h3>
       <p className={css.electionLead}>
         Tres candidatos y un solo elector: tú. Quien gane ordenará las próximas portadas.
-        Si no votas, manda el ficus de la entrada y dentro de {election.remaining === 1 ? "una edición programada" : `${election.remaining} ediciones programadas`} elige la redacción.
+        Si no votas, manda el ficus de la entrada, y dentro de {election.remaining === 1 ? "una edición programada" : `${election.remaining} ediciones programadas`} elige la redacción.
       </p>
-      <fieldset className={css.posters} disabled={busy || dropping}>
-        <legend className="sr-only">Candidatos a dirigir el periódico</legend>
-        {election.candidates.map((c) => (
-          <div key={c.id} className={css.poster} style={{ "--wall": WALL[c.id] } as CSSProperties}>
-            <label>
-              <input type="radio" name="director-candidate" value={c.id} checked={choice === c.id} onChange={() => setChoice(c.id)} />
-              <span className={css.posterFace}><DirectorPortrait id={c.id} alt="" /></span>
-              <span className={css.posterText}>
-                <span className={`font-editorial ${css.slogan}`}>{c.slogan}</span>
-                <b>{c.name}</b>
-                <small>{c.past}</small>
-              </span>
-              <span className={css.box} aria-hidden="true"><svg viewBox="0 0 40 40"><path pathLength={1} d="M7 8 L33 33" /><path pathLength={1} d="M33 6 L8 34" /></svg></span>
-            </label>
-            <ul>
-              {c.promises.map((promise) => <li key={promise}>{promise}.</li>)}
-              <li>Subirá {listed(c.up)}. Bajará {listed(c.down)}.</li>
-            </ul>
-            {c.opening && (
-              <p className={css.effect}>
-                {c.opening.same
-                  ? `Hoy abriría con la misma noticia y cambiaría de sitio ${c.opening.moves}.`
-                  : <>Hoy abriría con <OpenArticle id={c.opening.articleId} open={open}>«{c.opening.title}»</OpenArticle></>}
-              </p>
-            )}
-          </div>
-        ))}
-      </fieldset>
-      <div className={css.urn}>
-        <svg viewBox="0 0 140 130" aria-hidden="true">
-          <g className={dropping ? css.falling : css.waiting} data-ready={chosen ? "" : undefined}>
-            <rect x="46" y="2" width="48" height="34" rx="2" /><path d="M54 14 h32 M54 22 h22" />
-          </g>
-          <path className={css.urnBox} d="M12 46 H128 V122 H12 Z" /><path className={css.urnLid} d="M6 38 H134 V50 H6 Z" /><path className={css.urnSlot} d="M40 43 H100" />
-          <text x="70" y="93" textAnchor="middle">URNA</text>
-        </svg>
-        <button type="button" className={css.primary} disabled={!chosen || busy || dropping} onClick={vote}>
-          {dropping ? "Recontando un voto…" : chosen ? `Votar a ${chosen.name}` : "Elige una papeleta"}
-        </button>
-      </div>
-      <Problem text={error} />
+      <details className={css.booth}>
+        <summary>
+          <span className={css.faces} aria-hidden="true">
+            {election.candidates.map((c) => <span key={c.id} style={{ background: WALL[c.id] }}><DirectorPortrait id={c.id} alt="" /></span>)}
+          </span>
+          <span>Ver candidatos y votar</span>
+        </summary>
+        <fieldset className={css.posters} disabled={busy || dropping}>
+          <legend className="sr-only">Candidatos a dirigir el periódico</legend>
+          {election.candidates.map((c) => (
+            <div key={c.id} className={css.poster} style={{ "--wall": WALL[c.id] } as CSSProperties}>
+              <label>
+                <input type="radio" name="director-candidate" value={c.id} checked={choice === c.id} onChange={() => setChoice(c.id)} />
+                <span className={css.posterFace}><DirectorPortrait id={c.id} alt="" /></span>
+                <span className={css.posterText}>
+                  <span className={`font-editorial ${css.slogan}`}>{c.slogan}</span>
+                  <b>{c.name}</b>
+                  <small>{c.past}</small>
+                </span>
+                <span className={css.box} aria-hidden="true"><svg viewBox="0 0 40 40"><path pathLength={1} d="M7 8 L33 33" /><path pathLength={1} d="M33 6 L8 34" /></svg></span>
+              </label>
+              <ul>
+                {c.promises.map((promise) => <li key={promise}>{promise}.</li>)}
+                <li>Subirá {listed(c.up)}. Bajará {listed(c.down)}.</li>
+              </ul>
+              {c.opening && (
+                <p className={css.effect}>
+                  {c.opening.same
+                    ? `Hoy abriría con la misma noticia y cambiaría el peso de ${c.opening.moves}.`
+                    : <>Hoy abriría con <OpenArticle id={c.opening.articleId} open={open}>«{c.opening.title}»</OpenArticle></>}
+                </p>
+              )}
+            </div>
+          ))}
+        </fieldset>
+        <div className={css.urn}>
+          <svg viewBox="0 0 140 130" aria-hidden="true">
+            <g className={dropping ? css.falling : css.waiting} data-ready={chosen ? "" : undefined}>
+              <rect x="46" y="2" width="48" height="34" rx="2" /><path d="M54 14 h32 M54 22 h22" />
+            </g>
+            <path className={css.urnBox} d="M12 46 H128 V122 H12 Z" /><path className={css.urnLid} d="M6 38 H134 V50 H6 Z" /><path className={css.urnSlot} d="M40 43 H100" />
+            <text x="70" y="93" textAnchor="middle">URNA</text>
+          </svg>
+          <button type="button" className={css.primary} disabled={!chosen || busy || dropping} onClick={vote}>
+            {dropping ? "Recontando un voto…" : chosen ? `Votar a ${chosen.name}` : "Elige una papeleta"}
+          </button>
+        </div>
+        <Problem text={error} />
+      </details>
     </div>
   );
 }
 
 function Death({ scene, act, open, onElected }: { scene: Of<"death">; act: Act; open: Open; onElected(): void }) {
   const { deceased } = scene;
+  const [unfolded, setUnfolded] = useState(false);
   return (
     <section className={css.mourning} aria-labelledby="director-title">
       <div className={css.obituary}>
@@ -279,11 +295,12 @@ function Death({ scene, act, open, onElected }: { scene: Of<"death">; act: Act; 
           <p className={css.kicker}>Edición de luto · Personaje inventado, cifras reales</p>
           <h2 id="director-title" className="font-editorial">Ha muerto {theDirector(deceased.post)}</h2>
           <p className={`font-editorial ${css.deceased}`}>{deceased.name}<small>{deceased.dates}</small></p>
-          <div className={`font-editorial ${css.eulogy}`}>
+          <div className={`font-editorial ${css.eulogy} ${unfolded ? css.unfolded : ""}`}>
             {deceased.obituary.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
           </div>
+          <Unfold unfolded={unfolded} setUnfolded={setUnfolded} />
           <dl className={css.figures}>
-            <div><dd>{deceased.editions}</dd><dt>{deceased.editions === 1 ? "edición cerrada" : "ediciones cerradas"}</dt></div>
+            <div><dd>{deceased.editions}</dd><dt>{deceased.editions === 1 ? "edición firmada" : "ediciones firmadas"}</dt></div>
             <div><dd>{deceased.articles}</dd><dt>{deceased.articles === 1 ? "noticia publicada" : "noticias publicadas"}</dt></div>
             <div><dd>{deceased.votes}</dd><dt>{deceased.votes === 1 ? "reacción tuya" : "reacciones tuyas"}</dt></div>
           </dl>

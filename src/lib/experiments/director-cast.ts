@@ -55,7 +55,7 @@ export interface Character {
   speech: Piece;
   editorials: Array<(f: Facts) => Piece>;
   notes: Array<{ on?: Trait; text: string }>;
-  omens: { cough: string[]; delegates: string[]; will: string[] };
+  omens: { cough: string; delegates: string; will: string };
   falseAlarm: string;
   death: string;
   farewell: string;
@@ -135,9 +135,9 @@ export const CAST: Record<CharacterId, Character> = {
       { text: "Correcto. No lo digo nunca, así que recórtenlo." },
     ],
     omens: {
-      cough: ["Ha tosido durante todo el cierre. Dice que es el polvo de los adverbios."],
-      delegates: ["Ha dejado que otro tachara. Se ha quedado mirando el lápiz rojo como quien mira un tren."],
-      will: ["Ha pedido papel del bueno y ha escrito «última voluntad». Luego ha tachado «última»."],
+      cough: "Ha tosido durante todo el cierre. Dice que es el polvo de los adverbios.",
+      delegates: "Ha dejado que otro tachara. Se ha quedado mirando el lápiz rojo como quien mira un tren.",
+      will: "Ha pedido papel del bueno y ha escrito «última voluntad». Luego ha tachado «última».",
     },
     falseAlarm: "Se ha desplomado sobre la mesa a las once. Falsa alarma: estaba leyendo muy de cerca.",
     death: "Se quedó dormido sobre unas pruebas de imprenta, con el lápiz en la mano, y ya no despertó. La última marca del papel es una coma perfecta.",
@@ -209,9 +209,9 @@ export const CAST: Record<CharacterId, Character> = {
       { text: "Pongo una ficha. De las azules." },
     ],
     omens: {
-      cough: ["Ha tosido siete veces. Lo sabemos porque las ha contado ella en voz alta."],
-      delegates: ["Ha dejado que la caja la cuente otro. No ha comprobado el resultado. Nadie sabe qué decir."],
-      will: ["Ha separado sus fichas en montoncitos y a cada montón le ha puesto un nombre."],
+      cough: "Ha tosido siete veces. Lo sabemos porque las ha contado ella en voz alta.",
+      delegates: "Ha dejado que la caja la cuente otro. No ha comprobado el resultado. Nadie sabe qué decir.",
+      will: "Ha separado sus fichas en montoncitos y a cada montón le ha puesto un nombre.",
     },
     falseAlarm: "Se ha quedado inmóvil cuarenta minutos. Resulta que estaba contando.",
     death: "Se fue a mitad de un recuento, en el número nueve mil trescientos once. Nadie se ha atrevido a seguir.",
@@ -283,9 +283,9 @@ export const CAST: Record<CharacterId, Character> = {
       { text: "Esta la dejaría encendida toda la noche." },
     ],
     omens: {
-      cough: ["Ha tosido en la azotea. Las palomas se han ido y han vuelto a mirarlo."],
-      delegates: ["Ha dejado las llaves de la azotea en la mesa común y ha dicho: «Por si alguien quiere vigilar»."],
-      will: ["Ha estado escribiendo con la luz encendida. Con la luz encendida. Estamos preocupados."],
+      cough: "Ha tosido en la azotea. Las palomas se han ido y han vuelto a mirarlo.",
+      delegates: "Ha dejado las llaves de la azotea en la mesa común y ha dicho: «Por si alguien quiere vigilar».",
+      will: "Ha estado escribiendo con la luz encendida. Con la luz encendida. Estamos preocupados.",
     },
     falseAlarm: "Lo han encontrado tumbado en el suelo con los ojos abiertos. Estaba comprobando una mancha del techo. «Parece Orión», ha dicho.",
     death: "Salió a la azotea a comprobar que las farolas seguían ahí y se sentó un momento. Lo encontramos al alba, con la cara vuelta hacia arriba y el termo todavía templado.",
@@ -349,7 +349,7 @@ export const CAST: Record<CharacterId, Character> = {
     ],
     notes: [
       { on: "repo", text: "Obra de misericordia: arreglar lo que otros usarán gratis. Amén." },
-      { on: "money", text: "Es más fácil que pase un camello por el ojo de una aguja que yo entienda este gráfico." },
+      { on: "money", text: "Es más fácil que pase un camello por el ojo de una aguja que yo entienda la bolsa." },
       { on: "machines", text: "He rezado por la batería. Nunca está de más." },
       { on: "rumor", text: "No levantarás falso testimonio. Lo dejo aquí, sin mirar a nadie." },
       { on: "sport", text: "Sudar es una forma de rezar. Más ruidosa." },
@@ -357,9 +357,9 @@ export const CAST: Record<CharacterId, Character> = {
       { text: "Esto lo leo yo en el refectorio y se callan todas." },
     ],
     omens: {
-      cough: ["Hoy la moto ha arrancado a la primera y ella a la tercera."],
-      delegates: ["Ha dejado conducir a otro. Ha ido de paquete, abrazada, sin decir ni una palabra."],
-      will: ["Ha hecho confesión general. Ha durado cuatro horas y se oían risas."],
+      cough: "Hoy la moto ha arrancado a la primera y ella a la tercera.",
+      delegates: "Ha dejado conducir a otro. Ha ido de paquete, abrazada, sin decir ni una palabra.",
+      will: "Ha hecho confesión general. Ha durado cuatro horas y se oían risas.",
     },
     falseAlarm: "Llevaba media hora arrodillada sin moverse. Se le había caído una arandela.",
     death: "Se puso el casco, dijo que iba a probar una curva y la tomó como había vivido: sin frenar y silbando. La moto apareció bien aparcada, con el intermitente puesto.",
@@ -431,9 +431,9 @@ export const CAST: Record<CharacterId, Character> = {
       { text: "Huele bien desde la puerta." },
     ],
     omens: {
-      cough: ["Ha tosido encima del sofrito y ha tirado el sofrito entero. Con lo que él es."],
-      delegates: ["Le ha dado el cucharón a un becario. «Remueve tú», ha dicho, y se ha sentado."],
-      will: ["Ha empezado a escribir las recetas con las cantidades de verdad."],
+      cough: "Ha tosido encima del sofrito y ha tirado el sofrito entero. Con lo que él es.",
+      delegates: "Le ha dado el cucharón a un becario. «Remueve tú», ha dicho, y se ha sentado.",
+      will: "Ha empezado a escribir las recetas con las cantidades de verdad.",
     },
     falseAlarm: "Ha gritado «¡me muero!» a las dos y cuarto. Era por un bizcocho.",
     death: "Se sentó a esperar que rompiera a hervir. Cuando llegamos, el caldo estaba en su punto y él también se había apagado, a fuego lento, sin salpicar.",
@@ -462,7 +462,7 @@ export const CAST: Record<CharacterId, Character> = {
       title: "¡Piiii!",
       body: [
         "Eso era el comienzo. Desde este momento hay reglamento, tiene una sola página y lo llevo en el calcetín. Los titulares que se tiren al suelo sin que nadie los toque se levantarán solos, porque no pienso pitar nada.",
-        "El deporte subirá un puesto, que siempre lo sientan al fondo como si hiciera ruido. Los rumores y las preguntas, al banquillo: que calienten.",
+        "El deporte subirá, que siempre lo sientan al fondo como si hiciera ruido. Los rumores y las preguntas, al banquillo: que calienten.",
       ],
     },
     editorials: [
@@ -505,9 +505,9 @@ export const CAST: Record<CharacterId, Character> = {
       { text: "Revisada en pantalla. Vale." },
     ],
     omens: {
-      cough: ["Ha pitado y no ha sonado. Ha mirado el silbato mucho rato."],
-      delegates: ["Ha dejado que un linier dirigiera el cierre. Ella lo ha visto desde la grada, con bufanda."],
-      will: ["Ha pedido que alguien le guarde las tarjetas. «La roja también», ha dicho."],
+      cough: "Ha pitado y no ha sonado. Ha mirado el silbato mucho rato.",
+      delegates: "Ha dejado que un linier dirigiera el cierre. Ella lo ha visto desde la grada, con bufanda.",
+      will: "Ha pedido que alguien le guarde las tarjetas. «La roja también», ha dicho.",
     },
     falseAlarm: "Se ha tirado al suelo en mitad del pasillo. Estaba enseñando a un becario lo que no hay que hacer.",
     death: "Miró el reloj, vio que se había cumplido el tiempo y no quiso añadir ni un minuto. Siempre dijo que alargar los partidos era de cobardes.",
@@ -579,9 +579,9 @@ export const CAST: Record<CharacterId, Character> = {
       { text: "La volvería a leer. Ya la he vuelto a leer." },
     ],
     omens: {
-      cough: ["Ha tosido una vez. Es lo más largo que ha dicho esta semana."],
-      delegates: ["Ha enseñado a otra persona a encender la lámpara. Dos veces, para que quedara."],
-      will: ["Ha doblado el jersey y lo ha dejado en la silla. Encima hay un sobre."],
+      cough: "Ha tosido una vez. Es lo más largo que ha dicho esta semana.",
+      delegates: "Ha enseñado a otra persona a encender la lámpara. Dos veces, para que quedara.",
+      will: "Ha doblado el jersey y lo ha dejado en la silla. Encima hay un sobre.",
     },
     falseAlarm: "No se ha oído nada en su despacho desde el martes. Todo en orden: es así.",
     death: "La lámpara dejó de encenderse a los doce segundos. A los veinticuatro supimos que no era la bombilla.",
@@ -653,9 +653,9 @@ export const CAST: Record<CharacterId, Character> = {
       { text: "Un número sólido. Lo pondría antes del descanso." },
     ],
     omens: {
-      cough: ["Ha tosido y le ha salido un pañuelo. Y otro. Y otro. No era un truco, o eso ha dicho luego."],
-      delegates: ["Ha dejado que la paloma decida el orden de una reunión. Ha sido la mejor del año, y no ha sonreído."],
-      will: ["Ha firmado papeles toda la tarde. Tinta normal. Lo hemos comprobado."],
+      cough: "Ha tosido y le ha salido un pañuelo. Y otro. Y otro. No era un truco, o eso ha dicho luego.",
+      delegates: "Ha dejado que la paloma decida el orden de una reunión. Ha sido la mejor del año, y no ha sonreído.",
+      will: "Ha firmado papeles toda la tarde. Tinta normal. Lo hemos comprobado.",
     },
     falseAlarm: "Ha desaparecido del despacho. Estaba detrás de la cortina. «¿Me habéis echado de menos?», ha preguntado, demasiado serio.",
     death: "Pidió silencio, bajó las luces, se metió en su propio armario y dio dos golpecitos. Abrimos. No había trampa. No había nadie. Todavía aplaudimos un rato, por si volvía.",
@@ -727,9 +727,9 @@ export const CAST: Record<CharacterId, Character> = {
       { text: "Hace un ruidito al final, pero es de fábrica." },
     ],
     omens: {
-      cough: ["Hace un ruido al subir la escalera. Se ha puesto la mano en el pecho y ha dicho: «Será un rodamiento»."],
-      delegates: ["Ha dejado una lámpara a medio arreglar. Ha dicho que la acabe quien venga."],
-      will: ["Ha etiquetado todos los botes de tornillos. Llevan nombres de personas."],
+      cough: "Hace un ruido al subir la escalera. Se ha puesto la mano en el pecho y ha dicho: «Será un rodamiento».",
+      delegates: "Ha dejado una lámpara a medio arreglar. Ha dicho que la acabe quien venga.",
+      will: "Ha etiquetado todos los botes de tornillos. Llevan nombres de personas.",
     },
     falseAlarm: "No respondía. Tenía la cabeza metida dentro del radiador, por el lado de aprender.",
     death: "Se paró en mitad de una reparación, con una suavidad que ya quisieran muchas máquinas. Abrimos el informe por si tenía arreglo. No le sobraba ninguna pieza: era la primera vez.",
@@ -801,9 +801,9 @@ export const CAST: Record<CharacterId, Character> = {
       { text: "Sí. (Dicho con un pulgar, sin levantar la cabeza.)" },
     ],
     omens: {
-      cough: ["Hoy no ha dormido la siesta. Ha dicho que ya dormirá."],
-      delegates: ["Ha regalado una almohada. La de la portada, además."],
-      will: ["Se ha levantado temprano y ha ordenado el escritorio. Nadie lo había visto nunca de pie a esa hora."],
+      cough: "Hoy no ha dormido la siesta. Ha dicho que ya dormirá.",
+      delegates: "Ha regalado una almohada. La de la portada, además.",
+      will: "Se ha levantado temprano y ha ordenado el escritorio. Nadie lo había visto nunca de pie a esa hora.",
     },
     falseAlarm: "No despertaba. Hemos llamado al médico. El médico ha dicho que chist.",
     death: "Se echó un momento a las cuatro. A las seis nadie quiso molestarlo. A las ocho entendimos que esta vez iba en serio, y aun así bajamos la voz.",
@@ -838,5 +838,5 @@ export const SOBER: Piece[] = [
   { title: "Con respeto", body: ["Entre las noticias de hoy hay dolor de verdad, de personas de verdad. No vamos a ponerle palabras nuestras encima.", "Las manías, los lápices y las bromas pueden esperar."] },
 ];
 
-/** Closes a normal editorial when somebody's death is among the news. */
-export const RESPECT = "En esta edición hay también una noticia triste. Sobre esa, esta columna no opina.";
+/** Closes a normal editorial when somebody's death seems to be among the news. A word search cannot swear it is. */
+export const RESPECT = "Si entre estas noticias encuentran alguna triste, sobre esa esta columna no opina.";

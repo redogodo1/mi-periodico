@@ -311,7 +311,7 @@
 }
 .kicker { font-size: 0.8125rem; color: var(--text-muted); }
 .mourning h2 {
-  margin-top: 0.35rem;
+  margin-top: 0.7rem;
   font-size: clamp(2.6rem, 10.5cqi, 6.2rem);
   font-weight: 800;
   line-height: 0.9;
@@ -427,6 +427,24 @@
   text-wrap: balance;
 }
 .electionLead { max-width: 65ch; margin-top: 0.5rem; line-height: 1.55; color: var(--text-secondary); }
+.booth { margin-top: 1rem; }
+.booth summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  width: fit-content;
+  padding: 0.5rem 1rem 0.5rem 0.5rem;
+  font-weight: 800;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  cursor: pointer;
+}
+.booth summary::after { content: "+"; font-size: 1.4rem; line-height: 1; }
+.booth[open] summary::after { content: "−"; }
+.faces { display: flex; gap: 4px; }
+.faces > span { width: 60px; border: 2px solid var(--ink); }
 .posters { display: grid; gap: 1rem; margin-top: 1.2rem; }
 .poster {
   position: relative;
@@ -587,7 +605,12 @@
 /* On a phone the news must not end up two screens down */
 @container (max-width: 699px) {
   .prose:not(.unfolded) p:nth-child(n + 2),
+  .eulogy:not(.unfolded) p:nth-child(n + 2),
+  .folded,
   .margin:not(.unfolded) .note:nth-of-type(n + 2) { display: none; }
+  .prose:not(.unfolded) p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+  .wake { grid-template-columns: 112px 1fr; align-items: center; justify-items: start; }
+  .wake blockquote { text-align: left; }
 }
 
 @container (min-width: 700px) {
