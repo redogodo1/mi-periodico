@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { Bookmark, Heart, X } from "lucide-react";
 import type { Article } from "@/lib/types";
 import { ArticleModal } from "./ArticleModal";
 import { LogsModal } from "./LogsModal";
@@ -20,6 +20,7 @@ import { Header } from "./newspaper/Header";
 import { EditionBar } from "./newspaper/EditionBar";
 import { EmptyState } from "./newspaper/EmptyState";
 import { LeadArticleCard } from "./newspaper/LeadArticleCard";
+import { MarkButton } from "./newspaper/MarkButton";
 import { ExperimentCovers } from "./experiments/ExperimentCovers";
 import { useExperiments } from "./experiments/useExperiments";
 import { ArticleCard } from "./newspaper/ArticleCard";
@@ -148,6 +149,12 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
           edition={currentEdition}
           articles={filteredArticles}
           openArticle={setActiveArticle}
+          marks={(a) => (
+            <>
+              <MarkButton icon={Heart} label="Me gusta" active={likedIds.has(a.id)} onToggle={() => toggleLike(a)} />
+              <MarkButton icon={Bookmark} label="Guardar" active={savedIds.has(a.id)} onToggle={() => toggleSave(a)} />
+            </>
+          )}
           reloadEdition={() => loadEdition(currentEdition?.id)}
         >
           {leadArticle && (

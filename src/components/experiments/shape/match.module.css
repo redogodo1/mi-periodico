@@ -40,12 +40,13 @@
 
 .report h2 { font-family: inherit; font-weight: 800; font-size: clamp(1.25rem, 2.6vw, 1.75rem); line-height: 1.2; letter-spacing: -0.02em; }
 .reportAlone h2 { font-size: clamp(2.2rem, 7.4vw, 5rem); line-height: 1.08; text-wrap: balance; }
-.scoreboard p:last-child { margin-top: 0.6rem; color: var(--text-secondary); max-width: 65ch; }
+.scoreboard .heroMarks { margin-top: 0.9rem; }
+.scoreboard .subtitle { margin-top: 0.6rem; color: var(--text-secondary); max-width: 65ch; }
 
 .fixtures { margin-top: 1.25rem; border-top: 2px solid var(--text-primary); }
 .fixtures li { position: relative; display: flex; gap: 0.9rem; align-items: center; min-height: 3rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border-color); }
 .fixtures b { font-size: 1.35rem; line-height: 1; color: var(--accent-text); }
-.fixtures h3 { font-weight: 600; font-size: 0.9375rem; line-height: 1.35; }
+.fixtures h3 { flex: 1; font-weight: 600; font-size: 0.9375rem; line-height: 1.35; }
 
 /* Full bleed on a phone, as the floor of the hall */
 .game { margin: 2rem -0.75rem 0; padding: 0.75rem 0.75rem 1rem; background: var(--floor); color: var(--line); }
@@ -82,13 +83,14 @@
 .court li:nth-child(2) { border-bottom: 3px solid var(--line); }
 .court li:nth-child(1) { border-bottom: 3px solid var(--line); }
 .court li > span:first-child { display: block; font-size: 2.6rem; line-height: 1.1; }
+.court .courtMarks { --text-muted: var(--line); --accent: var(--line); position: absolute; top: 1rem; right: 0.75rem; }
 .court h3 { font-size: 0.9375rem; font-weight: 600; line-height: 1.3; }
 
 .lower { margin-top: 2.25rem; display: grid; gap: 2.5rem; }
 .bench { margin-top: 0.5rem; }
-.bench li { position: relative; min-height: 44px; display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); align-items: start; padding: 0.6rem 0; border-top: 1px solid var(--border-color); }
+.bench li { position: relative; min-height: 44px; display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) auto; column-gap: 0; align-items: start; padding: 0.6rem 0; border-top: 1px solid var(--border-color); }
 .bench li > span:first-child { font-size: 1.35rem; line-height: 1; color: var(--accent-text); }
-.bench h3 { font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
+.bench h3 { padding-right: 1rem; font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
 .standings table { width: 100%; margin-top: 0.5rem; font-size: 0.875rem; font-variant-numeric: tabular-nums; border-collapse: collapse; }
 .standings th { text-align: left; font-weight: 500; padding: 0.55rem 0.5rem 0.55rem 0; }
 .standings thead th { color: var(--text-muted); font-size: 0.8125rem; }

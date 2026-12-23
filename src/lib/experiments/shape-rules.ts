@@ -21,10 +21,10 @@ const headline = (a: Article) => plain(`${a.title}. ${a.subtitle}`);
 
 // Death and disaster in any section. A false positive only costs a joke, so they are broad.
 const GRIM =
-  /\b(muere[n]?|murio|murieron|fallec\w+|asesin(a|an|o|ato|atos|ado|ada|ados|adas)|homicidi\w+|feminicidi\w+|suicidi\w+|cadaver(es)?|victimas?( mortal(es)?)?|atentados?|terroris\w+|masacre|matanza|genocidi\w+|tiroteo|bombarde\w+|terremotos?|tsunami|luto|obituario|tragedia|tragic[oa]s?|violacion(es)? de (una|un) (menor|mujer|joven)|pederast\w+)\b/;
+  /\b(muere[n]?|murio|murieron|fallec\w+|la muerte de(l)?|sin vida|pierden? la vida|perdio la vida|perdieron la vida|nos deja a los|asesin(a|an|o|ato|atos|ado|ada|ados|adas)|homicidi\w+|feminicidi\w+|suicidi\w+|cadaver(es)?|victimas?( mortal(es)?)?|atentados?|terroris\w+|masacre|matanza|genocidi\w+|tiroteo|apunal\w+|bombarde\w+|terremotos?|seismos?|sismos?|tsunami|luto|obituario|tragedia|tragic[oa]s?|agresion(es)? sexual(es)?|abusos? (sexual(es)?|a (un |una )?menor(es)?)|violencia (machista|de genero)|violador(es)?|violacion(es)? (de (una|un) (menor|mujer|joven)|grupal(es)?|multiple)|pederast\w+|cancer)\b/;
 // Everyday words in games, films and markets: they only count in the sections about the real world.
 const GRIM_IN_THE_WORLD =
-  /\b(guerra(?! (comercial|arancelaria|de precios|de chips|de las galaxias))|invasion|misil(es)?|muert[eo]s?|muertas?|matan?|heridos?|incendios?|inundacion(es)?|huracan|borrasca|temporal|dana|catastrofe|desastres?|accidente|derrumbe|explosion|evacuad[oa]s?|desaparecid[oa]s?|rehenes|refugiados|epidemia|pandemia)\b/;
+  /\b(guerra(?! (comercial|arancelaria|de (precios|chips|aranceles|las galaxias)))|invasion|misil(es)?|ataques? (ruso|israeli|aereo|armado|con drones|a civiles)s?|soldados|abatid[oa]s?|muert[eo]s?|muertas?|mat(a|an|ar|o)|heridos?|por violacion|ejecutad[oa]s?|naufragi\w+|se estrell\w+|siniestr\w+|descarril\w+|incendios?|inundacion(es)?|riadas?|huracan|borrasca|temporal(?= (de|deja|en|azota|causa|destroz\w+)\b)|la dana|catastrofe|desastres?|accidente|derrumbe|explosion(?! de la (ia|demanda|robotica))|evacuad[oa]s?|desaparecid[oa]s?|rehenes|refugiados|hambruna|epidemia|pandemia|brote de)\b/;
 const MAKE_BELIEVE = new Set(["videojuegos", "creadores-entretenimiento", "repos-emulacion", "hardware-pc", "youtube"]);
 
 /** News nobody should joke around with. */
@@ -33,11 +33,20 @@ export function isGrim(article: Article): boolean {
   return GRIM.test(text) || (!MAKE_BELIEVE.has(article.sectionSlug) && GRIM_IN_THE_WORLD.test(text));
 }
 
+/** Whether a story too sad for games is as big as the biggest one. Articles of equal importance come in any order. */
+const hasGrimLead = (articles: Article[]) => {
+  const top = Math.max(...articles.map((a) => a.importance));
+  return articles.some((a) => a.importance === top && isGrim(a));
+};
+
 const SPACEFLIGHT =
-  /\b(starship|falcon|ariane|artemis|soyuz|vega-c|new glenn|cohetes?|despeg\w+|lanzadera|astronautas?|en orbita|cabo canaveral|nave espacial|vuelo de prueba)\b/;
+  /\b(starship|falcon (9|heavy)|ariane|artemis|soyuz|vega-c|new glenn|cohetes?|despegues?|lanzadera|astronautas?|en orbita|cabo canaveral|nave espacial|vuelo de prueba)\b/;
+const isSpaceflight = (a: Article) => a.sectionSlug === "espacio-motor" && SPACEFLIGHT.test(headline(a));
+
+// Only the sports section: anywhere else "partido", "final" or "se enfrenta" are politics, films and lawsuits
 const MATCH =
-  /\b(partidos?|cuartos de final|semifinal(es)?|la final|derbi|jornada \d+|superliga|laliga|champions|copa del rey|mundial de|eurocopa|se (medira|enfrentara|mide|enfrenta)|goles)\b/;
-const SCORE = /(?<![\d-])(\d{1,3})-(\d{1,3})(?![\d-]|\s*(anos|fps|cv))/;
+  /\b(partidos?|cuartos de final|semifinal(es)?|la final|derbi|jornada \d+|superliga|champions|copa del rey|mundial|eurocopa|europeo|se (medira|enfrentara|mide|enfrenta))\b/;
+const isMatch = (a: Article) => a.sectionSlug === "voleibol" && MATCH.test(headline(a));
 
 /** The articles that justify a shape, most important first. */
 export function shapeTopic(shape: ShapeId, articles: Article[]): Article[] {
@@ -45,8 +54,8 @@ export function shapeTopic(shape: ShapeId, articles: Article[]): Article[] {
     if (isGrim(a)) return false;
     if (shape === "patch") return a.verificationStatus === "repo_update";
     if (shape === "market") return a.sectionSlug === "bolsa";
-    if (shape === "launch") return a.sectionSlug === "espacio-motor" && SPACEFLIGHT.test(headline(a));
-    if (shape === "match") return !MAKE_BELIEVE.has(a.sectionSlug) && a.sectionSlug !== "bolsa" && MATCH.test(headline(a));
+    if (shape === "launch") return isSpaceflight(a);
+    if (shape === "match") return isMatch(a);
     return false;
   });
 }
@@ -57,8 +66,10 @@ const BIG_NEWS = 8;
 /** The shapes that suit these articles, best first. Empty means the classic front page. */
 export function rankShapes(articles: Article[]): { shape: ShapeId; score: number }[] {
   const lead = articles[0];
-  if (!lead || isGrim(lead)) return [];
-  if (articles.length < MIN_ARTICLES || articles.every((a) => a.importance < BIG_NEWS)) return [{ shape: "quiet", score: 1 }];
+  if (!lead || hasGrimLead(articles)) return [];
+  // "Nothing much happened" is false on a day with deaths, however small the headline
+  if (articles.every((a) => a.importance < BIG_NEWS)) return articles.some(isGrim) ? [] : [{ shape: "quiet", score: 1 }];
+  if (articles.length < MIN_ARTICLES) return [];
 
   return SHAPE_IDS.flatMap((shape) => {
     const topic = shapeTopic(shape, articles);
@@ -87,24 +98,41 @@ export function lookOnScreen(data: ShapeData, articles: Article[]): Look {
     if (look === "quiet" || articles.length < MIN_ARTICLES) return "classic";
     if (!data.tried && !rankShapes(articles).some(({ shape }) => shape === look)) return "classic";
   }
-  // The order of equally important articles can change between reads
-  if (!data.tried && isGrim(articles[0])) return "classic";
+  if (!data.tried && hasGrimLead(articles)) return "classic";
   return look;
 }
 
 /* What each shape reads in the articles. Everything is quoted from them, or left out. */
 
+const RESULT = new RegExp(
+  String.raw`\b(gana\w*|gano|vence\w*|vencio|venciendo|vencer|tumb\w+|derrot\w+|imponerse|se impon\w+|se impuso|super(a|o|ar)|cae|cayo|caer|pierden?|perdio|perder|empat\w+|golea\w*|barre\w*|victoria|triunfo|resultado)\b[^.,;:]{0,45}?(?<![\d-])(\d{1,3})[-–](\d{1,3})(?![\d–-])`
+);
+// Forecasts, sets, series, dates and times are written like results
+const NOT_RESULT = /\b(podria\w*|puede\w*|si (gana|vence)|ganaria\w*|quiere\w*|busca\w*|aspira\w*|necesita\w*|parcial(es)?|sets?|eliminatoria|serie|global|balance|sub|temporada|horas?|anos)\b|\d de (ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)/;
+
+/** The result of a match, only when a verb says it is one. */
 export function findScore(article: Article): [string, string] | null {
-  const match = SCORE.exec(plain(article.title)) ?? SCORE.exec(plain(article.subtitle));
-  return match && MATCH.test(headline(article)) ? [match[1], match[2]] : null;
+  if (!isMatch(article)) return null;
+  for (const line of [article.title, article.subtitle]) {
+    const text = plain(line);
+    const match = RESULT.exec(text);
+    if (match && !NOT_RESULT.test(text)) return [match.at(-2)!, match.at(-1)!];
+  }
+  return null;
 }
+
+// Capitalized words, with the small ones that go between them: "Unicaja Costa de Almería"
+const NAME = String.raw`\p{Lu}[\p{L}\d.'’]*(?:[ -](?:(?:de|del|la|las|los) )*[\p{Lu}\d][\p{L}\d.'’]*){0,5}`;
+const MEETING = new RegExp(
+  String.raw`^(?:(?:El|La|Los|Las) )?(${NAME}) (?:(?:debuta|debutará|juega|jugará) (?:[^,.:;]{0,60} )?(?:frente al?|contra)|se (?:medirá|mide|enfrentará|enfrenta) (?:al?|con|contra))(?: el| la| los| las)? (${NAME})(?=$|[.:]| (?:en|por|este|esta|el|para|tras)\b)`,
+  "u"
+);
+const NOT_A_TEAM = /\b(liga|superliga|copa|champions|mundial|europeo|federacion|gobierno|csd)\b/;
 
 /** The two teams, only when the title says plainly that they meet. */
 export function findTeams(article: Article): [string, string] | null {
-  const match =
-    /^(?:El |La |Los |Las )?(.{3,40}?) (?:debuta|debutará|juega|jugará) .{0,60}?(?:frente al |frente a la |frente a |contra el |contra )(.{3,40}?)(?= en | por | este | el |[,.:]|$)/.exec(article.title) ??
-    /^(?:El |La |Los |Las )?(.{3,40}?) se (?:medirá|enfrentará|enfrenta|mide) (?:al |a la |a |con el |con |contra el |contra )(.{3,40}?)(?= en | por | este | el |[,.:]|$)/.exec(article.title);
-  return match ? [match[1], match[2]] : null;
+  const match = isMatch(article) ? MEETING.exec(article.title) : null;
+  return match && ![match[1], match[2]].some((name) => NOT_A_TEAM.test(plain(name))) ? [match[1], match[2]] : null;
 }
 
 export interface Figure {
@@ -114,10 +142,12 @@ export interface Figure {
 
 const NUMBER = String.raw`\d+(?:[.,]\d+)*`;
 const FIGURE = new RegExp(
-  String.raw`(${NUMBER}\s?%)|(${NUMBER} puntos)|(${NUMBER}(?: mil)?(?: millones| billones)?(?: de)? ?(?:€|\$|euros|dólares))`,
+  String.raw`(${NUMBER}\s?%)|(${NUMBER} puntos(?: básicos)?(?! de| clave))|(${NUMBER}(?: mil)?(?: millones| billones)?(?: de)? ?(?:€|\$|euros|dólares))`,
   "i"
 );
 const UP = /\b(suben?|avanzan?|rebote|crecen?|crecimiento|ganan?|incrementan?|disparan?|aumentan?|repuntan?|alza|subida)\b/;
+// "No sube un 2 %", "frena la caída de un 5 %", "podría caer un 20 %"
+const NOT_A_MOVE = /\b(no|ni|sin|frena\w*|evita\w*|riesgo|mitad|si|preve\w*|espera\w*|estima\w*|pronostica\w*|podria\w*|puede\w*|menos)\b/;
 const DOWN = /\b(caen?|caidas?|bajan?|bajada|reducen?|pierden?|desploman?|retroceden?|recortan?)\b/;
 
 /** The first figure of the title, or of both lines, as written. The arrow only comes with a clear verb right before it. */
@@ -128,7 +158,8 @@ export function findFigure(article: Article, { subtitle = false } = {}): Figure 
     const before = plain(text.slice(Math.max(0, match.index - 45), match.index)).split(/[.;:,]\s/).at(-1) ?? "";
     const after = text.slice(match.index + match[0].length);
     // In "cae del 39 % al 12 %" the figure is the starting point, not the change
-    const isChange = match[1] && /\b(un|del) $/.test(before) && !/^\s+al?\s/.test(after);
+    const isChange =
+      match[1] && /\b(un|del) $/.test(before) && !NOT_A_MOVE.test(before) && !/^\s+(al?|menos|mas|de lo)\s/.test(plain(after));
     const up = UP.test(before);
     const down = DOWN.test(before);
     return { text: match[0].replace(/\s?%/, " %"), trend: isChange && up !== down ? (up ? "up" : "down") : null };
@@ -164,8 +195,14 @@ export type LaunchStatus = "held" | "flown" | null;
 
 export function launchStatus(article: Article): LaunchStatus {
   const title = plain(article.title);
-  if (/\b(aplaz\w+|pospon\w+|retras\w+|cancel\w+|suspend\w+)\b/.test(title)) return "held";
-  return /\b(despega|despego|aterriza|ameriza|completa|alcanza la orbita|llega a)\b/.test(title) ? "flown" : null;
+  if (!isSpaceflight(article)) return null;
+  const held =
+    /\b(aplaz|pospon|retras|cancel|suspend)\w* .{0,30}\b(lanzamiento|vuelo|despegue|mision|cuenta atras)\b/.test(title) ||
+    /\b(starship|falcon|ariane|artemis|soyuz|vega|cohete|mision|vuelo|lanzamiento|despegue)\b[\w ]{0,20} se (aplaza|pospone|retrasa|cancela|suspende)\b/.test(title);
+  const flown =
+    /(?<!\bno )\b(despega|despego|ameriza|alcanza la orbita|llega a (la luna|marte|la orbita|la estacion|la iss))\b/.test(title) ||
+    /\bcompleta (con exito )?(su|el|la) ([\w-]+ )?(vuelo|mision|prueba)\b/.test(title);
+  return held === flown ? null : held ? "held" : "flown";
 }
 
 export interface SectionGroup {

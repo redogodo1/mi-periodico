@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { CSSProperties } from "react";
 import { groupBySection } from "@/lib/experiments/shape-rules";
-import { Headline, type ShapeProps } from "./parts";
+import { Headline, Marks, type ShapeProps } from "./parts";
 import css from "./quiet.module.css";
 
 // Percentages of the empty space, away from the sentence
@@ -35,7 +35,7 @@ function Fly() {
 }
 
 /** Nothing happened, and the front page says so. The rest of the paper stays folded. */
-export function QuietCover({ hero, rest, open }: ShapeProps) {
+export function QuietCover({ hero, rest, open, marks }: ShapeProps) {
   return (
     <div className={css.page}>
       <div className={css.sheet}>
@@ -44,7 +44,8 @@ export function QuietCover({ hero, rest, open }: ShapeProps) {
         <article className={css.only}>
           <p className={css.lede}>Bueno, esto:</p>
           <h3><Headline article={hero} open={open} /></h3>
-          <p>{hero.subtitle}</p>
+          <p className={css.subtitle}>{hero.subtitle}</p>
+          <Marks className={css.onlyMarks}>{marks(hero)}</Marks>
         </article>
       </div>
 
@@ -62,7 +63,10 @@ export function QuietCover({ hero, rest, open }: ShapeProps) {
                 <h3>{g.name}</h3>
                 <ul>
                   {g.articles.map((a) => (
-                    <li key={a.id}><Headline article={a} open={open} /></li>
+                    <li key={a.id}>
+                      <Headline article={a} open={open} />
+                      <Marks>{marks(a)}</Marks>
+                    </li>
                   ))}
                 </ul>
               </section>

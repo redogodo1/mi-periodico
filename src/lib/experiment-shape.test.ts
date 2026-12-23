@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  changeKind, findFigure, findScore, findTeams, findVersion, isGrim, lookOnScreen, pickLook, rankShapes, treemap,
+  changeKind, findFigure, findScore, findTeams, findVersion, isGrim, launchStatus, lookOnScreen, pickLook, rankShapes, treemap,
   type ShapeData,
 } from "./experiments/shape-rules";
 import type { Article } from "./types";
@@ -32,11 +32,19 @@ test("a tragic lead keeps the classic front page", () => {
   assert.ok(isGrim(article("politica", "La guerra entra en su cuarto año")));
   assert.ok(!isGrim(article("videojuegos", "El modo guerra llega al juego con más muertes")));
   assert.ok(!isGrim(article("bolsa", "La guerra comercial frena a las tecnológicas")));
+  for (const title of ["Detenido por matar a su pareja", "Un ataque con drones deja decenas de civiles sin vida", "Se estrella un avión"]) {
+    assert.ok(isGrim(article("politica", title)), title);
+  }
+  // Same importance, any order
+  assert.equal(pickLook([...day, article("politica", "Un seísmo sacude la costa", { importance: 9 })], []), "classic");
 });
 
 test("a day without big news is a quiet one", () => {
   assert.deepEqual(rankShapes(day.map((a) => ({ ...a, importance: 7 }))).map((r) => r.shape), ["quiet"]);
   assert.equal(pickLook([], []), "classic");
+  // Neither a short edition with big news nor a day with deaths is a day when nothing happened
+  assert.equal(pickLook([filler], []), "classic");
+  assert.equal(pickLook([{ ...filler, importance: 7 }, article("politica", "Mueren dos personas en un incendio", { importance: 5 })], []), "classic");
 });
 
 test("a filtered page keeps the shape only when it still makes sense", () => {
@@ -57,6 +65,9 @@ test("figures are quoted, and the arrow needs a clear verb", () => {
   assert.equal(figure("El IBEX 35 supera los 19.100 puntos")?.text, "19.100 puntos");
   assert.equal(figure("Compra por 620 millones de euros")?.text, "620 millones de euros");
   assert.equal(figure("El Ibex 35 no se mueve"), null);
+  for (const title of ["Podría caer un 20% según UBS", "El Ibex no sube un 2%", "El Banco frena la caída de un 5%", "Los beneficios caen un 3% menos de lo previsto"]) {
+    assert.equal(figure(title)?.trend, null, title);
+  }
 });
 
 test("scores and teams come from the title or not at all", () => {
@@ -67,6 +78,24 @@ test("scores and teams come from the title or not at all", () => {
     ["Teruel", "Grupo Herce Soria"]
   );
   assert.equal(findTeams(launch), null);
+  const volleyball = (title: string) => article("voleibol", title);
+  for (const title of [
+    "La Copa se jugará del 4-7 de febrero, con cuartos de final", "Partido con parciales de 25-20 y 25-18",
+    "Los partidos de la temporada 26-27", "El Guaguas podría ganar por 3-0 la semifinal", "Gana el primer set 25-20 en la Superliga",
+  ]) assert.equal(findScore(volleyball(title)), null, title);
+  assert.equal(findScore(article("politica", "El partido gana la votación por 20-15")), null);
+  for (const title of ["El Teruel se enfrenta a una sanción", "El Guaguas se enfrenta al reto de la Champions", "El Benidorm no jugará contra el Valencia"]) {
+    assert.equal(findTeams(volleyball(title)), null, title);
+  }
+});
+
+test("a mission is held or flown only when its headline says so", () => {
+  const status = (title: string) => launchStatus(article("espacio-motor", title));
+  assert.equal(launchStatus(launch), "held");
+  assert.equal(status("Despega Falcon 9 con 24 satélites"), "flown");
+  assert.equal(status("Ariane 6 no despega por el viento"), null);
+  assert.equal(status("La NASA suspende el contrato de los astronautas"), null);
+  assert.equal(launchStatus(article("hardware-pc", "AMD aplaza el lanzamiento de sus gráficas")), null);
 });
 
 test("release versions and kinds of change", () => {

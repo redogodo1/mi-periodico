@@ -2,14 +2,14 @@ import { useState } from "react";
 import { RotateCw } from "lucide-react";
 import { findScore, findTeams, groupBySection } from "@/lib/experiments/shape-rules";
 import { jerseyFont } from "./fonts";
-import { Headline, nth, plural, type ShapeProps } from "./parts";
+import { Headline, Marks, nth, plural, type ShapeProps } from "./parts";
 import css from "./match.module.css";
 
 // A volleyball rotation as seen from above: 4-3-2 at the net, 5-6-1 behind
 const COURT = [4, 3, 2, 5, 6, 1];
 
 /** The edition as a match: scoreboard, six stories on court, the rest on the bench. */
-export function MatchCover({ hero, topic, rest, open }: ShapeProps) {
+export function MatchCover({ hero, topic, rest, open, marks }: ShapeProps) {
   const [turn, setTurn] = useState(0);
   const score = findScore(hero);
   const teams = findTeams(hero);
@@ -41,7 +41,8 @@ export function MatchCover({ hero, topic, rest, open }: ShapeProps) {
         )}
         <div className={score || teams ? css.report : css.reportAlone}>
           <h2><Headline article={hero} open={open} /></h2>
-          <p>{hero.subtitle}</p>
+          <p className={css.subtitle}>{hero.subtitle}</p>
+          <Marks className={css.heroMarks}>{marks(hero)}</Marks>
         </div>
       </article>
 
@@ -51,6 +52,7 @@ export function MatchCover({ hero, topic, rest, open }: ShapeProps) {
             <li key={a.id}>
               {findScore(a) && <b>{findScore(a)!.join("-")}</b>}
               <h3><Headline article={a} open={open} /></h3>
+              <Marks>{marks(a)}</Marks>
             </li>
           ))}
         </ul>
@@ -73,6 +75,7 @@ export function MatchCover({ hero, topic, rest, open }: ShapeProps) {
               <li key={article.id} style={nth(i)} data-spot={COURT[i]}>
                 <span aria-hidden>{number}</span>
                 <h3><Headline article={article} open={open} /></h3>
+                <Marks className={css.courtMarks}>{marks(article)}</Marks>
               </li>
             ))}
           </ol>
@@ -89,6 +92,7 @@ export function MatchCover({ hero, topic, rest, open }: ShapeProps) {
                 <li key={article.id}>
                   <span aria-hidden>{number}</span>
                   <h3><Headline article={article} open={open} /></h3>
+                  <Marks>{marks(article)}</Marks>
                 </li>
               ))}
             </ol>

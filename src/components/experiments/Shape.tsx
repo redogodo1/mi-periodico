@@ -29,29 +29,29 @@ const readData = (data: unknown) =>
 
 const WAIT_MS = 2500;
 
-function Cover({ data: raw, act, edition, articles, openArticle, children }: CoverProps) {
+// Mounted again for each edition, so its state is about one
+function Cover({ data: raw, act, edition, articles, openArticle, marks, children }: CoverProps) {
   const data = readData(raw);
-  const [classicFor, setClassicFor] = useState<ReadonlySet<string>>(new Set());
-  const [gaveUpOn, setGaveUpOn] = useState<string | null>(null);
-  const settledFor = useRef<string | null>(null);
+  const [showClassic, setShowClassic] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
+  const settled = useRef(false);
 
-  const editionId = edition?.id ?? null;
-  const ready = data !== null && data.editionId === editionId;
+  const ready = data !== null && data.editionId === edition?.id;
   // The articles of another edition arrive before its shape: hold the page instead of flashing the wrong one
-  const waiting = data !== null && editionId !== null && !ready && gaveUpOn !== editionId;
+  const waiting = !ready && edition !== null && !gaveUp;
 
   useEffect(() => {
     if (!waiting) return;
-    const timer = setTimeout(() => setGaveUpOn(editionId), WAIT_MS);
+    const timer = setTimeout(() => setGaveUp(true), WAIT_MS);
     return () => clearTimeout(timer);
-  }, [waiting, editionId]);
+  }, [waiting]);
 
   const unsettled = ready && data.unsettled;
   useEffect(() => {
-    if (!unsettled || settledFor.current === editionId) return;
-    settledFor.current = editionId;
+    if (!unsettled || settled.current) return;
+    settled.current = true;
     act({ type: "settle" });
-  }, [unsettled, editionId, act]);
+  }, [unsettled, act]);
 
   if (waiting && articles.length > 0) {
     return (
@@ -65,20 +65,11 @@ function Cover({ data: raw, act, edition, articles, openArticle, children }: Cov
   if (look === "classic") return children;
 
   const { name, why, icon: Icon, Cover: Shape } = SHAPES[look];
-  const showClassic = classicFor.has(edition.id);
   const playful = articles.filter((a) => !isGrim(a));
   const topic = shapeTopic(look, articles);
   // The scoreboard opens with a story it can put on it
   const hero: Article =
     (look === "match" && (topic.find(findScore) ?? topic.find(findTeams))) || topic[0] || playful[0];
-
-  function toggleClassic() {
-    setClassicFor((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(edition!.id)) next.add(edition!.id);
-      return next;
-    });
-  }
 
   return (
     <div className="space-y-4">
@@ -88,7 +79,7 @@ function Cover({ data: raw, act, edition, articles, openArticle, children }: Cov
           <strong>{name}</strong>
           <span className={css.why}>{data.tried ? "Forma de prueba" : why}</span>
         </p>
-        <button type="button" onClick={toggleClassic} className={css.toggle}>
+        <button type="button" onClick={() => setShowClassic((v) => !v)} className={css.toggle}>
           {showClassic ? <WandSparkles className="size-4" aria-hidden /> : <Newspaper className="size-4" aria-hidden />}
           {showClassic ? "Ver la forma del día" : "Ver la clásica"}
         </button>
@@ -104,8 +95,9 @@ function Cover({ data: raw, act, edition, articles, openArticle, children }: Cov
             topic={topic}
             rest={playful.filter((a) => a !== hero)}
             open={openArticle}
+            marks={marks}
           />
-          <SoberStrip articles={articles.filter(isGrim)} open={openArticle} />
+          <SoberStrip articles={articles.filter(isGrim)} open={openArticle} marks={marks} />
         </>
       )}
     </div>

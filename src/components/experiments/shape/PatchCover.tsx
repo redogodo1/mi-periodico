@@ -1,7 +1,7 @@
 import type { Article } from "@/lib/types";
 import { bulletPoints, changeKind, findVersion, type ChangeKind } from "@/lib/experiments/shape-rules";
 import { patchFont } from "./fonts";
-import { Headline, nth, plural, slotName, type ShapeProps } from "./parts";
+import { Headline, Marks, nth, plural, slotName, type ShapeProps } from "./parts";
 import css from "./patch.module.css";
 
 const GROUPS: { kind: ChangeKind; title: string; sign: string }[] = [
@@ -23,7 +23,7 @@ const KNOWN_ISSUES = [
 
 const seed = (id: string) => [...id].reduce((sum, c) => sum + c.charCodeAt(0), 0);
 
-function Release({ article, open, bullets, lead }: { article: Article; open: ShapeProps["open"]; bullets: number; lead?: boolean }) {
+function Release({ article, open, marks, bullets, lead }: Pick<ShapeProps, "open" | "marks"> & { article: Article; bullets: number; lead?: boolean }) {
   const version = findVersion(article);
   const Title = lead ? "h2" : "h3";
   return (
@@ -34,6 +34,7 @@ function Release({ article, open, bullets, lead }: { article: Article; open: Sha
       <Title>
         <Headline article={article} open={open} />
       </Title>
+      <Marks className={css.corner}>{marks(article)}</Marks>
       {lead && <p className={css.subtitle}>{article.subtitle}</p>}
       <ul className={css.diff}>
         {bulletPoints(article, bullets).map((line, i) => (
@@ -48,7 +49,7 @@ function Release({ article, open, bullets, lead }: { article: Article; open: Sha
 }
 
 /** The edition as the release notes of the world. */
-export function PatchCover({ edition, hero, topic, rest, open }: ShapeProps) {
+export function PatchCover({ edition, hero, topic, rest, open, marks }: ShapeProps) {
   const releases = rest.filter((a) => topic.includes(a));
   const news = rest.filter((a) => !topic.includes(a));
   // The big story of the day, when it is not a release, breaks compatibility with yesterday
@@ -82,18 +83,19 @@ export function PatchCover({ edition, hero, topic, rest, open }: ShapeProps) {
         </nav>
       </header>
 
-      <Release article={hero} open={open} bullets={5} lead />
+      <Release article={hero} open={open} marks={marks} bullets={5} lead />
       {breaking && (
         <article className={css.breaking}>
           <p>! Cambio incompatible con ayer</p>
           <h2><Headline article={breaking} open={open} /></h2>
           <p>{breaking.subtitle}</p>
+          <Marks className={css.corner}>{marks(breaking)}</Marks>
         </article>
       )}
       {releases.length > 0 && (
         <div className={css.releases}>
           {releases.map((a) => (
-            <Release key={a.id} article={a} open={open} bullets={2} />
+            <Release key={a.id} article={a} open={open} marks={marks} bullets={2} />
           ))}
         </div>
       )}
@@ -111,6 +113,7 @@ export function PatchCover({ edition, hero, topic, rest, open }: ShapeProps) {
                 <div>
                   <h3><Headline article={a} open={open} /></h3>
                   <p>{a.sectionName}</p>
+                  <Marks>{marks(a)}</Marks>
                 </div>
               </li>
             ))}

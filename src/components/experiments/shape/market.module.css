@@ -32,7 +32,9 @@
 .big { font-size: clamp(3.2rem, 17vw, 5rem); line-height: 0.85; letter-spacing: -0.02em; }
 .big .quote { white-space: normal; }
 .hero h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 700; line-height: 1.05; }
-.hero p:last-child { margin-top: 0.6rem; font-size: 1.125rem; color: var(--dim); max-width: 60ch; }
+.marks { --text-muted: var(--dim); --accent: var(--lit); }
+.hero .marks { margin-top: 0.9rem; }
+.hero h2 + p { margin-top: 0.6rem; font-size: 1.125rem; color: var(--dim); max-width: 60ch; }
 
 .caption { padding: 0.6rem 1rem; font-size: 0.9375rem; color: var(--dim); max-width: 80ch; }
 .map { position: relative; aspect-ratio: 0.85; background: var(--bubble-bg); }
@@ -68,7 +70,7 @@
 .listHead { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 1.75rem 1rem 0.4rem; border-bottom: 2px solid var(--ink); }
 .listHead h2 { font-size: 1.5rem; font-weight: 700; }
 .listHead button { min-height: 44px; font-weight: 700; color: var(--lit); cursor: pointer; }
-.list li { position: relative; min-height: 44px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 1rem; padding: 0.7rem 1rem; border-bottom: 1px solid var(--rule); }
+.list li { position: relative; min-height: 44px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.15rem 1rem; padding: 0.7rem 1rem; border-bottom: 1px solid var(--rule); }
 .list li:hover { background: color-mix(in srgb, var(--bubble-text) 7%, transparent); }
 .list h3 { grid-column: 1 / -1; grid-row: 2; font-size: 1.1875rem; font-weight: 500; line-height: 1.2; }
 .ticker { color: var(--dim); font-size: 0.9375rem; }
@@ -85,7 +87,7 @@
   .tile[data-size="l"] b { font-size: 1.75rem; }
   .tile[data-size="l"] strong { font-size: 4rem; }
   .caption, .listHead, .list li { padding-inline: 1.5rem; }
-  .list li { grid-template-columns: 7.5rem minmax(0, 1fr) 12rem 6rem; align-items: center; padding-block: 0.45rem; }
+  .list li { grid-template-columns: 7.5rem minmax(0, 1fr) 12rem auto 6rem; align-items: center; padding-block: 0.45rem; }
   .list h3 { grid-column: auto; grid-row: auto; }
   .weight { grid-column: auto; margin: 0; height: 6px; }
 }

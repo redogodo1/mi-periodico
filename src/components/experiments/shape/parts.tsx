@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { Article, Edition } from "@/lib/types";
 import css from "./shape.module.css";
 
@@ -11,7 +11,14 @@ export interface ShapeProps {
   /** All the others, most important first. Tragic news is not here: it goes in `SoberStrip`. */
   rest: Article[];
   open(article: Article): void;
+  /** The like and save buttons. They go inside `Marks`. */
+  marks(article: Article): ReactNode;
 }
+
+/** Holds the like and save buttons above the area that opens the article. `className` places and colors them. */
+export const Marks = ({ className, children }: { className?: string; children: ReactNode }) => (
+  <span className={`${css.marks} ${className ?? ""}`}>{children}</span>
+);
 
 /** Lets a stylesheet stagger an animation. */
 export const nth = (i: number) => ({ "--i": Math.min(i, 24) }) as CSSProperties;
@@ -32,7 +39,7 @@ export function Headline({ article, open, className }: { article: Article; open(
 }
 
 /** Deaths and disasters keep out of the game, whatever shape the day has. */
-export function SoberStrip({ articles, open }: Pick<ShapeProps, "open"> & { articles: Article[] }) {
+export function SoberStrip({ articles, open, marks }: Pick<ShapeProps, "open" | "marks"> & { articles: Article[] }) {
   if (!articles.length) return null;
   return (
     <section className={css.sober} aria-labelledby="shape-sober">
@@ -42,6 +49,7 @@ export function SoberStrip({ articles, open }: Pick<ShapeProps, "open"> & { arti
           <li key={a.id}>
             <Headline article={a} open={open} />
             <p>{a.subtitle}</p>
+            <Marks className={css.soberMarks}>{marks(a)}</Marks>
           </li>
         ))}
       </ul>

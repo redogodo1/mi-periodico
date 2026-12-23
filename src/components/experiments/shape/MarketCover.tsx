@@ -4,7 +4,7 @@ import { Pause, Play } from "lucide-react";
 import { findFigure, groupBySection, treemap, type Figure } from "@/lib/experiments/shape-rules";
 import { SECTIONS } from "@/lib/profile";
 import { marketFont } from "./fonts";
-import { Headline, nth, plural, type ShapeProps } from "./parts";
+import { Headline, Marks, nth, plural, type ShapeProps } from "./parts";
 import css from "./market.module.css";
 
 const shortName = (slug: string, name: string) => SECTIONS.find((s) => s.slug === slug)?.shortName ?? name;
@@ -19,7 +19,7 @@ function Quote({ figure }: { figure: Figure }) {
 }
 
 /** The edition as a trading floor: sections are the stocks and importance is what they trade in. */
-export function MarketCover({ hero, rest, open }: ShapeProps) {
+export function MarketCover({ hero, rest, open, marks }: ShapeProps) {
   const [section, setSection] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
 
@@ -64,6 +64,7 @@ export function MarketCover({ hero, rest, open }: ShapeProps) {
         <div>
           <h2><Headline article={hero} open={open} /></h2>
           <p>{hero.subtitle}</p>
+          <Marks className={css.marks}>{marks(hero)}</Marks>
         </div>
       </article>
 
@@ -108,6 +109,7 @@ export function MarketCover({ hero, rest, open }: ShapeProps) {
                 <span className={css.ticker}>{shortName(a.sectionSlug, a.sectionName)}</span>
                 <h3><Headline article={a} open={open} /></h3>
                 <span className={css.cell}>{figure && <Quote figure={figure} />}</span>
+                <Marks className={css.marks}>{marks(a)}</Marks>
                 <span className={css.weight} role="img" aria-label={`Importancia ${a.importance} de 10`}>
                   <i style={{ width: `${a.importance * 10}%` }} />
                 </span>

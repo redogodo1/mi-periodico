@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { groupBySection, launchStatus } from "@/lib/experiments/shape-rules";
 import { useCoverImage } from "../../newspaper/useCoverImage";
 import { consoleFont } from "./fonts";
-import { Headline, nth, type ShapeProps } from "./parts";
+import { Headline, Marks, nth, type ShapeProps } from "./parts";
 import css from "./launch.module.css";
 
 const STATUS = {
@@ -45,7 +45,7 @@ function MissionClock({ since }: { since: string }) {
 }
 
 /** The edition as mission control: the climb on the main screen and one console per section. */
-export function LaunchCover({ edition, hero, rest, open }: ShapeProps) {
+export function LaunchCover({ edition, hero, rest, open, marks }: ShapeProps) {
   const { src, imgProps } = useCoverImage(hero);
   const status = STATUS[launchStatus(hero) ?? "none"];
   const climbing = rest.slice(0, WAYPOINTS.length);
@@ -71,6 +71,7 @@ export function LaunchCover({ edition, hero, rest, open }: ShapeProps) {
         <div className={css.brief}>
           <h2><Headline article={hero} open={open} /></h2>
           <p>{hero.subtitle}</p>
+          <Marks className={css.glassMarks}>{marks(hero)}</Marks>
         </div>
       </article>
 
@@ -85,6 +86,7 @@ export function LaunchCover({ edition, hero, rest, open }: ShapeProps) {
               <li key={a.id} style={{ ...nth(i), "--x": `${WAYPOINTS[i].x}%`, "--y": `${WAYPOINTS[i].y}%` } as CSSProperties}>
                 <span>{a.sectionName}</span>
                 <h3><Headline article={a} open={open} /></h3>
+                <Marks className={css.glassMarks}>{marks(a)}</Marks>
               </li>
             ))}
           </ol>
@@ -108,7 +110,10 @@ export function LaunchCover({ edition, hero, rest, open }: ShapeProps) {
                   </header>
                   <ul>
                     {g.articles.map((a) => (
-                      <li key={a.id}><Headline article={a} open={open} /></li>
+                      <li key={a.id}>
+                        <Headline article={a} open={open} />
+                        <Marks>{marks(a)}</Marks>
+                      </li>
                     ))}
                   </ul>
                 </section>
