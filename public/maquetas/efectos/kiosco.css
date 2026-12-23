@@ -1,0 +1,23 @@
+*{box-sizing:border-box;margin:0}body{padding-bottom:84px;overflow-x:hidden}img{display:block;width:100%;height:100%;object-fit:cover}h1,h2,h3{text-wrap:balance}
+/* B · Revista de kiosco */
+.k{background:#12a5dc;font-family:"Barlow Condensed",sans-serif;color:#111;font-weight:500}
+.k .cover{position:relative;max-width:1180px;margin:auto;height:min(860px,94vh);min-height:680px;overflow:hidden;background:#222}
+.k .cover>img{position:absolute;inset:0;filter:saturate(1.35) contrast(1.12)}
+.k .cover:after{content:"";position:absolute;inset:0;background:linear-gradient(#0009,#0000 40%,#0000 45%,#000c)}
+.k .cover>*{z-index:1}.k .cover>img{z-index:0}
+.k h1{position:absolute;top:0;left:0;right:0;background:#e3001b;color:#fff;font:900 clamp(50px,11.7vw,148px)/.78 "Passion One";text-align:center;padding:.12em .05em .1em;letter-spacing:-.02em;text-shadow:.035em .035em 0 #111}
+.k .seal{position:absolute;right:4%;top:clamp(120px,19vw,215px);width:132px;height:132px;display:grid;place-content:center;text-align:center;background:#ffe600;transform:rotate(11deg);clip-path:polygon(50% 0,60% 12%,74% 5%,78% 20%,93% 19%,89% 34%,100% 43%,90% 54%,97% 68%,82% 72%,81% 88%,66% 84%,57% 98%,46% 87%,32% 95%,27% 81%,11% 81%,15% 66%,1% 58%,12% 47%,4% 33%,19% 29%,20% 13%,35% 17%);font:900 46px/.8 "Passion One"}.k .seal small{font:700 15px/1 "Barlow Condensed"}
+.k .main{position:absolute;left:4%;bottom:5%;width:min(700px,70%)}
+.k .main h2{font:900 clamp(56px,9.2vw,116px)/.78 "Passion One";color:#ffe600;-webkit-text-stroke:.09em #111;paint-order:stroke fill;transform:rotate(-3deg);transform-origin:0 100%}
+.k .main p{display:inline-block;margin-top:16px;background:#fff;padding:6px 12px;font-size:23px;font-weight:700;line-height:1.1}
+.k .lines{position:absolute;right:4%;bottom:7%;width:24%;display:grid;gap:18px;color:#fff;font:700 25px/1 "Barlow Condensed";text-shadow:0 2px 6px #000}.k .lines b{display:block;color:#ffe600;font:900 34px/.85 "Passion One"}
+.k .in{max-width:1180px;margin:auto;background:#fff;padding:28px 24px 44px;display:grid;grid-template-columns:repeat(6,1fr);gap:26px}
+.k .in article{grid-column:span 2;position:relative}.k .in article:nth-child(1),.k .in article:nth-child(2){grid-column:span 3}
+.k .in .im{aspect-ratio:16/10;border:5px solid #111;overflow:hidden}.k .in .tag{position:relative;display:inline-block;margin-top:-18px;background:var(--h);color:#fff;font:700 19px/1 "Barlow Condensed";padding:7px 12px;transform:rotate(-2deg)}
+.k .in h3{font:700 36px/.88 "Passion One";margin:10px 0 8px}.k .in p{font-size:20px;line-height:1.22}
+.k .sc{position:absolute;right:-8px;top:-12px;width:62px;height:62px;border-radius:50%;background:#ffe600;border:4px solid #111;display:grid;place-content:center;font:900 34px/1 "Passion One"}
+@media(max-width:760px){.k .main{width:92%;bottom:27%}.k .lines{left:4%;right:4%;width:auto;grid-template-columns:1fr 1fr;bottom:3%;font-size:19px}.k .lines b{font-size:26px}.k .lines div:nth-child(3){display:none}.k .in article:nth-child(n){grid-column:1/-1}.k .seal{scale:.8;right:0}}
+.k .leer{max-width:1180px;margin:auto;background:#fff;padding:34px 24px 10px}
+.k .leer h2{font:700 48px/.88 "Passion One";max-width:900px}.k .leer h3{font:700 36px/.88 "Passion One";margin:22px 0 8px}
+.k .leer p,.k .leer li{font-size:20px;line-height:1.22;margin-top:12px;max-width:900px}.k .leer ul{padding-left:22px}
+.k .leer button{margin-top:18px;min-height:44px;padding:0 18px;border:4px solid #111;background:#ffe600;font:700 20px "Barlow Condensed";cursor:pointer}.k .leer button[aria-pressed=true]{background:#e3001b;color:#fff}
