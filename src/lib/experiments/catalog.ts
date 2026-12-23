@@ -43,7 +43,7 @@ export const EXPERIMENTS = [
     id: "director",
     name: "El director",
     description: "El periódico tiene un director con manías. Un día muere y eliges a su sucesor.",
-    ready: false,
+    ready: true,
   },
   {
     id: "hijack",

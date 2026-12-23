@@ -1,0 +1,625 @@
+/* The director's corner is set like a printed page, with rules and no rounded cards.
+   Pictures, posters, the will and the envelope are paper objects: they keep their own ink in every theme. */
+.desk {
+  --ink: #1f1812;
+  --paper: #f6ecd6;
+  --pencil: #b3261e;
+  container-type: inline-size;
+  display: grid;
+  gap: 1rem;
+}
+
+.desk button,
+.settings button {
+  cursor: pointer;
+}
+.desk button:disabled,
+.settings button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.problem {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.875rem;
+}
+
+/* ---------- Portraits ---------- */
+
+.portrait {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.portraitDead {
+  filter: grayscale(1) contrast(1.05);
+}
+.portraitDead .eyes,
+.portraitDead .snore,
+.portraitDead .dove,
+.portraitDead .card,
+.portraitDead .glow,
+.portraitDead .beam {
+  animation: none;
+}
+.frame {
+  display: block;
+  padding: 7px;
+  background: linear-gradient(135deg, #b98f45, #7c5520 45%, #d3ab5e 55%, #7c5520);
+  box-shadow: inset 0 0 0 2px #3d2a10, inset 0 0 0 6px #e8cf94, 0 6px 14px -6px rgb(0 0 0 / 0.55);
+}
+.eyes { animation: blink 6.5s infinite; }
+.snore { animation: float 4s ease-in-out infinite; }
+.dove { animation: hop 7s infinite; }
+.card { animation: raise 8s infinite; transform-origin: 34px 230px; }
+.glow { animation: flicker 3.5s ease-in-out infinite; }
+.beam { animation: sweep 12s ease-in-out infinite; }
+.sway { animation: sway 9s ease-in-out infinite; transform-origin: 100px 190px; }
+
+@keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
+@keyframes float { 50% { transform: translate(3px, -5px); } }
+@keyframes hop { 0%, 90%, 100% { transform: none; } 94% { transform: translateY(-5px); } }
+@keyframes raise { 0%, 88%, 100% { transform: none; } 93% { transform: rotate(-7deg) translateY(-5px); } }
+@keyframes flicker { 50% { opacity: 0.55; } }
+@keyframes sweep { 0%, 40%, 100% { opacity: 0.75; } 50% { opacity: 0.1; } }
+@keyframes sway { 50% { transform: rotate(1.6deg); } }
+
+/* ---------- Rehearsal ---------- */
+
+.rehearsal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.875rem;
+  background: var(--bg-surface);
+  border: 2px dashed var(--accent);
+}
+.rehearsal p { flex: 1 1 16rem; }
+.rehearsal button {
+  min-height: 44px;
+  padding: 0 1rem;
+  font-weight: 700;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+/* ---------- Editorial ---------- */
+
+.editorial {
+  border-top: 6px solid var(--text-primary);
+  border-bottom: 1px solid var(--text-primary);
+}
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+  margin-top: 3px;
+  padding: 0.45rem 0;
+  border-block: 1px solid var(--text-primary);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+.stripName {
+  font-weight: 800;
+  color: var(--accent-text);
+}
+.verdict {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.sheet {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 0;
+}
+.who {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 0.9rem;
+}
+.plate { display: grid; gap: 0.1rem; }
+.plate strong { font-size: 1.05rem; line-height: 1.2; }
+.plate span { font-size: 0.875rem; color: var(--text-secondary); }
+.plate small { font-size: 0.75rem; color: var(--text-muted); }
+
+.text h2,
+.regent h2 {
+  font-size: clamp(1.9rem, 6.2cqi, 3.1rem);
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  outline: none;
+}
+.prose {
+  margin-top: 0.8rem;
+  display: grid;
+  gap: 0.75rem;
+  font-size: 1.125rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.unfold {
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.signature {
+  position: relative;
+  width: fit-content;
+  margin-top: 0.4rem;
+  padding: 0 1rem 0.5rem 0;
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  transform: rotate(-3deg);
+  transform-origin: left bottom;
+}
+.signature svg {
+  position: absolute;
+  inset: auto 0 -6px 0;
+  width: 100%;
+  height: 18px;
+}
+.signature path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.drawer {
+  margin-top: 1rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+.drawer button {
+  min-height: 44px;
+  margin-top: 0.35rem;
+  padding: 0 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  border: 1.5px solid var(--text-primary);
+}
+.drawer button:hover:not(:disabled) { background: var(--text-primary); color: var(--bg-page); }
+
+/* The red margin of a proof, with what the director scribbled on it */
+.margin {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding-left: 0.9rem;
+  border-left: 5px double var(--danger);
+}
+.note {
+  min-height: 44px;
+  padding: 0.3rem 0;
+  text-align: left;
+  color: var(--danger);
+}
+.note span {
+  display: block;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.05;
+}
+.note small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 0.25rem;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+.note:hover small { text-decoration: underline; }
+.noNotes { font-size: 1.3rem; color: var(--text-muted); }
+.omen {
+  position: relative;
+  margin: 0.5rem 0.3rem 0.6rem 0;
+  padding: 1rem 0.9rem 0.8rem;
+  color: var(--ink);
+  background: #f7e38d;
+  box-shadow: 0 5px 10px -5px rgb(0 0 0 / 0.5);
+  transform: rotate(1.4deg);
+}
+.omen::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f28a7c, #a31c12 60%);
+  box-shadow: 1px 3px 3px rgb(0 0 0 / 0.4);
+}
+.omen b { font: 700 0.75rem/1.3 var(--font-sans), sans-serif; }
+.omen p { font-size: 1.3rem; line-height: 1.1; }
+
+.more,
+.gallery { font-size: 0.9375rem; }
+.more { border-top: 1px solid var(--border-color); }
+.more summary,
+.gallery summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.more summary::before,
+.gallery summary::before { content: "+"; width: 1ch; font-size: 1.2rem; color: var(--accent-text); }
+.more[open] summary::before,
+.gallery[open] summary::before { content: "−"; }
+.lineage {
+  display: grid;
+  gap: 0.9rem 1.5rem;
+  padding: 0.25rem 0 1.1rem;
+  line-height: 1.5;
+}
+.lineage dt { font-weight: 700; font-size: 0.8125rem; color: var(--text-muted); }
+.link {
+  display: inline;
+  padding: 0;
+  text-align: left;
+  font-style: italic;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- The death ---------- */
+
+.mourning {
+  padding: 1.1rem;
+  background: var(--bg-surface);
+  border: 10px solid var(--text-primary);
+  outline: 1px solid var(--text-primary);
+  outline-offset: -16px;
+}
+.obituary { display: grid; gap: 1.2rem; padding: 0.4rem; }
+.wake {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  justify-items: center;
+}
+.wake .frame { width: min(100%, 210px); }
+.wake blockquote {
+  max-width: 16ch;
+  text-align: center;
+  font-size: 1.35rem;
+  font-style: italic;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.kicker { font-size: 0.8125rem; color: var(--text-muted); }
+.mourning h2 {
+  margin-top: 0.35rem;
+  font-size: clamp(2.6rem, 10.5cqi, 6.2rem);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.deceased {
+  margin-top: 0.9rem;
+  font-size: 1.55rem;
+  font-style: italic;
+  line-height: 1.2;
+}
+.deceased small {
+  display: block;
+  margin-top: 0.2rem;
+  font: 400 0.875rem/1.4 var(--font-sans), sans-serif;
+  color: var(--text-secondary);
+}
+.eulogy {
+  margin-top: 1.1rem;
+  font-size: 1.125rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.eulogy p + p { margin-top: 0.7rem; }
+.eulogy p:first-child::first-letter {
+  float: left;
+  margin: 0.08em 0.08em 0 0;
+  font-size: 4.2rem;
+  font-weight: 800;
+  line-height: 0.73;
+  text-transform: uppercase;
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 1.3rem;
+  border-block: 1px solid var(--text-primary);
+}
+.figures div {
+  display: grid;
+  align-content: start;
+  gap: 0.2rem;
+  padding: 0.7rem 0.5rem;
+}
+.figures div + div { border-left: 1px solid var(--border-color); }
+.figures dd {
+  font-size: clamp(1.7rem, 6cqi, 2.8rem);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.figures dt { font-size: 0.75rem; line-height: 1.3; color: var(--text-secondary); }
+
+.envelope,
+.testament {
+  width: 100%;
+  margin: 1.4rem auto 0.4rem;
+  color: var(--ink);
+  background-color: var(--paper);
+  box-shadow: 0 8px 18px -10px rgb(0 0 0 / 0.6);
+}
+.envelope {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  text-align: left;
+  background-image:
+    linear-gradient(to bottom right, transparent 49.6%, #cdbb93 49.8%, #cdbb93 50.2%, transparent 50.4%),
+    linear-gradient(to bottom left, transparent 49.6%, #cdbb93 49.8%, #cdbb93 50.2%, transparent 50.4%);
+  background-size: 50% 100%;
+  background-position: left, right;
+  background-repeat: no-repeat;
+}
+.envelope > span:last-child { padding: 0.3rem 0.6rem; background: var(--paper); }
+.envelope b { display: block; font-size: 1.25rem; line-height: 1.2; }
+.envelope small { display: block; margin-top: 0.2rem; font-size: 0.875rem; color: #57493a; }
+.seal {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 47% 53% 50% 50% / 52% 48% 54% 46%;
+  font: italic 700 1.9rem/1 Georgia, serif;
+  color: #6d120c;
+  text-shadow: 0 1px 0 #e27b6f;
+  background: radial-gradient(circle at 34% 28%, #d9534a, #9c1d15 62%);
+  box-shadow: inset 0 0 0 6px #b02a21, inset 0 0 0 8px #7e140e, 0 3px 6px rgb(0 0 0 / 0.4);
+  transition: transform 0.2s;
+}
+.envelope:hover .seal { transform: rotate(-8deg) scale(1.05); }
+.testament {
+  max-width: 46rem;
+  padding: 1.3rem 1.2rem 1.6rem;
+  outline: none;
+  animation: unfold 0.5s ease-out;
+  transform-origin: top;
+}
+.testament h3 { font-size: 1.4rem; font-weight: 700; }
+.testament ol { display: grid; gap: 0.6rem; margin: 0.7rem 0 1rem; padding-left: 1.6rem; list-style: upper-roman; font-size: 1.5rem; line-height: 1.15; }
+@keyframes unfold { from { transform: scaleY(0.1); opacity: 0; } }
+
+/* ---------- The election ---------- */
+
+.election { padding: 1.6rem 0.4rem 1.2rem; }
+.election h3 {
+  font-size: clamp(1.7rem, 5cqi, 2.7rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.electionLead { max-width: 65ch; margin-top: 0.5rem; line-height: 1.55; color: var(--text-secondary); }
+.posters { display: grid; gap: 1rem; margin-top: 1.2rem; }
+.poster {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  background: var(--wall);
+  border: 3px solid var(--ink);
+  transition: transform 0.2s;
+}
+.poster label {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  cursor: pointer;
+}
+.poster input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.poster:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+.poster:has(input:checked) { box-shadow: 7px 7px 0 var(--accent); transform: translate(-3px, -3px); }
+.posterFace { align-self: end; }
+/* The engraving stops at the picture, and its edge would show on the bare poster */
+.posterFace > svg > rect + path { opacity: 0; }
+.posterText {
+  display: grid;
+  align-content: center;
+  gap: 0.35rem;
+  padding: 0.8rem 2.9rem 0.8rem 0.6rem;
+}
+.slogan {
+  font-size: clamp(1.25rem, 5.6cqi, 1.5rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.posterText b { font-size: 0.9375rem; line-height: 1.2; }
+.posterText small { font-size: 0.8125rem; line-height: 1.35; }
+.box {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 34px;
+  height: 34px;
+  background: #fffaf0;
+  border: 3px solid var(--ink);
+}
+.box svg { position: absolute; inset: -9px; overflow: visible; }
+.box path {
+  fill: none;
+  stroke: var(--pencil);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.poster input:checked ~ .box path { stroke-dashoffset: 0; transition: stroke-dashoffset 0.18s ease-out; }
+.poster input:checked ~ .box path + path { transition-delay: 0.18s; }
+.poster ul {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  padding: 0.8rem 0.9rem 0.8rem 1.9rem;
+  list-style: square;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  background: var(--paper);
+  border-top: 3px solid var(--ink);
+}
+.effect { padding: 0.7rem 0.9rem; font-size: 0.875rem; line-height: 1.4; color: var(--paper); background: var(--ink); overflow-wrap: anywhere; }
+
+.urn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1.4rem;
+}
+.urn svg { width: 112px; overflow: hidden; }
+.urn rect { fill: #fffaf0; stroke: var(--ink); stroke-width: 2.5; }
+.urn g path { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.urnBox { fill: #b98a4e; stroke: var(--ink); stroke-width: 3; }
+.urnLid { fill: #d3a767; stroke: var(--ink); stroke-width: 3; }
+.urnSlot { stroke: var(--ink); stroke-width: 4; }
+.urn text { font: 800 20px var(--font-sans), sans-serif; fill: var(--ink); }
+.waiting { transform: translateY(40px); transition: transform 0.3s ease-out; }
+.waiting[data-ready] { transform: none; }
+.falling { animation: fall 0.9s ease-in forwards; }
+@keyframes fall { 25% { transform: translateY(-2px) rotate(-3deg); } 100% { transform: translateY(60px); } }
+.primary {
+  min-height: 52px;
+  padding: 0 1.5rem;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+/* ---------- The plant and the wall ---------- */
+
+.regent { display: grid; grid-template-columns: 92px 1fr; gap: 1rem; padding: 1.1rem 0; align-items: start; }
+.regent p { margin-top: 0.6rem; font-size: 1.125rem; line-height: 1.5; }
+.regent small { display: block; margin-top: 0.7rem; font: 0.8125rem/1.4 var(--font-sans), sans-serif; color: var(--text-muted); }
+
+.gallery { border-bottom: 1px solid var(--border-color); }
+.gallery ul {
+  display: flex;
+  gap: 1.3rem;
+  padding: 0.6rem 0.4rem 1.2rem;
+  overflow-x: auto;
+}
+.gallery li { flex: none; width: 118px; text-align: center; }
+.gallery li button { width: 100%; }
+.gallery li:nth-child(even) .frame { transform: rotate(1.2deg); }
+.gallery li:nth-child(3n) .frame { transform: rotate(-1.6deg); }
+.gallery b { display: block; margin-top: 0.6rem; font-size: 0.875rem; line-height: 1.2; }
+.gallery small { display: block; margin-top: 0.15rem; font-size: 0.75rem; line-height: 1.3; color: var(--text-muted); }
+.reserved .frame > span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 200 / 240;
+  font-size: 0.8125rem;
+  color: #57493a;
+  background: var(--paper);
+}
+.memory { max-width: 65ch; padding-bottom: 1.2rem; font-size: 1.0625rem; line-height: 1.55; overflow-wrap: anywhere; }
+.memory h3 { font-size: 1.25rem; font-weight: 700; }
+.memory p { margin-top: 0.5rem; }
+
+/* ---------- In the article and in the settings ---------- */
+
+.aside {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.3rem 0 0.3rem 0.8rem;
+  border-left: 5px double var(--danger);
+}
+.aside p { font-size: 1.5rem; font-weight: 700; line-height: 1.1; color: var(--danger); }
+.aside small { display: block; margin-top: 0.3rem; font-size: 0.75rem; line-height: 1.4; color: var(--text-muted); }
+
+.settings { display: grid; gap: 0.7rem; font-size: 0.875rem; line-height: 1.45; }
+.trial { padding: 0.75rem; border: 2px dashed var(--accent); }
+.trial p { margin-top: 0.2rem; font-size: 0.8125rem; color: var(--text-secondary); }
+.trial > div { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.trial button {
+  min-height: 44px;
+  padding: 0 0.9rem;
+  font-weight: 700;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--text-primary);
+}
+
+/* ---------- Widths ---------- */
+
+/* On a phone the news must not end up two screens down */
+@container (max-width: 699px) {
+  .prose:not(.unfolded) p:nth-child(n + 2),
+  .margin:not(.unfolded) .note:nth-of-type(n + 2) { display: none; }
+}
+
+@container (min-width: 700px) {
+  .unfold { display: none; }
+  .sheet { grid-template-columns: 150px minmax(0, 1fr) 210px; gap: 1.6rem; padding: 1.4rem 0; }
+  .who { grid-template-columns: 1fr; align-content: start; }
+  .lineage { grid-template-columns: repeat(2, 1fr); }
+  .mourning { padding: 1.9rem; }
+  .obituary { grid-template-columns: 210px minmax(0, 1fr); gap: 2.2rem; }
+  .wake .frame { width: 100%; }
+  .envelope { width: fit-content; padding: 1.1rem 3rem 1.1rem 1.2rem; }
+  .testament { padding: 1.8rem 2.2rem 2rem; transform: rotate(-0.6deg); }
+  .posters { grid-template-columns: repeat(3, 1fr); }
+  .poster label { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .posterText { padding: 0.9rem; border-top: 3px solid var(--ink); align-content: start; }
+  .regent { grid-template-columns: 150px 1fr; gap: 1.8rem; }
+}
+
+@container (min-width: 960px) {
+  .sheet { grid-template-columns: 180px minmax(0, 1fr) 250px; gap: 2.2rem; }
+  .obituary { grid-template-columns: 270px minmax(0, 1fr); }
+  .eulogy { columns: 2; column-gap: 2rem; }
+  .eulogy p { break-inside: avoid; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arriving .frame { animation: hang 0.9s cubic-bezier(0.3, 1.5, 0.5, 1); transform-origin: 50% -20px; }
+  .arriving .signature path { stroke-dasharray: 1; animation: sign 1.1s 0.5s ease-out backwards; }
+}
+@keyframes hang { 0% { transform: translateY(-24px) rotate(-9deg); opacity: 0; } 60% { transform: rotate(4deg); opacity: 1; } }
+@keyframes sign { from { stroke-dashoffset: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .desk *, .desk *::before, .aside * { animation: none !important; transition: none !important; }
+}
