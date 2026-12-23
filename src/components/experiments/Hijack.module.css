@@ -134,10 +134,9 @@
     61% 98.3%, 54% 99.5%, 46% 98%, 38% 99.6%, 30% 98.4%, 23% 99.8%, 15% 98.2%, 8% 99.4%, 3% 98.1%, 0 99%
   );
 }
-.sheet[data-paper="kraft"] { --paper: #d3b083; }
-.sheet[data-paper="salmon"] { --paper: #f4c3a8; }
-.sheet[data-paper="lemon"] { --paper: #f3dc7c; }
-.sheet[data-paper="mint"] { --paper: #b5d8c0; }
+.sheet[data-scene="photo"] { --paper: #d3b083; }
+.sheet[data-scene="paper"] { --paper: #f4c3a8; }
+.sheet[data-scene="cat"] { --paper: #b5d8c0; }
 .sheet :focus-visible {
   outline-color: var(--ink);
 }

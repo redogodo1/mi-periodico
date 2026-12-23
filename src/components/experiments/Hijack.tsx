@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Scissors, Siren, X } from "lucide-react";
 import { MAX_TRIES, type Aftermath, type Captive, type HijackView, type Outcome, type Target } from "@/lib/experiments/hijack-shared";
 import { scrollBehavior } from "@/lib/motion";
 import { HijackComposer } from "./HijackComposer";
-import { CutOut, headlineWords, RansomSheet } from "./HijackNote";
+import { CutOut, RansomSheet } from "./HijackNote";
 import { Polaroid } from "./HijackScenes";
 import type { ClientExperiment, CoverProps, ExperimentProps } from "./types";
 import styles from "./Hijack.module.css";
@@ -42,10 +42,12 @@ function useCountdown(leftMs: number, onEnd: () => void): string {
   return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, "0")).join(":");
 }
 
+type Action = { type: string; [key: string]: unknown };
+
 interface HijackedProps {
   captive: Captive;
   page: CoverProps;
-  onAct: (action: unknown) => Promise<string | null>;
+  onAct: (action: Action) => Promise<string | null>;
 }
 
 function Hijacked({ captive, page, onAct }: HijackedProps) {
@@ -55,10 +57,9 @@ function Hijacked({ captive, page, onAct }: HijackedProps) {
   const [showFines, setShowFines] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const words = useMemo(() => headlineWords(page.articles.map((a) => a.title)), [page.articles]);
   const pinned = page.articles.find((a) => a.id === captive.pinnedId) ?? null;
 
-  async function send(action: object) {
+  async function send(action: Action) {
     setBusy(true);
     setError(await onAct({ ...action, id }));
     setBusy(false);
@@ -71,7 +72,7 @@ function Hijacked({ captive, page, onAct }: HijackedProps) {
   );
 
   // The reader filtered the page and the hostage is not in it: they are after something, so stay out of the way
-  if (!pinned) {
+  if (captive.pinnedId && !pinned) {
     return (
       <div className={styles.strip}>
         <p className="min-w-0 flex-1">Tu portada sigue secuestrada. Aquí dentro se puede leer tranquilamente.</p>
@@ -96,9 +97,9 @@ function Hijacked({ captive, page, onAct }: HijackedProps) {
 
       <div className={styles.scene}>
         <div className={styles.noteSide}>
-          <RansomSheet paper={captive.paper}>
+          <RansomSheet scene={captive.scene}>
             <h2 className={styles.ransom}>
-              <CutOut text={captive.headline} words={words} />
+              <CutOut text={captive.headline} />
             </h2>
             {captive.note && <p className={styles.typed}>{captive.note}</p>}
             <p className={styles.signature}>{captive.byName}</p>
@@ -142,7 +143,7 @@ function Hijacked({ captive, page, onAct }: HijackedProps) {
             {showFines && (
               <div className={styles.fines}>
                 <p>
-                  La multa es firmar una confesión. Sale en tu portada un día, o hasta que te retractes.
+                  La multa es firmar una confesión. Sale en tu portada un día, o hasta que te retractes{captive.rehearsal ? "" : ", y la lee también quien te ha secuestrado"}.
                   <strong> {CONFESSION_START}...</strong>
                 </p>
                 {captive.fines.map((fine, i) => (
@@ -157,11 +158,13 @@ function Hijacked({ captive, page, onAct }: HijackedProps) {
 
         <div className={styles.photoSide}>
           <Polaroid scene={captive.scene} article={pinned} />
-          <button type="button" onClick={() => page.openArticle(pinned)} className={styles.clipping}>
-            <small>Hoy abre esta, porque lo decimos nosotros</small>
-            <span className="font-editorial">{pinned.title}</span>
-            <small>{pinned.sectionName} · {pinned.wordCount} pal.</small>
-          </button>
+          {pinned && (
+            <button type="button" onClick={() => page.openArticle(pinned)} className={styles.clipping}>
+              <small>Hoy abre esta, porque lo decimos nosotros</small>
+              <span className="font-editorial">{pinned.title}</span>
+              <small>{pinned.sectionName} · {pinned.wordCount} pal.</small>
+            </button>
+          )}
         </div>
       </div>
     </section>
@@ -179,7 +182,7 @@ function Ended({ aftermath, focus, onAct, onReturn }: {
   aftermath: Aftermath;
   /** The reader just ended it, and the button they pressed is gone. */
   focus: boolean;
-  onAct: (action: unknown) => Promise<string | null>;
+  onAct: (action: Action) => Promise<string | null>;
   onReturn: (() => void) | null;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -192,7 +195,7 @@ function Ended({ aftermath, focus, onAct, onReturn }: {
   }, [focus]);
   const { id, outcome, confession, rehearsal, byName } = aftermath;
   const [title, text] = ENDINGS[outcome](byName);
-  const send = async (action: object) => setError(await onAct(action));
+  const send = async (action: Action) => setError(await onAct(action));
 
   return (
     <section className={styles.ended} data-outcome={outcome}>
@@ -225,8 +228,9 @@ function Cover(props: CoverProps) {
   const [acted, setActed] = useState(false);
   const [returning, setReturning] = useState<Target | null>(null);
 
-  const onAct = (action: unknown) => {
-    setActed(true);
+  const onAct = (action: Action) => {
+    // The clock ran out by itself: the reader may be far down the page, so leave them there
+    setActed(action.type !== "look");
     return props.act(action);
   };
   const { captive, aftermath, targets } = view ?? {};
@@ -239,9 +243,7 @@ function Cover(props: CoverProps) {
         <Ended key={aftermath.id} aftermath={aftermath} focus={acted} onAct={onAct} onReturn={culprit ? () => setReturning(culprit) : null} />
       )}
       {props.articles.some((a) => a.id === captive?.pinnedId) && (
-        <p className={styles.hostages}>
-          <span>Los rehenes, {props.articles.length} en total. Están intactos y se pueden leer</span>
-        </p>
+        <p className={styles.hostages}>Aquí detrás sigue tu periódico, entero y sin tocar</p>
       )}
       {props.children}
       {returning && <HijackComposer target={returning} act={props.act} onClose={() => setReturning(null)} />}
@@ -284,9 +286,10 @@ function Settings({ data, act }: ExperimentProps) {
   return (
     <div className="space-y-3 text-sm">
       <p style={{ color: "var(--text-secondary)" }}>
-        {alone
-          ? "De momento no juega nadie más, así que eres víctima y principal sospechoso. Mientras tanto, puedes ensayar."
-          : "Con esto activado te pueden secuestrar a ti. Quien juega ve el nombre de tu periódico, y quien te secuestra, cómo acabó la cosa. Nada más. Si lo apagas, tu portada queda libre al momento."}
+        {alone && "De momento no juega nadie más, así que eres víctima y principal sospechoso. "}
+        Con esto activado te pueden secuestrar a ti. Quien también juega ve el nombre de tu periódico y si está secuestrado. Quien te
+        secuestra ve además cómo acabó y qué confesaste. Nada más. Si lo apagas, tu portada queda libre al momento, pero si lo
+        enciendes antes de que se aburran, siguen dentro.
       </p>
 
       <button type="button" disabled={busy} onClick={handleRehearsal} className={`${styles.primary} w-full`}>

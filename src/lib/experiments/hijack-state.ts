@@ -1,16 +1,10 @@
 import { z } from "zod";
-import { HIJACK_HOURS, MAX_TRIES, PAPERS, REHEARSAL_MINUTES, REST_DAYS, SCENES, type Outcome } from "./hijack-shared";
+import { HIJACK_HOURS, MAX_TRIES, REHEARSAL_MINUTES, REST_DAYS, SCENES, type Outcome } from "./hijack-shared";
 
 const HOUR_MS = 3_600_000;
 export const REST_MS = REST_DAYS * 24 * HOUR_MS;
 /** How long the notice of a finished hijack stays, unless the reader closes it. */
 const AFTERMATH_MS = 24 * HOUR_MS;
-
-export const PickSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("last") }),
-  z.object({ kind: z.literal("shortest") }),
-  z.object({ kind: z.literal("section"), slug: z.string().max(60) }),
-]);
 
 const HijackSchema = z.object({
   id: z.string(),
@@ -24,14 +18,14 @@ const HijackSchema = z.object({
   editionId: z.string().nullable(),
   headline: z.string(),
   note: z.string(),
-  pick: PickSchema,
+  /** The section of the article that goes on top, or "". Chosen blind: nobody sees the headlines of another reader. */
+  pick: z.string(),
   scene: z.enum(SCENES),
-  paper: z.enum(PAPERS),
   question: z.string(),
   /** Never leaves the server. */
   answers: z.array(z.string()).min(1),
-  misses: z.number(),
-});
+  misses: z.number().int().min(0).max(MAX_TRIES),
+}).refine((h) => h.endsAt - h.at <= HIJACK_HOURS * HOUR_MS);
 export type Hijack = z.infer<typeof HijackSchema>;
 
 const EndedSchema = z.object({
@@ -80,7 +74,7 @@ export function restsUntil(state: HijackState, by: string): number {
 
 export type HijackPlan = Pick<
   Hijack,
-  "by" | "byName" | "rehearsal" | "editionId" | "headline" | "note" | "pick" | "scene" | "paper" | "question" | "answers"
+  "by" | "byName" | "rehearsal" | "editionId" | "headline" | "note" | "pick" | "scene" | "question" | "answers"
 >;
 
 export function startHijack(state: HijackState, plan: HijackPlan, now: number): HijackState {
@@ -112,5 +106,6 @@ export function answerHijack(state: HijackState, text: string, now: number): Hij
   return { ...state, current: { ...current, misses: current.misses + 1 } };
 }
 
-/** One line of plain text. Control and direction marks could make another reader's text look like ours. */
-export const cleanLine = (text: string) => text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").replace(/\s+/g, " ").trim();
+/** One line of plain text. Control and direction marks could make another reader's text look like ours, and piled up accents cover it. */
+export const cleanLine = (text: string) =>
+  text.normalize("NFC").replace(/(\p{M}{2})\p{M}+/gu, "$1").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").replace(/\s+/g, " ").trim();

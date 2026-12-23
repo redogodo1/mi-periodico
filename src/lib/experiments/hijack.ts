@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { getJournal } from "../storage";
 import type { Article, Edition } from "../types";
-import { finesFor, gangHijack } from "./hijack-gang";
-import { LIMITS, MAX_TRIES, PAPERS, SCENES, type HijackView, type Target } from "./hijack-shared";
+import { finesFor, gangHijack, isGrave } from "./hijack-gang";
+import { LIMITS, MAX_TRIES, SCENES, type HijackView, type Target } from "./hijack-shared";
 import {
-  answerHijack, cleanLine, endHijack, normalizeAnswer, PickSchema, readState, showsAftermath, startHijack,
+  answerHijack, cleanLine, endHijack, normalizeAnswer, readState, showsAftermath, startHijack,
   type Hijack, type HijackPlan, type HijackState,
 } from "./hijack-state";
 import { listTargets, takeFrontPage } from "./hijack-target";
@@ -25,9 +25,8 @@ const ActionSchema = z.discriminatedUnion("type", [
     victimId: z.string().max(64),
     headline: line(LIMITS.headline, 3),
     note: line(LIMITS.note, 0),
-    pick: PickSchema,
+    pick: z.string().max(60),
     scene: z.enum(SCENES),
-    paper: z.enum(PAPERS),
     question: line(LIMITS.question, 3),
     answer: line(LIMITS.answer),
   }),
@@ -39,11 +38,9 @@ function covers(hijack: Hijack, edition: Edition | null): boolean {
   return edition.id === hijack.editionId || (!hijack.rehearsal && Date.parse(edition.createdAt) > hijack.at);
 }
 
-export function pinnedArticle(pick: Hijack["pick"], articles: Article[]): Article | null {
-  const least = articles.at(-1) ?? null;
-  if (pick.kind === "section") return articles.findLast((a) => a.sectionSlug === pick.slug) ?? least;
-  if (pick.kind === "shortest") return articles.reduce((a, b) => (b.wordCount < a.wordCount ? b : a), articles[0]) ?? null;
-  return least;
+export function pinnedArticle(pick: string, articles: Article[]): Article | null {
+  const fit = articles.filter((a) => !isGrave(a));
+  return fit.findLast((a) => a.sectionSlug === pick) ?? fit.at(-1) ?? null;
 }
 
 async function view(ctx: ReadContext, state: HijackState, now: number): Promise<HijackView> {
@@ -66,7 +63,6 @@ async function view(ctx: ReadContext, state: HijackState, now: number): Promise<
           note: current.note,
           pinnedId: pinnedArticle(current.pick, ctx.articles)?.id ?? null,
           scene: current.scene,
-          paper: current.paper,
           question: current.question,
           leftMs: current.endsAt - now,
           triesLeft: MAX_TRIES - current.misses,

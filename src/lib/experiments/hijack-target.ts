@@ -11,24 +11,31 @@ const hasConsent = async (journalId: string) => (await getEnabledExperiments(jou
 export async function listTargets(hijackerId: string, now: number): Promise<Target[]> {
   const others = (await listJournals()).filter((j) => j.isActive && j.id !== hijackerId);
   const targets = await Promise.all(
-    others.map(async ({ id, name }): Promise<Target | null> => {
-      if (!(await hasConsent(id))) return null;
-      const state = readState(await getExperimentState(id, "hijack"), now);
-      const { current, last } = state;
-      const mine = current?.by === hijackerId && !current.rehearsal;
-      const rest = restsUntil(state, hijackerId);
-      const status = mine ? "yours" : current && !current.rehearsal ? "busy" : rest > now ? "resting" : "free";
-      return {
-        id,
-        name,
-        self: false,
-        status,
-        leftMs: Math.max(0, (mine ? current.endsAt : rest) - now),
-        report: last?.by === hijackerId && !last.rehearsal ? { outcome: last.outcome, confession: last.confession } : null,
-      };
-    })
+    others.map(({ id, name }) =>
+      // What fails in the journal of another reader must not keep this one from getting their page back
+      readTarget(hijackerId, id, name, now).catch((err) => {
+        console.error(`Hijack: could not read ${id}:`, err);
+        return null;
+      })
+    )
   );
   return targets.filter((t) => t !== null);
+}
+
+async function readTarget(hijackerId: string, id: string, name: string, now: number): Promise<Target | null> {
+  if (!(await hasConsent(id))) return null;
+  const state = readState(await getExperimentState(id, "hijack"), now);
+  const { current, last } = state;
+  const mine = current?.by === hijackerId && !current.rehearsal;
+  const rest = restsUntil(state, hijackerId);
+  return {
+    id,
+    name,
+    self: false,
+    status: mine ? "yours" : current && !current.rehearsal ? "busy" : rest > now ? "resting" : "free",
+    leftMs: Math.max(0, (mine ? current.endsAt : rest) - now),
+    report: last?.by === hijackerId && !last.rehearsal ? { outcome: last.outcome, confession: last.confession } : null,
+  };
 }
 
 /**

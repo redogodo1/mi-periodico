@@ -9,11 +9,6 @@ export const REST_DAYS = 3;
 
 export const SCENES = ["photo", "paper", "cat"] as const;
 export type Scene = (typeof SCENES)[number];
-export const PAPERS = ["kraft", "salmon", "lemon", "mint"] as const;
-export type Paper = (typeof PAPERS)[number];
-
-/** Which article goes on top. Chosen blind, so nobody sees the headlines of another reader. */
-export type Pick = { kind: "last" } | { kind: "shortest" } | { kind: "section"; slug: string };
 
 export type Outcome = "answered" | "paid" | "police" | "expired";
 
@@ -23,9 +18,9 @@ export interface Captive {
   rehearsal: boolean;
   headline: string;
   note: string;
+  /** Null when no article is fit for a joke. */
   pinnedId: string | null;
   scene: Scene;
-  paper: Paper;
   question: string;
   leftMs: number;
   triesLeft: number;

@@ -3,7 +3,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Dices, Scissors, X } from "lucide-react";
-import { LIMITS, PAPERS, SCENES, type Paper, type Pick, type Scene, type Target } from "@/lib/experiments/hijack-shared";
+import { LIMITS, SCENES, type Scene, type Target } from "@/lib/experiments/hijack-shared";
 import { SECTIONS } from "@/lib/profile";
 import { backdropProps, useDialog } from "../useDialog";
 import { CutOut, RansomSheet } from "./HijackNote";
@@ -19,40 +19,8 @@ const IDEAS = [
 ];
 
 const SCENE_NAMES: Record<Scene, string> = { photo: "Foto con venda", paper: "Periódico atado", cat: "Un gato" };
-const PAPER_NAMES: Record<Paper, string> = { kraft: "Estraza", salmon: "Salmón", lemon: "Limón", mint: "Menta" };
-
-const PICKS: { label: string; pick: Pick }[] = [
-  { label: "La menos importante del día", pick: { kind: "last" } },
-  { label: "La más corta", pick: { kind: "shortest" } },
-  // The newsletters of another reader are theirs to know
-  ...SECTIONS.filter((s) => s.source !== "newsletter").map((s) => ({
-    label: `La última de ${s.shortName}`,
-    pick: { kind: "section" as const, slug: s.slug },
-  })),
-];
-
-function Choices<T extends string>({ legend, options, names, value, onChange }: {
-  legend: string;
-  options: readonly T[];
-  names: Record<T, string>;
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  const name = useId();
-  return (
-    <fieldset>
-      <legend className={styles.fieldLabel}>{legend}</legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <label key={option} className={styles.choice}>
-            <input type="radio" name={name} checked={value === option} onChange={() => onChange(option)} className="sr-only" />
-            {names[option]}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
+// The newsletters of another reader are theirs to know
+const SECTION_PICKS = SECTIONS.filter((s) => s.source !== "newsletter");
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string, hintId: string | undefined) => ReactNode }) {
   const id = useId();
@@ -71,9 +39,8 @@ export function HijackComposer({ target, act, onClose }: { target: Target; act: 
   const titleId = useId();
   const [headline, setHeadline] = useState("");
   const [note, setNote] = useState("");
-  const [pick, setPick] = useState(0);
+  const [pick, setPick] = useState("");
   const [scene, setScene] = useState<Scene>("photo");
-  const [paper, setPaper] = useState<Paper>("kraft");
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [idea, setIdea] = useState(0);
@@ -85,7 +52,7 @@ export function HijackComposer({ target, act, onClose }: { target: Target; act: 
     e.preventDefault();
     setBusy(true);
     const problem = await act({
-      type: "hijack", victimId: target.id, headline, note, pick: PICKS[pick].pick, scene, paper, question, answer,
+      type: "hijack", victimId: target.id, headline, note, pick, scene, question, answer,
     });
     setBusy(false);
     setError(problem);
@@ -132,9 +99,9 @@ export function HijackComposer({ target, act, onClose }: { target: Target; act: 
         ) : (
           <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
             <div className={styles.desk}>
-              <RansomSheet paper={paper}>
+              <RansomSheet scene={scene}>
                 <div className={styles.preview}>
-                  <CutOut text={headline.trim() || "Aquí tu titular"} words={new Map()} />
+                  <CutOut text={headline.trim() || "Aquí tu titular"} />
                 </div>
               </RansomSheet>
             </div>
@@ -144,9 +111,9 @@ export function HijackComposer({ target, act, onClose }: { target: Target; act: 
                 <input id={id} required minLength={3} maxLength={LIMITS.headline} value={headline} onChange={(e) => setHeadline(e.target.value)} className={styles.input} autoComplete="off" />
               )}
             </Field>
-            <Field label="La nota (opcional)">
-              {(id) => (
-                <textarea id={id} rows={2} maxLength={LIMITS.note} value={note} onChange={(e) => setNote(e.target.value)} className={styles.input} />
+            <Field label="La nota (opcional)" hint={target.self ? undefined : "La firma tu periódico, así que de anónimo nada: escribe lo que dirías a la cara."}>
+              {(id, hintId) => (
+                <textarea id={id} aria-describedby={hintId} rows={2} maxLength={LIMITS.note} value={note} onChange={(e) => setNote(e.target.value)} className={styles.input} />
               )}
             </Field>
             <button type="button" onClick={handleIdea} className={styles.secondary}>
@@ -155,13 +122,23 @@ export function HijackComposer({ target, act, onClose }: { target: Target; act: 
 
             <Field label="La noticia que pones arriba" hint="Eliges a ciegas. Sus titulares dicen qué le interesa, y eso no se mira ni secuestrando.">
               {(id, hintId) => (
-                <select id={id} aria-describedby={hintId} value={pick} onChange={(e) => setPick(Number(e.target.value))} className={styles.input}>
-                  {PICKS.map(({ label }, i) => <option key={label} value={i}>{label}</option>)}
+                <select id={id} aria-describedby={hintId} value={pick} onChange={(e) => setPick(e.target.value)} className={styles.input}>
+                  <option value="">La menos importante del día</option>
+                  {SECTION_PICKS.map((s) => <option key={s.slug} value={s.slug}>La última de {s.shortName}</option>)}
                 </select>
               )}
             </Field>
-            <Choices legend="La prueba de vida" options={SCENES} names={SCENE_NAMES} value={scene} onChange={setScene} />
-            <Choices legend="El papel" options={PAPERS} names={PAPER_NAMES} value={paper} onChange={setPaper} />
+            <fieldset>
+              <legend className={styles.fieldLabel}>La prueba de vida</legend>
+              <div className="flex flex-wrap gap-2">
+                {SCENES.map((option) => (
+                  <label key={option} className={styles.choice}>
+                    <input type="radio" name="scene" checked={scene === option} onChange={() => setScene(option)} className="sr-only" />
+                    {SCENE_NAMES[option]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
             <Field label="Una pregunta que solo esa persona sabría">
               {(id) => (

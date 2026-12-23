@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import type { Paper } from "@/lib/experiments/hijack-shared";
+import type { Scene } from "@/lib/experiments/hijack-shared";
 import styles from "./Hijack.module.css";
 
 const FACES: CSSProperties[] = [
@@ -33,21 +33,14 @@ function dice(seed: string) {
 }
 
 /** Four corners cut by someone in a hurry. */
-function snip(roll: () => number, max: number): string {
-  const cut = () => `${(roll() * max).toFixed(1)}%`;
-  const far = () => `${(100 - roll() * max).toFixed(1)}%`;
+function snip(roll: () => number): string {
+  const cut = () => `${(roll() * 11).toFixed(1)}%`;
+  const far = () => `${(100 - roll() * 11).toFixed(1)}%`;
   return `polygon(${cut()} ${cut()}, ${far()} ${cut()}, ${far()} ${far()}, ${cut()} ${far()})`;
 }
 
-const plain = (word: string) => word.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
-/** The words of the edition's headlines that are worth cutting out whole, as they were printed. */
-export function headlineWords(titles: string[]): Map<string, string> {
-  return new Map(titles.flatMap((t) => t.match(/\p{L}{5,}/gu) ?? []).map((w) => [plain(w), w]));
-}
-
-/** A ransom text glued together from newspaper letters. Words that today's headlines have are cut out whole. */
-export function CutOut({ text, words }: { text: string; words: Map<string, string> }) {
+/** A ransom text glued together from newspaper letters. */
+export function CutOut({ text }: { text: string }) {
   let glued = 0;
   return (
     <>
@@ -55,35 +48,31 @@ export function CutOut({ text, words }: { text: string; words: Map<string, strin
       <span aria-hidden className={styles.cutout} data-long={text.length > 34 || undefined}>
         {text.split(" ").map((word, w) => {
           const roll = dice(`${w}${word}${text.length}`);
-          const [, before, core, after] = word.match(/^([^\p{L}]*)(.*?)([^\p{L}]*)$/u) ?? ["", "", word, ""];
-          const whole = words.get(plain(core));
-          const pieces = whole ? [...before, whole, ...after] : [...word];
           let ink = Math.floor(roll() * INKS.length);
           let face = Math.floor(roll() * FACES.length);
           return (
             <span key={w} className={styles.word}>
-              {pieces.map((piece, i) => {
-                const scrap = piece === whole && piece.length > 1;
+              {[...word].map((letter, i) => {
                 // Never the same as the letter before, or it would look typeset
                 ink = (ink + 1 + Math.floor(roll() * (INKS.length - 1))) % INKS.length;
                 face = (face + 1 + Math.floor(roll() * (FACES.length - 1))) % FACES.length;
-                const [backgroundColor, color] = scrap ? INKS[0] : INKS[ink];
+                const [backgroundColor, color] = INKS[ink];
                 return (
                   <span
                     key={i}
                     className={styles.scrap}
                     style={{
-                      ...(scrap ? FACES[0] : FACES[face]),
+                      ...FACES[face],
                       backgroundColor,
                       color,
-                      fontSize: `${(scrap ? 0.92 : 0.86 + roll() * 0.32).toFixed(2)}em`,
-                      clipPath: snip(roll, scrap ? 5 : 11),
-                      rotate: `${((roll() - 0.5) * (scrap ? 4 : 15)).toFixed(1)}deg`,
+                      fontSize: `${(0.86 + roll() * 0.32).toFixed(2)}em`,
+                      clipPath: snip(roll),
+                      rotate: `${((roll() - 0.5) * 15).toFixed(1)}deg`,
                       translate: `0 ${((roll() - 0.5) * 0.16).toFixed(2)}em`,
                       animationDelay: `${Math.min(glued++ * 32, 1300)}ms`,
                     }}
                   >
-                    {scrap ? piece : roll() > 0.35 ? piece.toLocaleUpperCase("es") : piece}
+                    {roll() > 0.35 ? letter.toLocaleUpperCase("es") : letter}
                   </span>
                 );
               })}
@@ -96,11 +85,11 @@ export function CutOut({ text, words }: { text: string; words: Map<string, strin
 }
 
 /** The sheet of paper under the lamp. */
-export function RansomSheet({ paper, children }: { paper: Paper; children: ReactNode }) {
+export function RansomSheet({ scene, children }: { scene: Scene; children: ReactNode }) {
   return (
     <div className={styles.sheetShadow}>
       <span aria-hidden className={styles.tape} />
-      <div className={styles.sheet} data-paper={paper}>
+      <div className={styles.sheet} data-scene={scene}>
         {children}
       </div>
     </div>

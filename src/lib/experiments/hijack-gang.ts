@@ -1,5 +1,5 @@
 import type { Article } from "../types";
-import type { Paper, Pick, Scene } from "./hijack-shared";
+import type { Scene } from "./hijack-shared";
 
 /** The made-up kidnappers of the rehearsals. Their questions come from the edition, so reading it is enough. */
 export const GANG_NAME = "La banda del kiosco";
@@ -8,9 +8,7 @@ interface GangNote {
   member: string;
   headline: string;
   note: string;
-  pick: Pick;
   scene: Scene;
-  paper: Paper;
   ask: QuestionMaker;
 }
 
@@ -20,6 +18,11 @@ export interface Riddle {
 }
 /** `turn` makes the next rehearsal ask about something else. */
 type QuestionMaker = (articles: Article[], turn?: number) => Riddle | null;
+
+/** Nobody who died or suffered ends up in the joke. Catches too much on purpose: there is always another article. */
+const GRAVE =
+  /muert|muer[ea]|muri[oó]|mortal|fallec|v[ií]ctima|herid[oa]|asesin|homicid|feminicid|suicid|\bmata(?:n|r|do|ron)?\b|matanza|masacre|tirote|atentad|terroris|secuestr|reh[eé]n|desaparecid|violaci[oó]n|violad[oa]|violencia|agresi[oó]n|abusos?\b|guerra|bombarde|refugiad|terremoto|incendio|inundaci|accidente|tragedia|naufrag|c[aá]ncer|funeral|\bluto\b|despid|desahuci/i;
+export const isGrave = (a: Article) => GRAVE.test(`${a.title} ${a.subtitle} ${a.bodyMarkdown}`);
 
 const NUMBER_WORDS = [
   "cero", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce",
@@ -34,7 +37,7 @@ function fromSomewhere(articles: Article[], turn: number): Article[] {
 }
 
 function firstRiddle(articles: Article[], turn: number, make: (article: Article) => Riddle | null): Riddle | null {
-  for (const article of fromSomewhere(articles, turn)) {
+  for (const article of fromSomewhere(articles.filter((a) => !isGrave(a)), turn)) {
     const riddle = make(article);
     if (riddle) return riddle;
   }
@@ -61,7 +64,7 @@ export const askSectionCount: QuestionMaker = (articles, turn = 0) => {
   if (!counts.size) return null;
   const [name, count] = [...counts][turn % counts.size];
   return {
-    question: `¿Cuántos rehenes tenemos de la sección «${name}»? Cuenta bien, que nosotros nos hemos perdido dos veces.`,
+    question: `¿Cuántas noticias trae hoy la sección «${name}»? Cuenta bien, que nosotros nos hemos perdido dos veces.`,
     answers: [String(count), ...(NUMBER_WORDS[count] ? [NUMBER_WORDS[count]] : []), ...(count === 1 ? ["uno"] : [])],
   };
 };
@@ -76,77 +79,47 @@ export const askSection: QuestionMaker = (articles, turn = 0) =>
         }
   );
 
-export const askMissingNumber: QuestionMaker = (articles, turn = 0) =>
-  firstRiddle(articles, turn, ({ title, bodyMarkdown }) => {
-    if (title.length > 130) return null;
-    const text = bodyMarkdown.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_#>`]/g, "");
-    for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
-      if (sentence.length < 40 || sentence.length > 190) continue;
-      const numbers = sentence.match(/(?<![\p{L}\p{N}.,:])\d+(?:[.,]\d+)*(?![\p{L}\p{N}:])/gu) ?? [];
-      const number = numbers.find((n) => n.length >= 2 && sentence.split(n).length === 2);
-      if (number) {
-        return {
-          question: `En «${title}» falta un número: «${sentence.replace(number, BLANK).replace(/^[-\s]+|[.\s]+$/g, "")}». Entra, léela y dinos cuál.`,
-          answers: [number],
-        };
-      }
-    }
-    return null;
-  });
-
 const NOTES: GangNote[] = [
   {
     member: "El Grapas",
     headline: "Tenemos tu portada",
     note: "No llames a la policía. Bueno, llama si quieres, que tiene su botón. Pero estaría feo, con lo que nos ha costado recortar las letras.",
-    pick: { kind: "last" },
     scene: "photo",
-    paper: "kraft",
     ask: askMissingWord,
   },
   {
     member: "El Becario",
     headline: "Esto es un secuestro (es mi primer día)",
     note: "Me han dicho que ponga voz grave. Estoy poniendo voz grave. Contesta pronto, por favor, que tengo que devolver las tijeras a las seis.",
-    pick: { kind: "shortest" },
     scene: "paper",
-    paper: "salmon",
     ask: askSectionCount,
   },
   {
     member: "Suplemento Dominical",
     headline: "El gato se queda con la portada",
     note: "Ha sido él, nosotros solo pasábamos por aquí. No negocia, no parpadea y se ha sentado justo encima de la noticia que querías leer.",
-    pick: { kind: "last" },
     scene: "cat",
-    paper: "mint",
     ask: askSection,
   },
   {
     member: "La Faldones",
     headline: "Queremos un helicóptero y un crucigrama",
     note: "El helicóptero es negociable. El crucigrama no, y que sea de los fáciles: el último nos lo tuvo que terminar un rehén.",
-    pick: { kind: "shortest" },
     scene: "photo",
-    paper: "lemon",
-    ask: askMissingNumber,
+    ask: askSection,
   },
   {
     member: "Tinta Fresca",
     headline: "La noticia está bien, de momento",
     note: "Le damos agua, conversación y dos comas al día. Si contestas, volverá a casa sin una sola errata. Si no, empezamos con los gerundios.",
-    pick: { kind: "last" },
     scene: "photo",
-    paper: "salmon",
     ask: askMissingWord,
   },
   {
     member: "El Grapas y su madre",
     headline: "Soltamos rehenes por orden alfabético",
     note: "Luego hemos visto que son muchos y que nadie se sabe dónde va la H. Mejor contesta tú y nos vamos todos a cenar.",
-    pick: { kind: "shortest" },
     scene: "paper",
-    paper: "kraft",
     ask: askSectionCount,
   },
 ];
@@ -155,7 +128,7 @@ const NOTES: GangNote[] = [
 export function gangHijack(n: number, articles: Article[]) {
   const { member, ask, ...note } = NOTES[n % NOTES.length];
   const riddle = ask(articles, n) ?? askMissingWord(articles, n) ?? askSectionCount(articles, n);
-  return riddle && { ...note, ...riddle, byName: `${member}, de ${GANG_NAME}` };
+  return riddle && { ...note, ...riddle, pick: "", byName: `${member}, de ${GANG_NAME}` };
 }
 
 /** Each one completes "La dirección de este periódico reconoce que...". */
