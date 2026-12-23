@@ -1,0 +1,106 @@
+/* The bet is a betting slip in the accent color, torn along a perforated line. */
+.slip {
+  position: relative;
+  color: var(--on-accent);
+  background-color: var(--accent);
+  border-radius: 4px;
+}
+
+/* The punched holes show the page behind */
+.stub {
+  position: relative;
+  border-top: 3px dotted var(--bg-page);
+}
+.stub::before,
+.stub::after {
+  content: "";
+  position: absolute;
+  top: -13px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--bg-page);
+}
+.stub::before {
+  left: -12px;
+}
+.stub::after {
+  right: -12px;
+}
+@media (min-width: 1024px) {
+  .stub {
+    border-top: 0;
+    border-left: 3px dotted var(--bg-page);
+  }
+  .stub::before,
+  .stub::after {
+    left: -13px;
+    right: auto;
+    top: -12px;
+  }
+  .stub::after {
+    top: auto;
+    bottom: -12px;
+  }
+}
+
+.slip :focus-visible {
+  outline-color: var(--on-accent);
+}
+
+.stamp {
+  display: inline-block;
+  border: 4px double currentColor;
+  border-radius: 6px;
+  padding: 0.25rem 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.15;
+  text-align: center;
+  text-transform: uppercase;
+  transform: rotate(-5deg);
+}
+
+.board {
+  color: #f1f5ee;
+  background-color: #20382e;
+  border: 8px solid #7a5230;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stamp {
+    animation: stamp 0.28s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+  }
+  .late {
+    animation-delay: 0.5s;
+  }
+  .headline {
+    animation: drop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+  }
+  .chalk {
+    animation: write 0.3s steps(14) backwards;
+    animation-delay: calc(var(--line) * 90ms);
+  }
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(2.2);
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4em) rotate(-2deg);
+  }
+}
+@keyframes write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
