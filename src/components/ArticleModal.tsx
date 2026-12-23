@@ -19,6 +19,7 @@ import { scrollBehavior } from "@/lib/motion";
 import type { Article, ArticleSurveyFeedback, VerificationStatus } from "@/lib/types";
 import { ArticleBodyWithImages } from "./MarkdownRenderer";
 import { CLIENT_EXPERIMENTS } from "./experiments";
+import { ExperimentBoundary } from "./experiments/ExperimentBoundary";
 import type { Experiments } from "./experiments/useExperiments";
 import { backdropProps, useDialog } from "./useDialog";
 
@@ -363,16 +364,18 @@ export function ArticleModal({
             </section>
           )}
 
-          {experiments.enabled.map((id) => {
+          {/* Their data is about the edition on screen, and the search box opens articles of others */}
+          {article.editionId === experiments.editionId && experiments.enabled.map((id) => {
             const { ArticleExtra } = CLIENT_EXPERIMENTS[id];
             return (
               ArticleExtra && (
-                <ArticleExtra
-                  key={id}
-                  article={article}
-                  data={experiments.data[id] ?? null}
-                  act={(action) => experiments.act(id, action)}
-                />
+                <ExperimentBoundary key={id}>
+                  <ArticleExtra
+                    article={article}
+                    data={experiments.data[id] ?? null}
+                    act={(action) => experiments.act(id, action)}
+                  />
+                </ExperimentBoundary>
               )
             );
           })}
