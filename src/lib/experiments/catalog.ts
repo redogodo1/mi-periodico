@@ -49,7 +49,7 @@ export const EXPERIMENTS = [
     id: "hijack",
     name: "Secuestro de portada",
     description: "Otro lector puede tomar tu portada. La recuperas contestando una pregunta.",
-    ready: false,
+    ready: true,
   },
   {
     id: "gift",
