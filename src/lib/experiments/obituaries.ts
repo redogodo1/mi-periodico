@@ -131,8 +131,10 @@ const ApiCommitSchema = z.object({
   commit: z.object({ message: z.string(), committer: z.object({ date: z.iso.datetime({ offset: true }) }) }),
 });
 
-function toPatient(repo: ApiRepo, last: string, { baseUrl, htmlUrl, github }: { baseUrl: string; htmlUrl: string; github: boolean }): Patient {
+function toPatient(repo: ApiRepo, lastCommit: string, { baseUrl, htmlUrl, github }: { baseUrl: string; htmlUrl: string; github: boolean }): Patient {
   const hostname = new URL(htmlUrl).host;
+  // An imported repo brings commits older than itself, and nobody dies before being born
+  const last = Date.parse(lastCommit) < Date.parse(repo.created_at) ? repo.created_at : lastCommit;
   return {
     id: `${hostname}#${repo.id}`,
     commitsUrl: `${baseUrl}/repos/${repo.full_name}/commits?${github ? "per_page" : "stat=false&limit"}=1`,
@@ -177,32 +179,28 @@ async function fetchUserPage(user: string, direction: "asc" | "desc"): Promise<A
   return raw.flatMap((item) => ApiRepoSchema.safeParse(item).data ?? []);
 }
 
-/** The repos the user owns. Forks, empty ones and the profile page never lived on their own, so they cannot die. */
+/** The repos the user owns. Forks and empty ones never lived on their own, and one named after its owner would read as the obituary of a person. */
 async function examineUser(user: string): Promise<Patient[] | null> {
   const oldest = await fetchUserPage(user, "asc");
   if (!oldest) return null;
   // Past one page the ones that just came back are at the other end
   const newest = oldest.length === PAGE_SIZE ? ((await fetchUserPage(user, "desc")) ?? []) : [];
+  const namedAfterOwner = new RegExp(`(^|[-_.])${user}($|[-_.])`, "i");
   return [...oldest, ...newest].flatMap((repo) =>
-    repo.fork || !repo.size || !repo.pushed_at || repo.name.toLowerCase() === user.toLowerCase()
+    repo.fork || !repo.size || !repo.pushed_at || namedAfterOwner.test(repo.name)
       ? []
       : toPatient(repo, repo.pushed_at, { baseUrl: GITHUB_API, htmlUrl: `https://github.com/${repo.full_name}`, github: true })
   );
 }
 
-interface Census {
-  patients: Patient[];
-  unreachable: number;
-  userFailed: boolean;
-}
-
-async function takeCensus(journalId: string, user: string | null): Promise<Census> {
+async function takeCensus(journalId: string, user: string | null) {
   const tracked = await getTrackedRepos(journalId);
   const [examined, owned] = await Promise.all([Promise.all(tracked.map(examineTracked)), user ? examineUser(user) : []]);
-  const found = [...examined.filter((p) => p !== null), ...(owned ?? [])];
+  const watched = examined.filter((p) => p !== null);
   return {
-    patients: [...new Map(found.map((p) => [p.id, p])).values()],
-    unreachable: examined.filter((p) => p === null).length,
+    watched,
+    owned: (owned ?? []).filter((p) => !watched.some((w) => w.id === p.id)),
+    unreachable: examined.length - watched.length,
     userFailed: owned === null,
   };
 }
@@ -223,17 +221,29 @@ export function diagnose(patients: Patient[], { threshold, buried }: Pick<State,
   };
 }
 
-/** The first line of the last commit, or null when it may name somebody. */
+const HARMLESS_WORDS = new Set(
+  `a an and in for from of on the to with de del el en la las los para por un una y
+  add added adding bump change changed changes clean cleanup commit delete deleted final first fix fixed fixes fixing improve initial
+  last minor more move new now old refactor release remove removed rename small some stuff temp test testing tests tweak update
+  updated updates updating upgrade use v version wip work working
+  actualizar actualiza actualizado añadir añade arreglar arregla arreglo arreglos borrar cambio cambios corregir inicial limpieza mejora mejoras
+  nuevo nueva pequeño pequeños prueba pruebas primer quitar último versión
+  api app bug bugs build changelog chore ci code comment comments config css dependencies deps dev docker dockerfile docs documentation error
+  errors feat file files gitignore html image images index js json license lint log logs main md package page readme script scripts
+  settings style styles tag ts typo typos ui url workflow yaml yml`.split(/\s+/)
+);
+
+/** The first line of the last commit when every word is known. A list of what to hide would always miss some name, secret or private sorrow. */
 export function lastWords(message: string): string | null {
   const line = message.split("\n")[0].trim();
-  if (!line || /^merge\b|@|\b(co-authored|signed-off|thanks|gracias|credits?|by)\b/i.test(line)) return null;
-  return line.length > 100 ? `${line.slice(0, 99).trimEnd()}…` : line;
+  const words = line.toLowerCase().match(/\p{L}+/gu);
+  return words?.every((word) => HARMLESS_WORDS.has(word)) && !/\d{4}/.test(line) && line.length <= 80 ? line : null;
 }
 
 async function load(ctx: JournalContext): Promise<State> {
   const raw = await ctx.loadState<unknown>();
   // A random start, so two readers do not get the same texts in the same order
-  return StateSchema.parse(raw && typeof raw === "object" ? raw : { turn: Math.floor(Math.random() * 1000) });
+  return StateSchema.safeParse(raw).data ?? StateSchema.parse({ turn: Math.floor(Math.random() * 1000) });
 }
 
 const factsOf = ({ id: _id, commitsUrl: _url, ...facts }: Patient): RepoFacts => facts;
@@ -242,22 +252,28 @@ const factsOf = ({ id: _id, commitsUrl: _url, ...facts }: Patient): RepoFacts =>
 async function rollCall(ctx: JournalContext, editionId: string, byReader: boolean): Promise<State> {
   const before = await load(ctx);
   const census = await takeCensus(ctx.journalId, before.user);
-  if (!census.patients.length && (census.unreachable || census.userFailed)) {
+  const everyone = [...census.watched, ...census.owned];
+  if (!everyone.length && (census.unreachable || census.userFailed)) {
     throw new ExperimentError("El forense ha llamado y nadie contesta: no se ha podido leer ningún repositorio. Prueba dentro de un rato.");
   }
-  const first = diagnose(census.patients, before);
+  const first = diagnose(everyone, before);
   const words = new Map<string, string | null>();
   await Promise.all(
     [first.dead[0], first.risen[0]].map(async (p) => {
       if (!p) return;
       const commit = await fetchLastCommit(p.commitsUrl);
-      words.set(p.id, commit && lastWords(commit.message));
+      // A repo can come back without a new commit, and then its old one is not its first words
+      const grave = before.buried[p.id];
+      const isNew = commit && (!grave || Date.parse(commit.committer.date) > Date.parse(grave.last));
+      words.set(p.id, isNew ? lastWords(commit.message) : null);
     })
   );
 
   // The reader may have replied or changed the settings while the APIs answered
   const state = await load(ctx);
-  const { dead, risen, palest } = diagnose(census.patients, state);
+  // Nothing of a user the reader has just removed may be saved again
+  const patients = state.user === before.user ? everyone : census.watched;
+  const { dead, risen, palest } = diagnose(patients, state);
   const printed = (kind: Notice["kind"]) => state.notices.some((n) => n.kind === kind && n.editionId === editionId);
   const at = new Date().toISOString();
   const base = (p: Patient) => ({
@@ -281,7 +297,7 @@ async function rollCall(ctx: JournalContext, editionId: string, byReader: boolea
     state.buried[deceased.id] = { name, url, last, days, archived, at, contested: false };
   }
   // "Nobody died" is a fact too: without most of the answers it cannot be printed
-  const blind = census.userFailed || census.unreachable > census.patients.length;
+  const blind = census.userFailed || census.unreachable > patients.length;
   if (blind && !back && !deceased && !dead.length && !printed("obituary")) {
     throw new ExperimentError(
       census.userFailed
@@ -292,17 +308,25 @@ async function rollCall(ctx: JournalContext, editionId: string, byReader: boolea
   state.notices = state.notices.slice(-MAX_NOTICES);
   state.roll = {
     editionId,
-    checked: census.patients.length,
+    checked: patients.length,
     unreachable: census.unreachable,
     userFailed: census.userFailed,
     waiting: dead.length,
     palest: palest && { name: palest.name, url: palest.url, days: palest.days },
-    calm: deceased || dead.length || printed("obituary") ? null : writeCalm(census.patients.length, state.turn),
+    calm: deceased || dead.length || printed("obituary") ? null : writeCalm(patients.length, census.unreachable, state.turn),
     byReader,
   };
   state.turn++;
   await ctx.saveState(state);
   return state;
+}
+
+/** Forgets the repos the reader does not watch: the address of each one carries the name of the user it came from. */
+async function forgetUser(state: State, journalId: string) {
+  const watched = new Set((await getTrackedRepos(journalId)).map((r) => r.htmlUrl));
+  state.notices = state.notices.filter((n) => watched.has(n.facts.url));
+  state.buried = Object.fromEntries(Object.entries(state.buried).filter(([, grave]) => watched.has(grave.url)));
+  state.roll = null;
 }
 
 function view(state: State, editionId: string | undefined, articleCount: number): ObituariesView {
@@ -357,7 +381,10 @@ export const obituaries: ServerExperiment = {
       if (user && !GITHUB_USER.test(user)) {
         throw new ExperimentError("Ese usuario de GitHub no es válido: solo letras, números y guiones sueltos, hasta 39 caracteres.");
       }
-      if (data.user !== undefined) state.user = user;
+      if (data.user !== undefined && user !== state.user) {
+        if (state.user) await forgetUser(state, ctx.journalId);
+        state.user = user;
+      }
       if (data.threshold) state.threshold = data.threshold;
     } else {
       const notice = state.notices.find((n) => n.id === data.id);

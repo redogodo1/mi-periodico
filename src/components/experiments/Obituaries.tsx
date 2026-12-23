@@ -116,7 +116,7 @@ function ObituaryNotice({ notice, stampNow }: { notice: Obituary; stampNow: bool
       </div>
 
       <p className="mx-auto mt-4 max-w-[62ch] border-t pt-2.5 text-xs" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
-        Las fechas, las cifras y el último commit son reales y vienen de {facts.host}. La causa, la familia y el funeral son broma.
+        {lastWords ? "Las fechas, las cifras y el último commit" : "Las fechas y las cifras"} son reales y vienen de {facts.host}. La causa, la familia y el funeral son broma.
       </p>
       {reply && (
         <span
@@ -144,7 +144,7 @@ function ResurrectionNotice({ notice }: { notice: Resurrection }) {
         <p className="italic">{text.comment}</p>
       </div>
       <p className="mx-auto mt-4 max-w-[62ch] border-t pt-2.5 text-xs" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
-        Las fechas y el commit son reales y vienen de {facts.host}. Lo demás es broma.
+        {lastWords ? "Las fechas y el commit" : "Las fechas"} son reales y vienen de {facts.host}. Lo demás es broma.
       </p>
     </MourningFrame>
   );
@@ -236,8 +236,8 @@ const waitingText = (n: number) =>
 
 function missingText({ unreachable, userFailed }: NonNullable<ObituariesView["roll"]>): string {
   return [
-    unreachable === 1 && "Un repositorio no ha contestado y consta como desaparecido.",
-    unreachable > 1 && `${unreachable} repositorios no han contestado y constan como desaparecidos.`,
+    unreachable === 1 && "No hemos podido leer un repositorio: no consta ni como vivo ni como muerto.",
+    unreachable > 1 && `No hemos podido leer ${unreachable} repositorios: no constan ni como vivos ni como muertos.`,
     userFailed && "No hemos podido leer los repositorios de tu usuario de GitHub: puede que el nombre esté mal o que GitHub no conteste ahora.",
   ]
     .filter(Boolean)
@@ -289,7 +289,7 @@ function Invitation({ act }: Pick<ExperimentProps, "act">) {
   );
 }
 
-function Cover({ data, act, articles, children }: CoverProps) {
+function Cover({ data, act, edition, articles, children }: CoverProps) {
   const [stampNow, setStampNow] = useState(false);
   const view = data as ObituariesView | null;
   // A reader who filters is looking for something else
@@ -321,7 +321,7 @@ function Cover({ data, act, articles, children }: CoverProps) {
       )}
       {/* An ordinary edition does not need to announce that everybody is fine */}
       {!obituary && !resurrection && roll?.byReader && <CalmNotice roll={roll} />}
-      {view.neverRolled && <Invitation act={act} />}
+      {view.neverRolled && edition && <Invitation act={act} />}
       {children}
     </>
   );
@@ -375,7 +375,7 @@ function Settings({ data, act }: ExperimentProps) {
       >
         <label htmlFor={userId} className="block font-semibold">Usuario de GitHub (opcional)</label>
         <p id={`${userId}-help`} className="text-xs" style={{ color: "var(--text-muted)" }}>
-          Además de los que vigilas, el forense visitará sus repositorios públicos. Los forks no cuentan. Déjalo vacío para quitarlo.
+          Además de los que vigilas, el forense visitará sus repositorios públicos. Los forks no cuentan. Si lo cambias o lo dejas vacío, se borran también sus esquelas.
         </p>
         <div className="flex gap-2">
           <input

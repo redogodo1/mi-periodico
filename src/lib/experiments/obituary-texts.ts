@@ -16,9 +16,9 @@ export interface RepoFacts {
 }
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("es-ES")} ${n === 1 ? one : many}`;
-export const daysText = (n: number) => plural(n, "día", "días");
+const daysText = (n: number) => plural(n, "día", "días");
 
-export const formatDay = (iso: string) =>
+const formatDay = (iso: string) =>
   new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
 
 function ageText({ born, last }: RepoFacts): string {
@@ -54,7 +54,6 @@ const CAUSES = [
   "un número mágico en la línea 214 que nadie supo explicar a la familia",
   "la versión 2.0, que venía de camino",
   "un linter demasiado sincero",
-  "una caída desde la segunda página de resultados",
   "un «solo falta la documentación»",
   "un bucle sin condición de salida, del que al final salió",
   "la compra de un dominio para otro proyecto",
@@ -93,7 +92,7 @@ const RELATIVES: Record<string, string[]> = {
   other: [
     "Su README inconsolable; su .gitignore, que hace como que no lo ha visto; su licencia, que lo permitió todo",
     "Su integración continua, en rojo por luto; su changelog, que se queda sin saber cómo acaba",
-    "Su CONTRIBUTING.md, al que nadie llegó a contribuir; su carpeta «old», y la carpeta «old» de esta",
+    "Su CONTRIBUTING.md, que deja instrucciones muy claras; su carpeta «old», y la carpeta «old» de esta",
   ],
 };
 
@@ -113,7 +112,7 @@ const FUNERALS = [
   "La familia no recibe, pero acepta parches.",
   "Se servirá café. El servidor, no.",
   "El cortejo saldrá de staging y, como siempre, no se sabe si llegará a producción.",
-  "Se ruega acudir con ropa oscura y el terminal también.",
+  "Se ruega ropa oscura. El terminal, también.",
   "Habrá misa de rebase a las ocho. Que cada cual resuelva sus conflictos en casa.",
 ];
 
@@ -126,11 +125,11 @@ const FAREWELLS = [
 
 const FACT_LINE_ENDINGS = {
   starred: ["Reunió en vida {stars}", "Lo despide el brillo de {stars}", "Sube al cielo con {stars}"],
-  unknown: ["No llegó a ver ninguna estrella", "Se va sin estrellas: hoy mira él hacia arriba"],
+  unknown: ["Nunca trabajó por las estrellas", "Se va ligero de equipaje"],
 };
 
 /** One of `list`. Consecutive turns never repeat until the list runs out, and lists of different length drift apart. */
-export const pick = <T>(list: readonly T[], turn: number): T => list[turn % list.length];
+const pick = <T>(list: readonly T[], turn: number): T => list[turn % list.length];
 
 export interface ObituaryText {
   intro: string;
@@ -207,14 +206,17 @@ const CALM = [
   { title: "Hoy no ha muerto nadie", text: "El forense ha vuelto con el maletín cerrado y un humor de perros." },
   { title: "Sin novedad en el cementerio", text: "El enterrador ha preguntado si puede salir antes. Le hemos dicho que espere al viernes, que es cuando se despliega." },
   { title: "Se suspende el funeral por falta de difunto", text: "La corona ya estaba encargada. Se aceptan ideas para una cinta que dice «Tu equipo no te olvida»." },
-  { title: "Todos presentes", text: "Hemos pasado lista y han contestado los proyectos, uno a uno, con commits. Qué falta de solemnidad." },
+  { title: "Sin bajas que lamentar", text: "Hemos pasado lista y no hay ausencias nuevas. Qué falta de solemnidad." },
   { title: "La sección de esquelas cierra por salud ajena", text: "El redactor de necrológicas dedica la jornada a afilar el lápiz y a mirar por la ventana." },
-  { title: "Vivos, y algunos hasta compilan", text: "La funeraria nos pide que dejemos de llamar para dar buenas noticias." },
+  { title: "Otro día sin estrenar la corbata negra", text: "La funeraria nos pide que dejemos de llamar para dar buenas noticias." },
 ];
 
-export function writeCalm(checked: number, turn: number): { title: string; text: string } {
+export function writeCalm(checked: number, unread: number, turn: number): { title: string; text: string } {
   if (checked === 0) {
     return { title: "No hay a quién enterrar", text: "El forense se ha presentado y no tenía pacientes. Añade repositorios en Preferencias y volverá encantado." };
+  }
+  if (unread) {
+    return { title: "Que sepamos, no ha muerto nadie", text: "El forense solo responde de los que le han abierto la puerta." };
   }
   return pick(CALM, turn);
 }

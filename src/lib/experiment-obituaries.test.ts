@@ -7,6 +7,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = "";
 import { diagnose, lastWords, obituaries, type ObituariesView, type Patient } from "./experiments/obituaries";
 import { writeObituary, writeResurrection } from "./experiments/obituary-texts";
 import type { GenerationContext, ReadContext } from "./experiments/types";
+import { getTrackedRepos } from "./storage";
 import type { Edition } from "./types";
 
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000 - 60_000).toISOString();
@@ -35,8 +36,10 @@ test("only activity or being unarchived brings a repo back, not a higher thresho
 });
 
 test("last words never name anybody", () => {
-  assert.equal(lastWords("fix typo\n\nlong body"), "fix typo");
-  for (const message of ["Merge pull request #1 from somebody/x", "Thanks to Somebody", "fix by Somebody", "cc @somebody", ""]) {
+  for (const message of ["fix typo", "Initial commit", "Update README.md", "chore: bump version to 1.2.0"]) {
+    assert.equal(lastWords(`${message}\n\nlong body`), message);
+  }
+  for (const message of ["Merge pull request #1 from somebody/x", "Thanks to Somebody", "fix by Somebody", "cc @somebody", "", "Add photos of Somebody", "fix 600123123", "Update a@b.md", "🎉"]) {
     assert.equal(lastWords(message), null, message);
   }
 });
@@ -61,14 +64,20 @@ test("texts keep the facts, leave no placeholder and vary from one to the next",
 let state: unknown = null;
 let repos: Record<string, unknown>[] = [];
 let failing = false;
+let commitAge = 1;
 let trackedAnswer = true;
+let silent = "";
+let duringCensus = () => {};
 globalThis.fetch = async (input) => {
   const { pathname } = new URL(String(input));
-  if (failing) return new Response("{}", { status: 403 });
+  if (failing || (silent && pathname.includes(silent))) return new Response("{}", { status: 403 });
   if (pathname.endsWith("/commits")) {
-    return Response.json([{ commit: { message: "arreglo final", committer: { date: ago(1) } } }]);
+    return Response.json([{ commit: { message: "arreglo final", committer: { date: ago(commitAge) } } }]);
   }
-  if (pathname.startsWith("/users/")) return Response.json(repos);
+  if (pathname.startsWith("/users/")) {
+    duringCensus();
+    return Response.json(repos);
+  }
   return trackedAnswer ? Response.json(repo(100, 1)) : new Response("{}", { status: 404 });
 };
 const repo = (id: number, days: number, over = {}) => ({
@@ -85,7 +94,10 @@ const act = async (editionId: string, action: unknown) => (await obituaries.act!
 beforeEach(() => {
   state = null;
   failing = false;
+  commitAge = 1;
   trackedAnswer = true;
+  silent = "";
+  duringCensus = () => {};
   repos = [repo(1, 100), repo(2, 400), repo(3, 1), repo(4, 500, { fork: true }), repo(5, 500, { size: 0 })];
 });
 
@@ -128,7 +140,53 @@ test("does not claim that nobody died when most sources are silent", async () =>
   await assert.rejects(act("e1", { type: "roll" }), /No podemos asegurar/);
 });
 
+test("a silent repo makes the calm notice say what it does not know", async () => {
+  await act("e1", { type: "settings", user: "someone" });
+  repos = [repo(3, 1)];
+  silent = "/repos/" + (await getTrackedRepos("11111111-1111-4111-8111-111111111111"))[0].owner;
+  const { roll, obituary } = await act("e1", { type: "roll" });
+  assert.ok(roll!.unreachable > 0);
+  assert.equal(obituary, null);
+  assert.match(roll!.calm!.title, /Que sepamos/);
+});
+
+test("removing the user leaves no trace of it, even with a roll call on its way", async () => {
+  await act("e1", { type: "settings", user: "someone" });
+  await act("e1", { type: "roll" });
+  assert.match(JSON.stringify(state), /someone/);
+  await act("e1", { type: "settings", user: "" });
+  assert.doesNotMatch(JSON.stringify(state), /someone/);
+
+  await act("e1", { type: "settings", user: "someone" });
+  duringCensus = () => { state = { ...(state as object), user: null }; };
+  await act("e1", { type: "roll" });
+  assert.doesNotMatch(JSON.stringify(state), /someone/);
+});
+
+test("a repo named after its owner has no obituary", async () => {
+  await act("e1", { type: "settings", user: "someone" });
+  repos = ["someone", "someone.github.io", "cv-Someone"].map((name, i) => repo(10 + i, 400, { name, full_name: `someone/${name}` }));
+  assert.equal((await act("e1", { type: "roll" })).obituary, null);
+});
+
+test("an unarchived repo comes back without borrowing old words, and an imported one is not older than itself", async () => {
+  await act("e1", { type: "settings", user: "someone" });
+  repos = [repo(1, 3, { archived: true })];
+  await act("e1", { type: "roll" });
+  repos = [repo(1, 0.5)];
+  commitAge = 5;
+  const back = await act("e2", { type: "roll" });
+  assert.equal(back.resurrection?.facts.name, "r1");
+  assert.equal(back.resurrection?.lastWords, null);
+
+  repos = [repo(8, 2000, { created_at: ago(100) })];
+  const imported = await act("e3", { type: "roll" });
+  assert.equal(imported.obituary?.facts.last, imported.obituary?.facts.born);
+});
+
 test("starts again from a state it cannot read", async () => {
+  state = [1];
+  assert.equal(((await obituaries.read!(ctx("e1"))) as ObituariesView).settings.threshold, 90);
   state = { threshold: "x", buried: 3, notices: [{ kind: "?" }] };
   const view = (await obituaries.read!(ctx("e1"))) as ObituariesView;
   assert.equal(view.settings.threshold, 90);
