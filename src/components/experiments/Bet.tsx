@@ -27,6 +27,7 @@ function Cover({ data: raw, act, children }: CoverProps) {
   const data = raw as BetData | null;
   const { busy, error, run } = useAction(act);
   const opened = useRef(false);
+  const section = useRef<HTMLElement>(null);
   const empty = data !== null && data.bet === null;
 
   useEffect(() => {
@@ -35,20 +36,30 @@ function Cover({ data: raw, act, children }: CoverProps) {
     void run({ type: "open" });
   }, [empty]);
 
+  /** The button that ran it is usually gone afterwards, and the keyboard would start again from the top of the page. */
+  async function runHere(action: unknown): Promise<boolean> {
+    const ok = await run(action);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) section.current?.focus({ preventScroll: true });
+    });
+    return ok;
+  }
+
   if (!data) return children;
   const { bet, verdict } = data;
   return (
     <>
-      <section aria-label={LABEL} className="space-y-4">
-        {verdict && <Verdict key={`${verdict.id}${verdict.penance}${verdict.outcome}`} data={data} verdict={verdict} busy={busy} run={run} />}
-        {bet && !data.rehearsal && <Slip data={data} bet={bet} busy={busy} run={run} />}
-        {!bet && (
+      <section ref={section} tabIndex={-1} aria-label={LABEL} className="space-y-4">
+        {verdict && <Verdict key={`${verdict.id}${verdict.penance}${verdict.outcome}`} data={data} verdict={verdict} busy={busy} run={runHere} />}
+        {/* The verdict first and alone: with the next bet under it, the news would start two screens down */}
+        {bet && !verdict && <Slip data={data} bet={bet} busy={busy} run={runHere} />}
+        {!bet && !verdict && (
           <div className={`${css.slip} flex items-center gap-4 p-4`}>
             <Portrait mood="smug" className="size-16" />
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-bold">{LABEL}</p>
               {error ? (
-                <button type="button" disabled={busy} onClick={() => run({ type: "open" })} className="min-h-11 text-left underline cursor-pointer">
+                <button type="button" disabled={busy} onClick={() => runHere({ type: "open" })} className="min-h-11 text-left underline cursor-pointer">
                   {busy ? "Buscando otra vez..." : "Buscar otra vez algo que apostar"}
                 </button>
               ) : (
@@ -111,7 +122,7 @@ function Slip({ data, bet, busy, run }: PartProps & { bet: BetView }) {
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider">{LABEL}</p>
             <p className="font-editorial text-lg font-bold leading-tight">{writer.name}</p>
-            <p className="text-xs">{writer.role}</p>
+            <p className="text-xs">{writer.role} (personaje de ficción)</p>
           </div>
         </header>
         <h2 className={`font-editorial mt-4 font-bold leading-[1.08] text-balance break-words ${settled ? "text-2xl sm:text-3xl" : "text-[1.75rem] sm:text-4xl lg:text-5xl"}`}>
@@ -185,7 +196,7 @@ function Slip({ data, bet, busy, run }: PartProps & { bet: BetView }) {
               <strong>Qué cuenta.</strong> {bet.rules}{" "}
               <a href={bet.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Ver la fuente</a>
             </p>
-            <p>{writer.name} es un personaje de ficción. Sus apuestas las comprueba el programa, no él.</p>
+            <p>Las apuestas las comprueba el programa, no él.</p>
           </div>
           <div className="space-y-2">
             <p><strong>Su historial.</strong> {data.trust}</p>
@@ -193,7 +204,7 @@ function Slip({ data, bet, busy, run }: PartProps & { bet: BetView }) {
               <ul className="divide-y divide-current">
                 {data.history.map((past) => (
                   <li key={past.id} className="py-2">
-                    <strong>{OUTCOME[past.outcome].short}</strong> ({past.confidence} %) {past.claim}.
+                    <strong>{OUTCOME[past.outcome].short}</strong> el {past.resolved}, con un {past.confidence} %: «{past.claim}».
                     {past.pick && <> Tú: «{SIDE[past.pick]}».</>}
                   </li>
                 ))}
@@ -238,7 +249,7 @@ function Verdict({ data, verdict, busy, run }: PartProps & { verdict: VerdictVie
             <Portrait mood={mood} className="size-24 sm:size-32" />
           </div>
           <p className="font-editorial mt-5 text-xl leading-snug">
-            {writer.name} dijo, con un {verdict.confidence} % de confianza: «{verdict.claim}».
+            {writer.name}, nuestro pronosticador de ficción, dijo con un {verdict.confidence} % de confianza: «{verdict.claim}».
           </p>
           <p className="mt-2 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             {verdict.evidence}{" "}
@@ -266,11 +277,11 @@ function Verdict({ data, verdict, busy, run }: PartProps & { verdict: VerdictVie
       <button
         type="button"
         disabled={busy}
-        onClick={() => run({ type: rehearsal ? "endRehearsal" : "archive" })}
+        onClick={() => run(rehearsal ? { type: "endRehearsal" } : { type: "archive", betId: verdict.id })}
         className="mt-5 min-h-11 rounded border-2 px-5 text-sm font-bold disabled:opacity-60 cursor-pointer"
         style={{ borderColor: "var(--text-primary)" }}
       >
-        {rehearsal ? "Terminar el ensayo" : "Visto, pasar página"}
+        {rehearsal ? "Terminar el ensayo" : data.bet ? "Visto. ¿Y ahora qué apuesta?" : "Visto, pasar página"}
       </button>
     </article>
   );
@@ -278,20 +289,23 @@ function Verdict({ data, verdict, busy, run }: PartProps & { verdict: VerdictVie
 
 function Scoreboard({ tally }: { tally: BetData["tally"] }) {
   const sides = [
-    { name: "Redacción", points: tally.won, detail: `de ${tally.bets}` },
-    { name: "Lector", points: tally.picksRight, detail: `de ${tally.picks}` },
+    { name: "Fermín", points: tally.won, detail: `de ${tally.bets}` },
+    { name: "Tú", points: tally.picksRight, detail: `de ${tally.picks}` },
   ];
   return (
-    <dl className="mt-5 grid grid-cols-2 gap-1" aria-label="Marcador de aciertos">
-      {sides.map(({ name, points, detail }) => (
-        <div key={name} className="flex items-baseline justify-between gap-2 px-3 py-2" style={{ backgroundColor: "var(--bubble-bg)", color: "var(--bubble-text)" }}>
-          <dt className="text-sm font-bold">{name}</dt>
-          <dd className="whitespace-nowrap tabular-nums">
-            <span className="font-editorial text-4xl font-bold leading-none">{points}</span> <span className="text-xs">{detail}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="mt-5">
+      <p className="mb-1 text-sm font-bold">Aciertos hasta hoy</p>
+      <dl className="grid grid-cols-2 gap-1">
+        {sides.map(({ name, points, detail }) => (
+          <div key={name} className="flex items-baseline justify-between gap-2 px-3 py-2" style={{ backgroundColor: "var(--bubble-bg)", color: "var(--bubble-text)" }}>
+            <dt className="text-sm font-bold">{name}</dt>
+            <dd className="whitespace-nowrap tabular-nums">
+              <span className="font-editorial text-4xl font-bold leading-none">{points}</span> <span className="text-xs">{detail}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 

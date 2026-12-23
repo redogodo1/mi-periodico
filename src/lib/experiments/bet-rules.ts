@@ -142,13 +142,13 @@ export function claimOf({ terms, dueAt }: Pick<Bet, "terms" | "dueAt">): string 
 
 /** The small print: what counts and who checks it. */
 export function rulesOf({ terms }: Pick<Bet, "terms">): string {
-  if (terms.kind === "release") return "Vale cualquier versión numerada que publique, también las preliminares.";
-  if (terms.kind === "activity") return "Valen los commits de la rama principal hechos desde que se firmó la apuesta.";
-  return "Se lee en cada edición. Si llega a la cifra antes de tiempo, también vale.";
+  if (terms.kind === "release") return "Vale cualquier versión numerada que publique, también las preliminares. El plazo acaba a medianoche, hora de Madrid.";
+  if (terms.kind === "activity") return "Valen los commits de la rama principal hechos desde que se firmó la apuesta. El plazo acaba a medianoche, hora de Madrid.";
+  return "Se lee en cada edición. Si llega a la cifra antes de tiempo, vale. Si no, decide la primera lectura después del plazo.";
 }
 
-/** Reads the number of a counter, or null for money and for what is not a number. */
-export function parseCounter(text: string): { value: number; percent: boolean; decimals: number } | null {
+/** Reads the number of a counter, or null for money, versions, dates and what is not a number. `step` is the smallest change it can show. */
+export function parseCounter(text: string): { value: number; percent: boolean; step: number } | null {
   const match = text.trim().match(/^(\d[\d.,]*)\s?(%|k|K|M)?$/);
   if (!match) return null;
   const percent = match[2] === "%";
@@ -160,17 +160,23 @@ export function parseCounter(text: string): { value: number; percent: boolean; d
   // "1.234" is a thousand and something here, but "12.345 %" and "0.123" are decimals
   const thousands = separators.length > 0 && !mixed && last.length === 3 && !percent && scale === 1 && parts[0] !== "0";
   const hasDecimals = mixed || (separators.length === 1 && !thousands);
+  // "1.2.3" and "23.12.2026" are not figures: every group after the first must have three digits
+  const groups = hasDecimals ? parts.slice(1, -1) : parts.slice(1);
+  if (groups.some((group) => group.length !== 3)) return null;
   const digits = hasDecimals ? `${parts.slice(0, -1).join("")}.${last}` : parts.join("");
   const value = Number(digits) * scale;
   if (!Number.isFinite(value)) return null;
-  return { value, percent, decimals: hasDecimals && scale === 1 ? last.length : 0 };
+  return { value, percent, step: scale * 10 ** -(hasDecimals ? Math.min(last.length, 2) : 0) };
 }
 
 const MARKETS =
-  /bolsa|ibex|nasdaq|s&p|dow jones|cotiza|acciones|precio|price|stock|divisa|forex|bitcoin|\bbtc\b|ethereum|\beth\b|cript|crypto|coin|finance|finanzas|invest|tradingview/i;
+  /bolsa|ibex|nasdaq|s&p|dow jones|cotiza|acciones|d[oó]lar|\beuros?\b|eur[ií]bor|precio|price|stock|divisa|forex|bitcoin|\bbtc\b|ethereum|\beth\b|cript|crypto|coin|finance|finanzas|invest|tradingview/i;
 
-/** No money and no markets: the newsroom gives no financial advice, not even as a joke. */
-export const isBettable = (counter: CounterValue) => !MARKETS.test(`${counter.label} ${counter.url}`);
+const TRAGEDIES =
+  /muert|mortal|falleci|v[ií]ctima|herid[oa]s|asesin|homicid|feminicid|suicid|desaparecid|contagi|\bcovid|guerra|refugiad|desahuci|despid|\bparo\b|desemple|death|\bdead\b|killed|casualt|\bwar\b/i;
+
+/** No markets, because the newsroom gives no financial advice even as a joke, and no figure that counts someone's misfortune. */
+export const isBettable = ({ label, url }: CounterValue) => ![MARKETS, TRAGEDIES].some((topic) => topic.test(`${label} ${url}`));
 
 /** How often a stretch of `days` had at least `needed` events, sliding it day by day over the recent past. */
 export function pastHits(events: DatedEvent[], days: number, needed: number, now: number, lookbackDays: number) {
@@ -186,6 +192,8 @@ export function pastHits(events: DatedEvent[], days: number, needed: number, now
   return total >= 3 ? { hits, total } : null;
 }
 
+/** Said next to the counts, because (hits + 1) / (total + 2) is not the bare ratio the reader would work out. */
+const MARGIN = "Redondeo de cinco en cinco y, con pocos tramos, tiro hacia el 50\u00a0%.";
 const toConfidence = (probability: number) => Math.min(95, Math.max(5, Math.round(probability * 20) * 5));
 
 export interface Candidate {
@@ -210,7 +218,7 @@ function repoCandidates(events: RepoEvents, now: number): Candidate[] {
         terms: { kind: "release", repo },
         dueAt,
         confidence: toConfidence((past.hits + 1) / (past.total + 2)),
-        basis: `He repasado su pasado reciente en tramos de ${span}: en ${past.hits} de ${past.total} salió alguna versión.`,
+        basis: `He repasado su pasado reciente en tramos de ${span}: en ${past.hits} de ${past.total} salió alguna versión. ${MARGIN}`,
       });
     }
     for (const target of k <= 4 ? [3, 5, 10, 20] : []) {
@@ -220,7 +228,7 @@ function repoCandidates(events: RepoEvents, now: number): Candidate[] {
         terms: { kind: "activity", repo, target },
         dueAt,
         confidence: toConfidence((recent.hits + 1) / (recent.total + 2)),
-        basis: `He repasado su pasado reciente en tramos de ${span}: en ${recent.hits} de ${recent.total} hubo ${target} commits o más.`,
+        basis: `He repasado su pasado reciente en tramos de ${span}: en ${recent.hits} de ${recent.total} hubo ${target} commits o más. ${MARGIN}`,
       });
     }
   }
@@ -239,8 +247,7 @@ function repoCandidates(events: RepoEvents, now: number): Candidate[] {
 function counterCandidates(counter: CounterValue, readings: Reading[], now: number): Candidate[] {
   const parsed = counter.text === null ? null : parseCounter(counter.text);
   if (!parsed || !isBettable(counter)) return [];
-  const { value, percent, decimals } = parsed;
-  const step = 10 ** -Math.min(decimals, 2);
+  const { value, percent, step } = parsed;
   const roundUp = (gain: number) => Math.max(1, Math.ceil(gain / step - 1e-9)) * step;
   const make = (gain: number, dueAt: number, rest: Pick<Candidate, "confidence" | "basis" | "blind">): Candidate[] => {
     const target = Number((value + gain).toFixed(2));
@@ -271,10 +278,13 @@ function counterCandidates(counter: CounterValue, readings: Reading[], now: numb
     const unit = percent ? " puntos" : "";
     return make(gain, dueAt, {
       confidence: toConfidence(expected / (expected + gain)),
-      basis: `Desde el ${formatDay(first.at)} sube ${number.format(pace)}${unit} al día. Le hacen falta ${number.format(gain)} en ${oneDecimal.format(days)} días.`,
+      basis: `Desde el ${formatDay(first.at)} sube ${number.format(pace)}${unit} al día. En ${oneDecimal.format(days)} días serían ${number.format(expected)} y le pido ${number.format(gain)}. Cuanto más le sobra, más me fío. Es un cálculo a ojo.`,
     });
   });
 }
+
+/** Good enough to stop asking more repos. */
+export const isGoodBet = ({ confidence, blind }: Candidate) => !blind && confidence >= 55 && confidence <= 85;
 
 /** The most entertaining honest bet: neither a sure thing nor a lost cause, and not the same as last time. */
 export function chooseCandidate(
@@ -311,25 +321,35 @@ const unreachable = (bet: Bet, now: number): Judgement => {
   return { result: "void", evidence: "La fuente lleva una semana sin contestar. Nadie gana y nadie paga." };
 };
 
-/** Decides a bet on a repo. Its events carry dates, so a late check is as good as one on time. */
-export function judgeRepo(bet: Bet, events: Pick<RepoEvents, "releases" | "commits">, now: number): Judgement {
+/**
+ * Decides a bet on a repo. Its events carry dates, so a late check is as good as one on time, unless the
+ * source only shows the latest ones: `shownFrom` is where its list starts when there are older ones left out.
+ */
+export function judgeRepo(bet: Bet, events: Pick<RepoEvents, "releases" | "commits">, now: number, shownFrom?: number | null): Judgement {
   const { terms } = bet;
   if (terms.kind === "counter") throw new Error("not a repo bet");
   const list = terms.kind === "release" ? events.releases : events.commits;
   if (!list) return unreachable(bet, now);
   const inside = list.filter((e) => e.at > bet.createdAt && e.at < bet.dueAt).sort((a, b) => a.at - b.at);
   const name = terms.repo.repo;
+  const outOfSight = shownFrom != null && shownFrom > bet.createdAt;
+  const tooBusy = `${name} no ha parado desde entonces y su lista ya no llega hasta aquellos días. Sin pruebas no hay ganador.`;
   if (terms.kind === "release") {
     if (inside.length) return { result: "won", evidence: `${name} publicó ${inside[0].name} el ${formatDue(inside[0].at)}.` };
     if (now < bet.dueAt) return { result: "pending" };
+    if (outOfSight) return { result: "void", evidence: tooBusy };
+    const tooLate = list.filter((e) => e.at >= bet.dueAt).sort((a, b) => a.at - b.at)[0];
     const last = list.filter((e) => e.at <= bet.createdAt).sort((a, b) => b.at - a.at)[0];
-    const tail = last ? ` La última sigue siendo ${last.name}, del ${formatDay(last.at)}.` : "";
-    return { result: "lost", evidence: `${name} no publicó ninguna versión en el plazo.${tail}` };
+    const tail = tooLate
+      ? ` ${tooLate.name} salió el ${formatDue(tooLate.at)}, ya fuera de plazo.`
+      : last ? ` La última sigue siendo ${last.name}, del ${formatDay(last.at)}.` : "";
+    return { result: "lost", evidence: `En ${name} no consta ninguna versión publicada en el plazo.${tail}` };
   }
   if (inside.length >= terms.target) {
     return { result: "won", evidence: `${name} llegó a los ${terms.target} commits el ${formatDue(inside[terms.target - 1].at)}.` };
   }
   if (now < bet.dueAt) return { result: "pending" };
+  if (outOfSight) return { result: "void", evidence: tooBusy };
   const count = inside.length === 0 ? "ningún commit" : inside.length === 1 ? "un solo commit" : `${inside.length} commits`;
   return { result: "lost", evidence: `${name} hizo ${count} en el plazo y hacían falta ${terms.target}.` };
 }
@@ -380,7 +400,7 @@ export function trustOf({ bets, won, confidenceSum }: Tally): string {
   }
   const said = Math.round(confidenceSum / bets);
   const did = Math.round((won / bets) * 100);
-  const facts = `Promete un ${said} % de media y acierta el ${did} %`;
+  const facts = `Promete un ${said}\u00a0% de media y acierta el ${did}\u00a0%`;
   if (did <= said - 15) return `Fanfarrón. ${facts}.`;
   if (did >= said + 15) return `De fiar, y encima modesto. ${facts}.`;
   return `De fiar. ${facts}.`;

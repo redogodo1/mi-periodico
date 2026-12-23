@@ -34,6 +34,20 @@ test("a source that does not answer never wins or loses a bet", () => {
   assert.equal(judgeCounter(makeBet(counterTerms), null, NOW + 4 * DAY_MS).result, "unreachable");
 });
 
+test("a release minutes after the deadline is said to be late, not hidden", () => {
+  const late = { at: NOW + 3 * DAY_MS + 60_000, name: "v3" };
+  const judged = judgeRepo(makeBet({ kind: "release", repo }), { releases: [late, at(-9)], commits: null }, NOW + 3.3 * DAY_MS);
+  assert.ok(judged.result === "lost" && /v3 salió .* fuera de plazo/.test(judged.evidence) && !judged.evidence.includes("sigue siendo"));
+});
+
+test("a list that no longer reaches the deadline can't lose a bet", () => {
+  const nightly = Array.from({ length: 15 }, (_, i) => at(5 - i / 12));
+  const judge = (shownFrom: number | null) =>
+    judgeRepo(makeBet({ kind: "release", repo }), { releases: nightly, commits: null }, NOW + 5 * DAY_MS, shownFrom).result;
+  assert.equal(judge(NOW + 3.8 * DAY_MS), "void");
+  assert.equal(judge(NOW - DAY_MS), "lost");
+});
+
 test("an activity bet counts the commits since it was signed", () => {
   const bet = makeBet({ kind: "activity", repo, target: 2 });
   const judge = (commits: ReturnType<typeof at>[], days: number) => judgeRepo(bet, { releases: null, commits }, NOW + days * DAY_MS).result;
@@ -56,9 +70,11 @@ test("counters parse in both notations and money is refused", () => {
   assert.equal(parseCounter("44,3 %")?.value, 44.3);
   assert.equal(parseCounter("12.345%")?.value, 12.345);
   assert.equal(parseCounter("1.5k")?.value, 1500);
-  for (const text of ["$12", "12€", "€ 5", "n/a"]) assert.equal(parseCounter(text), null);
+  assert.equal(parseCounter("1.234.567")?.value, 1234567);
+  assert.equal(parseCounter("1.5k")?.step, 100);
+  for (const text of ["$12", "12€", "€ 5", "n/a", "1.2.3", "23.12.2026"]) assert.equal(parseCounter(text), null);
   const counter = { id: "x", text: "10", url: "https://example.com" };
-  assert.equal(isBettable({ ...counter, label: "Bitcoin" }), false);
+  for (const label of ["Bitcoin", "Dólar", "Muertes en carretera", "Víctimas"]) assert.equal(isBettable({ ...counter, label }), false);
   assert.equal(isBettable({ ...counter, label: "Estrellas" }), true);
 });
 
