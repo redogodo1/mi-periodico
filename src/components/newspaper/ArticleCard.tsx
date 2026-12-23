@@ -19,7 +19,7 @@ export function ArticleCard({ article, liked, saved, onOpen, onToggleLike, onTog
   return (
     <article
       onClick={onOpen}
-      className="group cursor-pointer flex flex-col overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md"
+      className="card-in group cursor-pointer flex flex-col overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md"
       style={{
         backgroundColor: "var(--bg-surface)",
         borderColor: "var(--border-color)",

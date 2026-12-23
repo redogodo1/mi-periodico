@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Loader2, MonitorPlay, Plus, Trash2 } from "lucide-react";
+import { Collapsible } from "./Collapsible";
 import { apiFetch } from "@/lib/client-fetch";
 import type { YouTubeChannel } from "@/lib/types";
 
@@ -90,54 +91,56 @@ export function YouTubeChannels() {
           {error}
         </div>
       )}
-      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {channels.map((c) => {
-          const active = c.status === "active";
-          return (
-            <li
-              key={c.channelId}
-              className="flex min-w-0 items-center gap-2 rounded-xl border p-2 text-xs"
-              style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-subtle)" }}
-            >
-              <Avatar url={c.avatarUrl} />
-              <a
-                href={`https://www.youtube.com/channel/${c.channelId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-w-0 flex-1 font-medium wrap-anywhere hover:underline"
-                style={{ opacity: active ? 1 : 0.55 }}
+      <Collapsible>
+        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {channels.map((c) => {
+            const active = c.status === "active";
+            return (
+              <li
+                key={c.channelId}
+                className="flex min-w-0 items-center gap-2 rounded-xl border p-2 text-xs"
+                style={{ borderColor: "var(--border-color)", backgroundColor: "var(--bg-subtle)" }}
               >
-                {c.name}
-              </a>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={active}
-                aria-label={`Seguir ${c.name}`}
-                title={active ? "Activo" : "Silenciado"}
-                onClick={() => send("PATCH", { channelId: c.channelId, status: active ? "muted" : "active" })}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center cursor-pointer"
-              >
-                <span
-                  className="flex h-5 w-9 items-center rounded-full p-0.5 transition-colors"
-                  style={{ backgroundColor: active ? "var(--accent)" : "var(--border-color)", justifyContent: active ? "flex-end" : "flex-start" }}
+                <Avatar url={c.avatarUrl} />
+                <a
+                  href={`https://www.youtube.com/channel/${c.channelId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-w-0 flex-1 font-medium wrap-anywhere hover:underline"
+                  style={{ opacity: active ? 1 : 0.55 }}
                 >
-                  <span className="size-4 rounded-full bg-white shadow" />
-                </span>
-              </button>
-              <button
-                type="button"
-                aria-label={`Quitar canal ${c.name}`}
-                onClick={() => send("DELETE", { channelId: c.channelId })}
-                className="inline-flex h-11 w-9 shrink-0 items-center justify-center cursor-pointer"
-                style={{ color: "var(--text-muted)" }}
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                  {c.name}
+                </a>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={active}
+                  aria-label={`Seguir ${c.name}`}
+                  title={active ? "Activo" : "Silenciado"}
+                  onClick={() => send("PATCH", { channelId: c.channelId, status: active ? "muted" : "active" })}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center cursor-pointer"
+                >
+                  <span
+                    className="flex h-5 w-9 items-center rounded-full p-0.5 transition-colors"
+                    style={{ backgroundColor: active ? "var(--accent)" : "var(--border-color)", justifyContent: active ? "flex-end" : "flex-start" }}
+                  >
+                    <span className="size-4 rounded-full bg-white shadow" />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Quitar canal ${c.name}`}
+                  onClick={() => send("DELETE", { channelId: c.channelId })}
+                  className="inline-flex h-11 w-9 shrink-0 items-center justify-center cursor-pointer"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Collapsible>
     </div>
   );
 }
