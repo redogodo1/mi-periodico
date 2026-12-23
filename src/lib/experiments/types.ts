@@ -6,6 +6,7 @@ export interface JournalContext {
   journalId: string;
   /** The experiment's own state, one JSON value per journal. It outlives the editions, which are deleted after 14 days. */
   loadState<T>(): Promise<T | null>;
+  /** Replaces the whole value. Load it again right before saving if you waited for Gemini: the reader may have acted meanwhile. */
   saveState(value: unknown): Promise<void>;
   /** One Gemini call that answers JSON. Null when it fails or runs out of time: always have a way on without it. */
   askGemini<T>(prompt: string): Promise<T | null>;
@@ -27,7 +28,7 @@ export interface ReadContext extends JournalContext {
  * One that throws or takes too long in generation is skipped: an experiment never costs the edition.
  */
 export interface ServerExperiment {
-  /** Text added to the drafting prompts of news and repos. */
+  /** Text added to the drafting prompts of news and repos. All experiments share 20 s here, so do not ask Gemini. */
   draftingInstructions?(ctx: GenerationContext): Promise<string>;
   /** Changes the finished articles before they are saved. They arrive sorted by importance, which sets the order on the page. */
   afterDraft?(ctx: GenerationContext, articles: DraftArticle[]): Promise<DraftArticle[]>;

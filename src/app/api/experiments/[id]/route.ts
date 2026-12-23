@@ -16,7 +16,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Ese experimento no está activado." }, { status: 404 });
   }
   const action = await req.json().catch(() => null);
-  const { edition, articles } = await getEditionWithArticles(journalId, req.nextUrl.searchParams.get("editionId") ?? undefined);
+  const editionId = req.nextUrl.searchParams.get("editionId");
+  const { edition, articles } = await getEditionWithArticles(journalId, editionId ?? undefined);
+  // An old tab may ask about an edition that is gone, and the newest one would come instead
+  if (editionId && edition?.id !== editionId) {
+    return NextResponse.json({ error: "Esa edición ya no está. Recarga la página." }, { status: 409 });
+  }
   try {
     return NextResponse.json({ data: await actOnExperiment(journalId, id, edition, articles, action) });
   } catch (err) {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FlaskConical } from "lucide-react";
 import { EXPERIMENTS, type ExperimentId } from "@/lib/experiments/catalog";
 import { CLIENT_EXPERIMENTS } from ".";
+import { ExperimentBoundary } from "./ExperimentBoundary";
 import type { Experiments } from "./useExperiments";
 
 /** The switches of the ready experiments, for "Preferencias". Nothing while there are none. */
@@ -59,7 +60,9 @@ export function ExperimentSettings({ experiments }: { experiments: Experiments }
               </div>
               {on && Settings && (
                 <div className="mt-3">
-                  <Settings data={experiments.data[id] ?? null} act={(action) => experiments.act(id, action)} />
+                  <ExperimentBoundary>
+                    <Settings data={experiments.data[id] ?? null} act={(action) => experiments.act(id, action)} />
+                  </ExperimentBoundary>
                 </div>
               )}
             </li>
