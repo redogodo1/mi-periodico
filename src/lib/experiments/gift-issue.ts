@@ -38,7 +38,7 @@ const pickOne = (list: string[]) => list[Math.floor(Math.random() * list.length)
 
 /** Plain text that ends at a sentence, or at a word with an ellipsis. */
 export function clip(raw: string, max: number): string {
-  const text = raw.replace(/[*_`#]+/g, "").replace(/\s+/g, " ").trim();
+  const text = raw.replace(/\*+|__+|`+|^#+\s/gm, "").replace(/\s+/g, " ").trim();
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
   const sentence = Math.max(...[". ", "? ", "! "].map((end) => cut.lastIndexOf(end)));

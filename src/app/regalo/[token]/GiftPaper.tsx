@@ -13,15 +13,20 @@ const timeFormat = inMadrid({ hour: "2-digit", minute: "2-digit" });
 
 const list = new Intl.ListFormat("es", { type: "conjunction" });
 
+/** The date goes once when it is the same for all. */
+function sourceLabels({ sources }: GiftStory) {
+  return sources.map((source, i) => ({ ...source, date: sources[i + 1]?.date === source.date ? "" : source.date }));
+}
+
 function Sources({ story, sample }: { story: GiftStory; sample?: boolean }) {
   if (sample) return <p className={styles.sources}>Noticia inventada para la muestra</p>;
   return (
     <p className={styles.sources}>
       {story.sources.length > 1 ? "Fuentes: " : "Fuente: "}
-      {story.sources.map(({ name, url, date }, i) => (
+      {sourceLabels(story).map(({ name, url, date }, i) => (
         <span key={url}>
           {i > 0 && " · "}
-          <a href={url} target="_blank" rel="noopener noreferrer">{name}</a>, {date}
+          <a href={url} target="_blank" rel="noopener noreferrer">{name}</a>{date && `, ${date}`}
         </span>
       ))}
     </p>
@@ -30,11 +35,26 @@ function Sources({ story, sample }: { story: GiftStory; sample?: boolean }) {
 
 const photoCredit = (story: GiftStory, sample?: boolean) => (sample ? "Ilustración de la muestra" : `Imagen: ${story.sources[0]?.name ?? "la fuente"}`);
 
+/**
+ * The type size that puts the whole copy in one A4, from the letters it has to hold. The line was fitted
+ * to the largest size that fits with 2 to 6 stories, short and at the limits of `gift-issue.ts`.
+ */
+function printLayout({ stories, missing }: GiftIssue) {
+  const letters = [
+    ...missing,
+    ...stories.flatMap((s) => [s.topic, s.title, s.body, ...s.sources.map(({ name, date }) => `${name}${date}`)]),
+  ].join("").length;
+  const dense = letters > 1600;
+  return { dense, printSize: Math.min(dense ? 10.15 - letters * 0.00067 : 8.3, 9).toFixed(2) };
+}
+
 /** The whole copy: a sheet on a table on screen, an A4 on paper. Always in paper colors, whatever the theme of the reader. */
 export function GiftPaper({ issue, createdAt, expiresAt, sample }: { issue: GiftIssue; createdAt: number; expiresAt: number; sample?: boolean }) {
   const { recipient, topics, dedication, stories, horoscope, correction, missing, written } = issue;
   const [lead, ...rest] = stories;
   const masthead = mastheadFor(recipient);
+  const longestWord = Math.max(...masthead.split(" ").map((w) => w.length));
+  const { dense, printSize } = printLayout(issue);
   const puzzle = makeWordSearch(puzzleWords(recipient, topics), `${recipient}${createdAt - (createdAt % 86_400_000)}`);
   const expiry = `el ${dayFormat.format(expiresAt)} a las ${timeFormat.format(expiresAt)}`;
 
@@ -45,7 +65,7 @@ export function GiftPaper({ issue, createdAt, expiresAt, sample }: { issue: Gift
         <PrintButton className={styles.print} />
       </div>
 
-      <main className={styles.sheet}>
+      <main className={styles.sheet} data-dense={dense} style={{ "--print-size": `${printSize}pt` } as CSSProperties}>
         <header>
           <p className={styles.folio}>
             <span>Año I, y último</span>
@@ -54,10 +74,10 @@ export function GiftPaper({ issue, createdAt, expiresAt, sample }: { issue: Gift
           </p>
           <div className={styles.mast}>
             <p className={styles.ear}><b>Tirada</b> un ejemplar,<br />y es este</p>
-            <h1 className={mastheadFont.className} style={{ "--letters": Math.max(masthead.length, 14) } as CSSProperties}>{masthead}</h1>
+            <h1 className={mastheadFont.className} style={{ "--letters": Math.max(masthead.length, 14), "--longest-word": longestWord } as CSSProperties}>{masthead}</h1>
             <p className={styles.ear}><b>Precio</b> ninguno:<br />es un regalo</p>
           </div>
-          <p className={styles.motto}>Diario independiente de {list.format(topics.map((t) => t.toLocaleLowerCase("es")))}</p>
+          <p className={styles.motto}>Diario independiente, especializado en: {topics.join("\u00a0· ")}</p>
         </header>
 
         <section className={styles.band} aria-label="Dedicatoria">
@@ -109,7 +129,10 @@ export function GiftPaper({ issue, createdAt, expiresAt, sample }: { issue: Gift
                   ))}
                 </tbody>
               </table>
-              <p>Busca {list.format(puzzle.words)}. Si te atascas, empieza por ti.</p>
+              <p>
+                Busca {list.format(puzzle.words)}.
+                {puzzle.words.includes(puzzleWords(recipient, [])[0]) && " Si te atascas, empieza por ti."}
+              </p>
             </section>
           )}
 

@@ -37,9 +37,32 @@
 .print:hover {
   background: var(--accent);
 }
+/* On a phone the present comes first, and the button waits at the end of it */
+@media (max-width: 47.99rem) {
+  .desk {
+    display: flex;
+    flex-direction: column;
+  }
+  .bar {
+    display: contents;
+  }
+  .bar p {
+    flex: none;
+    margin-bottom: 0.75rem;
+    padding: 0 1.15rem;
+    font-size: 0.8125rem;
+  }
+  .print {
+    order: 1;
+    align-self: center;
+    margin-top: 1.5rem;
+    font-size: 0.875rem;
+  }
+}
 
 /* Everything inside is in em, so print only changes this font size */
 .sheet {
+  width: 100%;
   position: relative;
   container-type: inline-size;
   max-width: 60rem;
@@ -80,10 +103,11 @@
 .mast {
   display: grid;
   align-items: center;
-  padding: 0.5em 0 0.15em;
+  padding: 0.5em 0 0.4em;
 }
 .mast h1 {
-  font-size: clamp(2.7em, calc(212cqi / var(--letters)), 7.6em);
+  /* The second limit keeps a very long name in one piece */
+  font-size: min(clamp(2.7em, calc(212cqi / var(--letters)), 7.6em), calc(180cqi / var(--longest-word)));
   line-height: 0.92;
   text-align: center;
   text-wrap: balance;
@@ -340,6 +364,9 @@
 .gone > p + p {
   margin-top: 0.8em;
 }
+.gone button {
+  margin-top: 1.2em;
+}
 /* What is left of the page: the columns, without a word */
 .blank {
   display: grid;
@@ -387,6 +414,12 @@
   margin: 9mm 11mm;
 }
 @media print {
+  /* The theme of the reader paints the page behind, and a dark one would print black on black */
+  html:has(.desk),
+  body:has(.desk) {
+    background: #fff;
+    color-scheme: light;
+  }
   .desk {
     --text-primary: #000;
     --text-muted: #333;
@@ -404,7 +437,7 @@
   .sheet {
     max-width: none;
     padding: 0;
-    font-size: 8.3pt;
+    font-size: var(--print-size);
     line-height: 1.32;
     background: none;
     box-shadow: none;
@@ -452,27 +485,27 @@
   .grid td {
     line-height: 1.35;
   }
-  .foot {
-    break-before: avoid;
+  /* A lot to read: the words get the room of the pictures */
+  .sheet[data-dense="true"] .band p {
+    font-size: 1.6em;
   }
-  /* Six stories: tighter, so the present still fits in one sheet */
-  .sheet:has(.story:nth-of-type(5)) {
-    font-size: 7.3pt;
-  }
-  .sheet:has(.story:nth-of-type(5)) .lead h2 {
+  .sheet[data-dense="true"] .lead h2 {
     font-size: 2.5em;
   }
-  .sheet:has(.story:nth-of-type(5)) .leadBody:has(img) {
-    grid-template-columns: 1fr 1fr;
+  .sheet[data-dense="true"] .leadBody:has(img) {
+    grid-template-columns: 1fr 1.45fr;
   }
-  .sheet:has(.story:nth-of-type(5)) .grid {
-    max-width: 13em;
-    font-size: 0.9em;
-  }
-  .sheet:has(.story:nth-of-type(5)) .photo img {
+  .sheet[data-dense="true"] .photo img {
     aspect-ratio: 2 / 1;
   }
-  .sheet:has(.story:nth-of-type(5)) .columns .photo {
+  .sheet[data-dense="true"] .columns .photo {
     display: none;
+  }
+  .sheet[data-dense="true"] .story h3 {
+    font-size: 1.3em;
+  }
+  .sheet[data-dense="true"] .grid {
+    max-width: 12em;
+    font-size: 0.85em;
   }
 }

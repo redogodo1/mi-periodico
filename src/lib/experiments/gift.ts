@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { getEnabledExperiments, getExperimentState, getJournal, saveExperimentState } from "../storage";
 import { gatherVerifiedNewsForQuery, normalizeSourceUrl } from "../web-search";
@@ -14,7 +15,10 @@ const SEARCH_MS = 17_000;
 const WRITE_MS = 40_000;
 /** After this, a run that never reported back does not block the next one. */
 const LOCK_MS = 60_000;
+/** Longer than a request takes from reading the state to saving it. */
+const SETTLE_MS = 800;
 const SOURCES_PER_TOPIC = 4;
+const BUSY = "Ya hay un ejemplar en la rotativa. Espera a que salga.";
 
 const IssueSchema = z.object({
   recipient: z.string(),
@@ -153,37 +157,49 @@ async function writeIssue(ctx: JournalContext, order: GiftOrder, startedAt: numb
 async function create(ctx: JournalContext, input: GiftOrder): Promise<GiftView> {
   const order = checkOrder(input);
   const startedAt = Date.now();
+  // Also the name of this run, so two that start in the same millisecond still differ
+  const run = startedAt + Math.random();
   const load = async () => sweepState(await ctx.loadState(), Date.now()).state;
 
   const before = await load();
-  if (before.workingSince) throw new ExperimentError("Ya hay un ejemplar en la rotativa. Espera a que salga.");
+  if (before.workingSince) throw new ExperimentError(BUSY);
   if (before.made.length >= GIFT_LIMITS.perDay) throw new ExperimentError(`Por hoy no queda papel: son ${GIFT_LIMITS.perDay} regalos cada 24 horas.`);
-  await ctx.saveState({ ...before, made: [...before.made, startedAt], workingSince: startedAt } satisfies GiftState);
+  await ctx.saveState({ ...before, made: [...before.made, run], workingSince: run } satisfies GiftState);
+  // The state has no atomic update: of several requests that all found it free, the last to save goes on
+  await sleep(SETTLE_MS);
+  if ((await load()).workingSince !== run) throw new ExperimentError(BUSY);
+
+  async function finish({ counts, gift }: { counts: boolean; gift?: Gift }): Promise<GiftState> {
+    const now = await load();
+    const after: GiftState = {
+      made: counts ? now.made : now.made.filter((at) => at !== run),
+      workingSince: null,
+      gifts: gift ? [gift, ...now.gifts] : now.gifts,
+    };
+    await ctx.saveState(after);
+    return after;
+  }
 
   let issue: GiftIssue | ExperimentError | null;
   try {
     issue = await writeIssue(ctx, order, startedAt);
   } catch (err) {
-    await ctx.saveState({ ...(await load()), workingSince: null } satisfies GiftState);
+    await finish({ counts: false });
     throw err;
   }
-
-  const now = await load();
   if (!issue) {
-    // Nothing to give, so it does not count
-    await ctx.saveState({ ...now, made: now.made.filter((at) => at !== startedAt), workingSince: null } satisfies GiftState);
+    await finish({ counts: false });
     throw new ExperimentError("No hemos encontrado noticias recientes y comprobadas de esos temas. Prueba con palabras más corrientes: «tortugas» en vez de «mi tortuga Paca».");
   }
   if (issue instanceof ExperimentError) {
-    await ctx.saveState({ ...now, workingSince: null } satisfies GiftState);
+    // It counts: the refusal already cost a Gemini call
+    await finish({ counts: true });
     throw issue;
   }
   const token = createGiftToken(ctx.journalId);
   const createdAt = Date.now();
   const gift: Gift = { id: crypto.randomUUID(), tokenHash: hashGiftToken(token), createdAt, expiresAt: createdAt + GIFT_HOURS * 3_600_000, issue };
-  const after: GiftState = { ...now, workingSince: null, gifts: [gift, ...now.gifts] };
-  await ctx.saveState(after);
-  return toView(after, { id: gift.id, path: `${GIFT_PATH}/${token}` });
+  return toView(await finish({ counts: true, gift }), { id: gift.id, path: `${GIFT_PATH}/${token}` });
 }
 
 export const gift: ServerExperiment = {

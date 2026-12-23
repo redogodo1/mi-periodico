@@ -19,11 +19,17 @@ const STAGES = [
 ];
 const STAGE_MS = 7_000;
 
-const whenFormat = new Intl.DateTimeFormat("es-ES", { weekday: "long", hour: "2-digit", minute: "2-digit" });
+// The hour the copy itself prints
+const whenFormat = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "long", hour: "2-digit", minute: "2-digit" });
 
 type Act = (action: unknown) => Promise<string | null>;
 
-function readLinks(): Record<string, string> {
+interface KeptLink {
+  path: string;
+  until: number;
+}
+
+function readLinks(): Record<string, KeptLink> {
   try {
     return JSON.parse(localStorage.getItem(LINKS_KEY) ?? "{}");
   } catch {
@@ -31,19 +37,23 @@ function readLinks(): Record<string, string> {
   }
 }
 
-/** The links of the gifts made in this browser. The server keeps only their hash, so nobody else can show them again. */
-function useLinks(view: GiftView): Record<string, string> {
-  const [links, setLinks] = useState<Record<string, string>>({});
+/**
+ * The links of the gifts made in this browser. The server keeps only their hash, so nobody else can show
+ * them again. Only time clears them: another journal may have its own here.
+ */
+function useLinks({ link, gifts }: GiftView): Record<string, KeptLink> {
+  const [links, setLinks] = useState<Record<string, KeptLink>>({});
   useEffect(() => {
-    const known = { ...readLinks(), ...(view.link && { [view.link.id]: view.link.path }) };
-    const alive = Object.fromEntries(Object.entries(known).filter(([id]) => view.gifts.some((g) => g.id === id)));
+    const until = gifts.find((g) => g.id === link?.id)?.expiresAt;
+    const known = { ...readLinks(), ...(link && until && { [link.id]: { path: link.path, until } }) };
+    const alive = Object.fromEntries(Object.entries(known).filter(([, kept]) => kept?.until > Date.now()));
     try {
       localStorage.setItem(LINKS_KEY, JSON.stringify(alive));
     } catch {
       // Private browsing: the link still works until the page closes
     }
     setLinks(alive);
-  }, [view]);
+  }, [link, gifts]);
   return links;
 }
 
@@ -161,6 +171,8 @@ export function GiftDialog({ view, act, onClose }: { view: GiftView; act: Act; o
     e.preventDefault();
     setPrinting(true);
     setError(null);
+    // The button that had the focus goes away with the form
+    dialogRef.current?.focus();
     const problem = await act({ type: "create", recipient: name, topics, dedication });
     setPrinting(false);
     setError(problem);
@@ -266,7 +278,7 @@ export function GiftDialog({ view, act, onClose }: { view: GiftView; act: Act; o
             <h2>{view.gifts.length ? "En la calle" : "No queda ninguno en la calle"}</h2>
             <p>{view.gifts.length ? "Mándale el enlace a quien lo espera. O a quien no lo espera, que es mejor." : "Los ejemplares caducan a las 24 horas o cuando los retiras."}</p>
             <ul>
-              {view.gifts.map((gift) => <GiftCard key={gift.id} gift={gift} path={links[gift.id]} act={act} />)}
+              {view.gifts.map((gift) => <GiftCard key={gift.id} gift={gift} path={links[gift.id]?.path} act={act} />)}
             </ul>
             <div className={styles.actions}>
               <button type="button" className={styles.secondary} disabled={!view.left} onClick={() => setWriting(true)}>

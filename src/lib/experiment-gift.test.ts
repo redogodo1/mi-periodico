@@ -93,6 +93,23 @@ test("one at a time and three a day", async () => {
   await assert.rejects(async () => gift.act!(ctx, create), /no queda papel/);
 });
 
+test("of two orders at once only one is printed, and one without news leaves no trace", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response("", { status: 500 }));
+  await ctx.saveState({ made: [], workingSince: null, gifts: [] });
+  const create = async () => gift.act!(ctx, { type: "create", ...order }).then(() => "", (err: Error) => err.message);
+  const answers = (await Promise.all([create(), create()])).sort();
+  assert.match(answers[0], /No hemos encontrado/);
+  assert.match(answers[1], /rotativa/);
+  assert.deepEqual(await ctx.loadState(), { made: [], workingSince: null, gifts: [] });
+});
+
+test("a run that dies stops blocking after a minute", () => {
+  const now = Date.now();
+  const at = (age: number) => sweepState({ made: [], workingSince: now - age, gifts: [] }, now).state.workingSince;
+  assert.ok(at(50_000));
+  assert.equal(at(61_000), null);
+});
+
 test("a broken state reads as an empty one", () => {
   for (const raw of [null, 7, "x", { gifts: "no" }, { gifts: [{ id: 1 }], made: null }]) {
     assert.deepEqual(sweepState(raw, Date.now()).state, { made: [], workingSince: null, gifts: [] });
@@ -139,6 +156,7 @@ test("without Gemini each topic gets its turn, and unrelated news are left out",
 test("texts are cut at a sentence or a word", () => {
   assert.equal(clip("Una frase entera. Otra que no cabe", 25), "Una frase entera.");
   assert.equal(clip("palabras largas seguidas", 18), "palabras largas…");
+  assert.equal(clip("**C# 14** y `#MeToo`", 50), "C# 14 y #MeToo");
 });
 
 test("the puzzle hides every word and is always the same for the same copy", () => {
