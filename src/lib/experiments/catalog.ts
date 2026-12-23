@@ -31,7 +31,7 @@ export const EXPERIMENTS = [
     id: "mutiny",
     name: "El motín",
     description: "De vez en cuando la redacción toma la portada y tú decides qué hacer con ella.",
-    ready: false,
+    ready: true,
   },
   {
     id: "mole",

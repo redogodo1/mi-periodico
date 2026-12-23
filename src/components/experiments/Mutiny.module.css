@@ -1,0 +1,149 @@
+/* The occupied front page: the accent floods the page and everything else is pinned on top of it. */
+.takeover {
+  position: relative;
+  margin-inline: -0.75rem;
+  padding: 0.75rem 1rem 2.5rem;
+  overflow: clip;
+  color: var(--on-accent);
+  background-color: var(--accent);
+  background-image: radial-gradient(color-mix(in srgb, var(--on-accent) 16%, transparent) 1.5px, transparent 1.6px);
+  background-size: 11px 11px;
+}
+
+.exit {
+  display: inline-flex;
+  flex-shrink: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.9rem;
+  border: 2px solid currentColor;
+  background: var(--accent);
+  color: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.exit:hover {
+  background: var(--on-accent);
+  color: var(--accent);
+}
+.takeover :focus-visible {
+  outline-color: currentColor;
+}
+
+.sheet {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform-origin: 50% 0;
+  filter: drop-shadow(0 6px 0 rgb(0 0 0 / 0.18));
+}
+
+.paper {
+  position: relative;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.22);
+}
+.paper :focus-visible {
+  outline-color: var(--accent);
+}
+.tape::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 108px;
+  height: 25px;
+  translate: -50% 0;
+  rotate: -2deg;
+  background: color-mix(in srgb, var(--text-muted) 34%, var(--bg-subtle));
+  clip-path: polygon(0 0, 3% 22%, 0 40%, 3% 62%, 0 100%, 100% 100%, 97% 74%, 100% 52%, 97% 26%, 100% 0);
+}
+
+.choice {
+  display: flex;
+  min-height: 64px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.6rem 1rem;
+  border: 3px solid var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: translate 0.12s ease, box-shadow 0.12s ease;
+  box-shadow: 4px 4px 0 var(--text-primary);
+}
+.choice:hover:not(:disabled) {
+  translate: 2px 2px;
+  box-shadow: 2px 2px 0 var(--text-primary);
+}
+.choice:active:not(:disabled) {
+  translate: 4px 4px;
+  box-shadow: none;
+}
+.choice:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.stamp {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
+  border: 4px double currentColor;
+  color: var(--accent-text);
+  font-size: 1.25rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 0.6rem;
+  rotate: -6deg;
+}
+
+/* The edge of an airmail envelope */
+.airmail {
+  border: 8px solid;
+  border-image: repeating-linear-gradient(135deg, var(--accent) 0 12px, var(--bg-surface) 12px 20px, var(--text-primary) 20px 32px, var(--bg-surface) 32px 40px) 8;
+}
+
+@media (min-width: 640px) {
+  .takeover {
+    margin-inline: 0;
+    padding: 1.25rem 1.75rem 3rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .manifesto {
+    rotate: 0.8deg;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    animation: unfurl 0.7s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  }
+  .bob {
+    animation: bob 1.1s ease-in-out infinite alternate;
+  }
+  .stamp {
+    animation: thump 0.35s 0.25s ease-in both;
+  }
+}
+@keyframes unfurl {
+  from {
+    transform: scaleY(0.05) rotate(-2deg);
+  }
+}
+@keyframes bob {
+  to {
+    transform: translateY(-7px);
+  }
+}
+@keyframes thump {
+  from {
+    opacity: 0;
+    scale: 2.4;
+  }
+}
