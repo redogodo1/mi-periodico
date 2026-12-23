@@ -55,7 +55,7 @@ export const EXPERIMENTS = [
     id: "gift",
     name: "Número único",
     description: "Regala a alguien un periódico sobre sus gustos, con un enlace que caduca.",
-    ready: false,
+    ready: true,
   },
 ] as const satisfies ReadonlyArray<{ id: string; name: string; description: string; ready: boolean }>;
 
