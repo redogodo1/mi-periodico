@@ -48,8 +48,8 @@ export const EXPERIMENTS = [
   {
     id: "hijack",
     name: "Secuestro de portada",
-    description: "Otro lector puede tomar tu portada. La recuperas contestando una pregunta.",
-    ready: false,
+    description: "Otro lector puede tomar tu portada un día. La recuperas contestando una pregunta. Quien también juega ve el nombre de tu periódico.",
+    ready: true,
   },
   {
     id: "gift",

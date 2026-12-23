@@ -1,0 +1,521 @@
+/* The room, the paper and the clippings are objects with their own colors, the same in every theme.
+   Everything around them uses the theme variables. */
+
+.room {
+  --ink: #1b1712;
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  padding: 1rem 0.875rem 1.75rem;
+  color: #f4ead6;
+  background:
+    radial-gradient(ellipse 75% 85% at 40% 12%, rgb(255 214 140 / 0.42), rgb(255 190 100 / 0.12) 55%, transparent 78%),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 2px, transparent 2px 120px),
+    #2b211b;
+  box-shadow: inset 0 0 90px rgb(0 0 0 / 0.75);
+}
+
+.lamp {
+  /* Behind the buttons there is no room for it on a phone; its light stays */
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 40%;
+  width: 4px;
+  height: 34px;
+  background: #0d0a08;
+  transform-origin: top;
+  animation: sway 5s ease-in-out infinite alternate;
+}
+.lamp::after {
+  content: "";
+  position: absolute;
+  top: 28px;
+  left: -36px;
+  width: 76px;
+  height: 26px;
+  border-radius: 50% 50% 8% 8% / 90% 90% 10% 10%;
+  background: linear-gradient(#0f4a3d, #0a2f28);
+  box-shadow: 0 9px 16px 2px rgb(255 226 160 / 0.85);
+}
+
+.topBar {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.tag {
+  display: inline-block;
+  border: 1px dashed currentColor;
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  margin-top: 0.35rem;
+}
+.clock span {
+  border-radius: 0.35rem;
+  background: #0a0706;
+  padding: 0.1rem 0.55rem;
+  color: #ff6a55;
+  font: 700 1.5rem/1.35 "Courier New", Courier, monospace;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 9px rgb(255 80 60 / 0.65);
+}
+.clock small {
+  font-size: 0.75rem;
+}
+
+.police {
+  display: inline-flex;
+  min-height: 48px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.6rem;
+  background: #1d4ed8;
+  padding: 0 0.9rem;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.police:hover {
+  background: #1e40af;
+}
+
+.scene {
+  position: relative;
+  display: grid;
+  gap: 1.75rem;
+  margin-top: 2rem;
+}
+.noteSide,
+.photoSide {
+  min-width: 0;
+}
+
+/* clip-path cuts shadows off, so the wrapper casts them */
+.sheetShadow {
+  position: relative;
+  filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.5));
+  rotate: -0.8deg;
+}
+.tape {
+  position: absolute;
+  z-index: 1;
+  top: -12px;
+  left: 42%;
+  width: 92px;
+  height: 26px;
+  rotate: 3deg;
+  background: rgb(238 222 170 / 0.82);
+  clip-path: polygon(0 0, 4% 20%, 0 40%, 4% 60%, 0 80%, 3% 100%, 100% 100%, 97% 80%, 100% 60%, 96% 40%, 100% 20%, 97% 0);
+}
+.sheet {
+  --ink: #1b1712;
+  padding: 2rem 1rem 2.25rem;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(94deg, transparent 49.7%, rgb(0 0 0 / 0.1) 50%, rgb(255 255 255 / 0.2) 50.3%, transparent 51%),
+    linear-gradient(1deg, transparent 54.7%, rgb(0 0 0 / 0.08) 55%, rgb(255 255 255 / 0.18) 55.2%, transparent 56%);
+  clip-path: polygon(
+    0 0.4%, 12% 0, 38% 0.5%, 70% 0, 100% 0.6%, 99.6% 40%, 100% 97.6%, 95% 99%, 90% 97.9%, 83% 99.4%, 76% 98.2%, 69% 99.8%,
+    61% 98.3%, 54% 99.5%, 46% 98%, 38% 99.6%, 30% 98.4%, 23% 99.8%, 15% 98.2%, 8% 99.4%, 3% 98.1%, 0 99%
+  );
+}
+.sheet[data-scene="photo"] { --paper: #d3b083; }
+.sheet[data-scene="paper"] { --paper: #f4c3a8; }
+.sheet[data-scene="cat"] { --paper: #b5d8c0; }
+.sheet :focus-visible {
+  outline-color: var(--ink);
+}
+
+.ransom {
+  font-size: clamp(2.1rem, 10.5vw, 3.4rem);
+}
+.preview {
+  font-size: clamp(1.5rem, 7vw, 2.3rem);
+}
+.cutout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.22em 0.32em;
+  line-height: 1;
+}
+.cutout[data-long] {
+  font-size: 0.7em;
+}
+.word {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.03em;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 0.45));
+}
+.scrap {
+  display: inline-block;
+  padding: 0.09em 0.15em 0.11em;
+  animation: glue 0.24s ease-out backwards;
+}
+
+.typed {
+  margin-top: 1.25rem;
+  font: 700 1rem/1.45 "Courier New", Courier, monospace;
+  overflow-wrap: anywhere;
+}
+.signature {
+  margin-top: 0.6rem;
+  font: 700 1.05rem/1.3 "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.riddle {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1.1rem;
+  border: 2px dashed var(--ink);
+  background: rgb(255 253 245 / 0.72);
+  padding: 0.9rem;
+}
+.riddle label {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.answer {
+  min-height: 48px;
+  min-width: 0;
+  flex: 1;
+  border: 2px solid var(--ink);
+  background: #fffdf7;
+  padding: 0 0.75rem;
+  color: var(--ink);
+  font-size: 1rem;
+  caret-color: var(--ink);
+}
+.ink {
+  min-height: 48px;
+  background: var(--ink);
+  padding: 0 1.25rem;
+  color: #fff8ea;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ink:hover {
+  background: #3b322a;
+}
+.tries {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.tries span {
+  letter-spacing: 0.15em;
+}
+.taunt {
+  color: #8f1218;
+  font-weight: 700;
+}
+.taunt:empty {
+  display: none;
+}
+.fineToggle {
+  min-height: 44px;
+  margin-top: 0.5rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.fines {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+}
+.fines button {
+  min-height: 48px;
+  border-left: 4px solid var(--ink);
+  background: rgb(255 253 245 / 0.72);
+  padding: 0.6rem 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+.fines button:hover {
+  background: #fffdf5;
+}
+
+.polaroid {
+  position: relative;
+  max-width: 21rem;
+  margin: 0 auto;
+  rotate: 2.5deg;
+  background: #fbf8f0;
+  padding: 0.75rem 0.75rem 0.9rem;
+  color: #1b1712;
+  box-shadow: 0 14px 22px rgb(0 0 0 / 0.55);
+}
+.polaroid figcaption {
+  margin-top: 0.7rem;
+  font: 700 0.95rem/1.35 "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+  text-align: center;
+}
+.photo {
+  display: block;
+  width: 100%;
+  /* Also crops the black bars of the YouTube covers */
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #cfc5b2;
+  filter: contrast(1.08) saturate(0.75) sepia(0.18);
+}
+.blindfold {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.clipping {
+  display: grid;
+  width: 100%;
+  max-width: 24rem;
+  gap: 0.4rem;
+  margin: 1.5rem auto 0;
+  rotate: -1.2deg;
+  background: #f6f0e2;
+  padding: 0.9rem 1rem;
+  color: #1b1712;
+  text-align: left;
+  box-shadow: 0 8px 14px rgb(0 0 0 / 0.45);
+  cursor: pointer;
+}
+.clipping span {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.clipping:hover span {
+  text-decoration: underline;
+}
+.clipping small {
+  color: #5b4d3d;
+  font-size: 0.8125rem;
+}
+
+.hostages {
+  overflow: hidden;
+  background: #c79a5f;
+  padding: 0.6rem 1rem;
+  color: #1b1712;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  text-align: center;
+  clip-path: polygon(0 0, 0.6% 25%, 0 50%, 0.7% 75%, 0 100%, 100% 100%, 99.4% 75%, 100% 50%, 99.3% 25%, 100% 0);
+}
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  border: 2px dashed var(--accent);
+  border-radius: 0.75rem;
+  background: var(--bg-surface);
+  padding: 0.6rem 0.75rem;
+  font-size: 0.875rem;
+}
+.strip p {
+  flex-basis: 12rem;
+}
+
+.ended {
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 1rem;
+  background: var(--bg-surface);
+}
+.ended[data-outcome="paid"] {
+  border: 5px double var(--text-primary);
+  border-radius: 0;
+}
+.endedBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.1rem 1.1rem 1.2rem;
+}
+.confession {
+  margin: 0.5rem 0;
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+.policeTape {
+  overflow: hidden;
+  background: linear-gradient(90deg, #1d4ed8 50%, #b91c1c 50%) 0 0 / 480px 100%;
+  padding: 0.4rem 0;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 800;
+  white-space: nowrap;
+  animation: tape 0.9s ease-out;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  padding: 0.4rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.secondary {
+  border-color: var(--text-muted);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.primary:hover,
+.secondary:hover {
+  filter: brightness(0.94);
+}
+.primary:disabled,
+.police:disabled,
+.ink:disabled {
+  opacity: 0.6;
+}
+
+.target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  border-top: 1px solid var(--border-color);
+  padding-top: 0.6rem;
+}
+.target > div {
+  flex-basis: 9rem;
+}
+
+.desk {
+  border-radius: 0.75rem;
+  background: #2b211b;
+  padding: 1.5rem 1rem 1.25rem;
+}
+.desk .sheet {
+  padding: 1.5rem 0.9rem 1.6rem;
+}
+.fieldLabel {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.input {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--text-muted);
+  border-radius: 0.6rem;
+  background: var(--bg-page);
+  padding: 0.6rem 0.75rem;
+  color: var(--text-primary);
+  font-size: 1rem;
+}
+.choice {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border: 1px solid var(--text-muted);
+  border-radius: 0.6rem;
+  padding: 0 0.9rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.choice:has(:checked) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.choice:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  .lamp {
+    display: block;
+  }
+  .room {
+    padding: 1.5rem 1.75rem 2.25rem;
+  }
+  .clock span {
+    font-size: 1.9rem;
+  }
+  .police {
+    padding: 0 1.25rem;
+    font-size: 1rem;
+  }
+  .sheet {
+    padding: 2.25rem 2rem 2.5rem;
+  }
+  .endedBody {
+    flex-direction: row;
+    align-items: center;
+    padding: 1.25rem 1.5rem;
+  }
+}
+@media (min-width: 900px) {
+  .photoSide {
+    margin-top: 0.75rem;
+  }
+  .scene {
+    margin-top: 1.5rem;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 2.5rem;
+  }
+}
+
+@keyframes glue {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+@keyframes sway {
+  from { rotate: -3deg; }
+  to { rotate: 3deg; }
+}
+@keyframes tape {
+  from { transform: translateX(-100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scrap,
+  .lamp,
+  .policeTape {
+    animation: none;
+  }
+}
