@@ -1,0 +1,33 @@
+/* animate: one entrance per new edition, plus press and hover feedback. The article itself never moves. */
+.k { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+.mov .cover > img { animation: foto 900ms var(--ease-out) backwards; }
+.mov .cover h1 { animation: cabecera 420ms var(--ease-out) backwards; }
+.mov .main h2 { animation: golpe 420ms var(--ease-out) 260ms backwards; }
+.mov .main p { animation: sube 300ms var(--ease-out) 420ms backwards; }
+.mov .lines div { animation: sube 300ms var(--ease-out) 480ms backwards; }
+.mov .lines div:nth-child(2) { animation-delay: 530ms; }
+.mov .lines div:nth-child(3) { animation-delay: 570ms; }
+.mov .seal { animation: sello 420ms var(--ease-out) 700ms backwards; }
+@keyframes foto { from { opacity: 0; transform: scale(1.08); } }
+@keyframes cabecera { from { transform: translateY(-100%); } }
+@keyframes golpe { from { opacity: 0; transform: rotate(-3deg) scale(1.18); } }
+@keyframes sube { from { opacity: 0; transform: translateY(8px); } }
+@keyframes sello { from { opacity: 0; transform: rotate(-28deg) scale(1.5); } }
+@keyframes fundido { from { opacity: 0; } }
+
+.k .in article { cursor: pointer; transition: transform 160ms var(--ease-out); }
+.k .in article:active { transform: scale(0.98); }
+.k .in .im img { transition: transform 240ms var(--ease-out); }
+.k .in .tag { transition: transform 160ms var(--ease-out); }
+.k .leer button { transition: transform 160ms var(--ease-out), background-color 160ms ease, color 160ms ease; }
+.k .leer button:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) {
+  .k .in article:hover .im img { transform: scale(1.03); }
+  .k .in article:hover .tag { transform: rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mov .cover > img, .mov .main h2, .mov .main p, .mov .lines div, .mov .seal { animation-name: fundido; }
+  .mov .cover h1 { animation: none; }
+  .k .in article, .k .in .im img, .k .in .tag { transition: none; }
+}
+#otra { position: fixed; right: 12px; bottom: 76px; z-index: 9; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: #111; color: #fff; font: 600 14px system-ui; cursor: pointer; }
