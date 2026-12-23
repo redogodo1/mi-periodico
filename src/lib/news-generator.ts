@@ -9,6 +9,7 @@ import {
   type DraftingGemini,
 } from "./gemini";
 import { startEditionExperiments } from "./experiments";
+import type { DraftArticle } from "./experiments/types";
 import { GeminiRpmLimiter } from "./gemini-limiter";
 import { buildEditorialLearningProfile, type EditorialLearningProfile } from "./learning";
 import { SECTIONS, SEED_TOPIC_LABELS } from "./profile";
@@ -480,6 +481,7 @@ ${reportsText}`;
         sourceLinks: verified.verifiedLinks,
         repoKey: config.repoKey,
         importance: toImportance(draft.importance, 6, 8),
+        withExtraInstructions: parsed.withExtraInstructions,
       };
       })
     );
@@ -619,7 +621,7 @@ Devuelve SOLO JSON válido:
   if (deadlineState.deadlineHit) onDeadline?.();
   if (!parsed) return [];
 
-  const out: Array<Omit<Article, "id" | "editionId" | "publishedAt">> = [];
+  const out: DraftArticle[] = [];
   for (const draft of parsed.articles.slice(0, targetCount)) {
     if (!draft || typeof draft.title !== "string" || typeof draft.bodyMarkdown !== "string" || !draft.bodyMarkdown.trim()) {
       continue;
@@ -650,6 +652,7 @@ Devuelve SOLO JSON válido:
       sourceLinks: media.sourceLinks,
       repoKey: null,
       importance: toImportance(draft.importance, 1, 5),
+      withExtraInstructions: parsed.withExtraInstructions,
     });
   }
   return out;

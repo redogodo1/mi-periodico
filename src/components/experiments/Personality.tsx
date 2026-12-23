@@ -33,17 +33,17 @@ function Cover({ data, edition, articles, children }: CoverProps) {
             <span className="sr-only">Ver sus instrucciones</span>
           </summary>
           <div className="max-w-prose space-y-2 pb-1 pt-2 text-sm" style={{ color: "var(--text-secondary)" }}>
-            <p className="whitespace-pre-line wrap-anywhere">{signed.text}</p>
+            {signed.text && <p className="whitespace-pre-line wrap-anywhere">{signed.text}</p>}
             <p>
-              Tiene orden de no tocar datos, cifras, citas ni fuentes, y de callarse ante una tragedia. Los vídeos y las
-              newsletters se resumen sin personaje.
+              Tiene orden de no tocar datos, cifras, citas ni fuentes, y de callarse ante una tragedia. Las noticias que
+              firma lo dicen en su «Contraste de fuentes»; los vídeos y las newsletters se resumen sin personaje.
             </p>
           </div>
         </details>
       ) : (
         hiredLater && voice && (
           <p className="border-l-4 pl-4 font-editorial text-base leading-snug" style={{ borderColor: "var(--border-color)", color: "var(--text-secondary)" }}>
-            Esta edición salió sin personaje. La próxima la escribe <em>{voice.name}</em>.
+            Esta edición salió sin personaje. Las nuevas las escribe <em>{voice.name}</em>.
           </p>
         )
       )}
@@ -87,7 +87,13 @@ function TrialResult({ trial }: { trial: Trial }) {
 }
 
 function Settings({ data, act }: ExperimentProps) {
-  const { voice = null, candidates = [], trial: lastTrial = null } = (data ?? {}) as Partial<PersonalityData>;
+  // Without data nobody knows who is hired, and the form starts with whoever is
+  if (!data) return <p className="border-t pt-4 text-sm" style={{ ...MUTED, borderColor: "var(--border-color)" }}>No se sabe aún quién escribe tu periódico. Si esto sigue aquí en un momento, recarga la página.</p>;
+  return <Casting data={data as PersonalityData} act={act} />;
+}
+
+function Casting({ data, act }: { data: PersonalityData; act: ExperimentProps["act"] }) {
+  const { voice, candidates, trial: lastTrial } = data;
   const [draft, setDraft] = useState<Voice>(voice ?? { name: "", text: "" });
   // Stays while the reader edits its text, so the field does not jump up as they type
   const [heard, setHeard] = useState(() => PRESETS.find((p) => p.name === voice?.name) ?? null);

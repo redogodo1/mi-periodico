@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { GoogleGenAI } from "@google/genai";
 import { firstParagraph, personality, strayFigures, styleInstructions } from "./experiments/personality";
 import { AUDITION_NEWS, NAME_MAX, PRESETS, TEXT_MAX, type PersonalityData } from "./experiments/personality-voices";
 import type { DraftArticle, GenerationContext, ReadContext } from "./experiments/types";
+import { draftArticlesWithGemini } from "./gemini";
+import { GeminiRpmLimiter } from "./gemini-limiter";
 import type { Article, Edition } from "./types";
 
 const VOICE = { name: "El gato", text: "Desdén elegante. Nació en 1987." };
@@ -58,18 +61,36 @@ test("an edition is signed by the voice that drafted it, even if the reader hire
   assert.match(await personality.draftingInstructions!(j.run()), /El gato/);
   await act(j.page(), { type: "hire", name: "Otra", text: "Otra cosa" });
 
-  const video = { ...article, verificationNote: "Resumen de un vídeo de Canal.", sourceLinks: [{ title: "v", url: "https://y.test", isOfficial: false }] };
-  const newsletter = { ...article, sectionSlug: "newsletters" };
-  const drafts: DraftArticle[] = [article, video, newsletter];
+  const rescued = { ...article, withExtraInstructions: false };
+  const drafts: DraftArticle[] = [{ ...article, withExtraInstructions: true }, rescued, article];
   const [voiced, ...rest] = await personality.afterDraft!(j.run(), drafts);
   assert.match(voiced.verificationNote, /^Según la marca\. Escrita con la personalidad «El gato»/);
-  assert.deepEqual(rest, [video, newsletter]);
+  assert.deepEqual(rest, [rescued, article]);
 
   await personality.afterSave!(j.run(), edition, [article]);
   const data = await read(j.page());
   assert.deepEqual(data.signed, VOICE);
   assert.equal(data.voice?.name, "Otra");
   assert.equal((await read(j.page({ edition: { ...edition, id: "e0" } }))).signed, null);
+});
+
+test("an edition the fallback model wrote without the voice is not signed", async () => {
+  const j = journal({ voice: VOICE, since: "2026-12-01T00:00:00Z", signatures: [] });
+  await personality.draftingInstructions!(j.run());
+  const drafts: DraftArticle[] = [{ ...article, withExtraInstructions: false }];
+  assert.deepEqual(await personality.afterDraft!(j.run(), drafts), drafts);
+  await personality.afterSave!(j.run(), edition, [article]);
+  assert.equal((await read(j.page())).signed, null);
+});
+
+test("an edition whose signature was not saved is known by its labels", async () => {
+  const j = journal();
+  await act(j.page(), { type: "hire", ...VOICE });
+  await personality.draftingInstructions!(j.run());
+  const [voiced] = await personality.afterDraft!(j.run(), [{ ...article, withExtraInstructions: true }]);
+  const data = await read(j.page({ articles: [{ ...article, ...voiced }] }));
+  assert.deepEqual(data.signed, { name: VOICE.name, text: "" });
+  assert.equal(data.hiredLater, false);
 });
 
 test("without a voice nothing is added or signed", async () => {
@@ -102,4 +123,22 @@ test("a try without Gemini, with a bad answer or with bad input says so", async 
 test("the first paragraph skips headings and lists, and the article's figures are known", () => {
   assert.equal(firstParagraph("### Título\nTexto *uno*.\n\nDos."), "Texto uno.");
   assert.deepEqual(strayFigures({ title: "299", subtitle: "1987", paragraph: "2" }, article, VOICE), []);
+  const same = { ...article, bodyMarkdown: "Son 2650 millones, un 82,7% y la v1.2.3." };
+  assert.deepEqual(strayFigures({ title: "2.650", subtitle: "82.7", paragraph: "1.2.3 y 265" }, same, VOICE), ["265"]);
+});
+
+test("a batch says whether its prompt carried the extra instructions", async () => {
+  const draft = (answers: string[]) => {
+    const prompts: string[] = [];
+    const ai = { models: { generateContent: async (r: { contents: string }) => (prompts.push(r.contents), { text: answers.shift() }) } };
+    const limiter = () => new GeminiRpmLimiter(11, 62000);
+    const gemini = {
+      ai: ai as unknown as GoogleGenAI, limiter: limiter(), fallbackLimiter: limiter(), lostBatches: 0, rescuedBatches: 0, extraInstructions: "VOZ",
+    };
+    return draftArticlesWithGemini(gemini, "BASE", 1000, 2, undefined, { deadlineHit: false }).then((result) => ({ result, prompts }));
+  };
+  assert.equal((await draft(['{"articles":[]}'])).result?.withExtraInstructions, true);
+  const { result, prompts } = await draft(["roto", '{"articles":[]}']);
+  assert.equal(result?.withExtraInstructions, false);
+  assert.equal(prompts.at(-1), "BASE");
 });

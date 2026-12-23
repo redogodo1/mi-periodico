@@ -27,7 +27,7 @@ export interface Trial {
 
 export interface PersonalityData {
   voice: Voice | null;
-  /** The personality that wrote the edition on screen. */
+  /** The personality that wrote the edition on screen. Its text is empty when only the articles' labels tell. */
   signed: Voice | null;
   /** The edition on screen came out before the current personality was hired. */
   hiredLater: boolean;
@@ -39,7 +39,7 @@ export interface PersonalityData {
 export interface Preset extends Voice {
   /** How it would tell AUDITION_NEWS. Written by hand, so choosing works without Gemini. */
   audition: string;
-  /** Printed next to its name on the front page. */
+  /** Printed next to its name on the front page. About itself and never about the news, which may include a death. */
   aside: string;
 }
 
@@ -57,7 +57,7 @@ export const PRESETS: Preset[] = [
     name: "El gato de la redacción",
     text: "Es un gato y escribe por aburrimiento. Juzga cada noticia según afecte a su siesta, a su plato o a su dignidad. Frases cortas, desdén elegante, cero entusiasmo por los humanos y sus aparatos. Muy de vez en cuando algo le impresiona, y le da rabia que se le note.",
     audition: "Doce bancos nuevos en el parque. Los doce son míos.",
-    aside: "Ninguna de estas noticias mereció que se levantara.",
+    aside: "Ha trabajado sin bajarse del radiador.",
   },
   {
     name: "La vecina del cuarto",
@@ -81,13 +81,13 @@ export const PRESETS: Preset[] = [
     name: "El abuelo de 1987",
     text: "Asegura que todo esto ya pasó en 1987 y que entonces se hacía con dos cables y un destornillador. Gruñón, tierno, alérgico a las suscripciones y a las cosas que se actualizan solas. Cuando algo le parece bien, lo admite a regañadientes. Sus batallitas son vagas y se nota que son suyas.",
     audition: "Doce bancos nuevos. En 1987 había un bordillo y nadie se quejaba.",
-    aside: "Todo esto ya lo vio en 1987, y con menos cables.",
+    aside: "Ha trabajado con dos cables y un destornillador.",
   },
   {
     name: "La detective de guardia",
     text: "Cine negro con gabardina y café recalentado. Cada noticia es un caso, cada nota de prensa una coartada y cada versión 2.0 alguien que vuelve al lugar del crimen. Frases cortas. Cínica por fuera, justiciera por dentro. Siempre se pregunta quién gana con esto.",
     audition: "Doce bancos. Un parque. Demasiado sitio para sentarse y nadie con ganas de hablar.",
-    aside: "Caso cerrado. De momento.",
+    aside: "Ha dejado la gabardina secándose en la redacción.",
   },
   {
     name: "Minuto 93",

@@ -1,8 +1,7 @@
 import { z } from "zod";
-import { SECTIONS } from "../profile";
 import type { Article } from "../types";
 import { NAME_MAX, TEXT_MAX, type PersonalityData, type Trial, type TrialText, type Voice } from "./personality-voices";
-import { ExperimentError, type DraftArticle, type GenerationContext, type ReadContext, type ServerExperiment } from "./types";
+import { ExperimentError, type GenerationContext, type ReadContext, type ServerExperiment } from "./types";
 
 const VoiceSchema = z.object({
   name: z.string().trim().min(1).max(NAME_MAX),
@@ -65,11 +64,8 @@ CÓMO USARLA (manda sobre la personalidad)
 6. No cambian la selección de noticias, la extensión, la importancia, la verificación, los campos ni el formato JSON pedidos.`;
 }
 
-/** Videos and newsletters have their own prompts, which the voice does not reach. */
-export function isVoiced(a: DraftArticle | Article): boolean {
-  if (SECTIONS.some((s) => s.slug === a.sectionSlug && s.source === "newsletter")) return false;
-  return !(a.sourceLinks.length === 1 && a.verificationNote.startsWith("Resumen de un vídeo de "));
-}
+const LABEL = /Escrita con la personalidad «(.+)»: el tono y las opiniones, si las hay, son suyos\.$/s;
+const labelFor = (name: string) => `Escrita con la personalidad «${name}»: el tono y las opiniones, si las hay, son suyos.`;
 
 /** The start of an article: its first paragraph of prose, without Markdown. */
 export function firstParagraph(markdown: string): string {
@@ -83,7 +79,9 @@ export function firstParagraph(markdown: string): string {
     .replace(/\s+/g, " ");
 }
 
-const figures = (text: string) => text.match(/\d+(?:[.,:]\d+)*/g) ?? [];
+/** Written the same way, so "2.650" and "2650", or "82,7" and "82.7", are not taken for different figures. */
+const figures = (text: string) =>
+  (text.match(/\d+(?:[.,:]\d+)*/g) ?? []).map((f) => f.replace(/\.(?=\d{3}(?!\d))/g, "").replace(",", "."));
 
 /** The figures of the rewrite that are neither in the article nor in the personality itself. */
 export function strayFigures(after: TrialText, article: Article, voice: Voice): string[] {
@@ -120,10 +118,13 @@ Devuelve SOLO JSON válido:
 
 function view({ voice, since, signatures }: State, { edition, articles }: ReadContext, trial: Trial | null = null): PersonalityData {
   const signature = edition && signatures.find((s) => s.editionId === edition.id);
+  // An edition out of time is published without saving its signature, but its articles are labelled
+  const label = articles.map((a) => LABEL.exec(a.verificationNote)?.[1]).find(Boolean);
+  const signed = signature ? { name: signature.name, text: signature.text } : label ? { name: label, text: "" } : null;
   return {
     voice,
-    signed: signature ? { name: signature.name, text: signature.text } : null,
-    hiredLater: Boolean(voice && edition && !signature && Date.parse(since) > Date.parse(edition.createdAt)),
+    signed,
+    hiredLater: Boolean(voice && edition && !signed && Date.parse(since) > Date.parse(edition.createdAt)),
     candidates: articles.map(({ id, title }) => ({ id, title })),
     trial,
   };
@@ -142,13 +143,16 @@ export const personality: ServerExperiment = {
   async afterDraft(ctx, articles) {
     const voice = draftingVoice.get(ctx.log);
     if (!voice) return articles;
-    const label = `Escrita con la personalidad «${voice.name}»: el tono y las opiniones son suyos.`;
-    return articles.map((a) => (isVoiced(a) ? { ...a, verificationNote: `${a.verificationNote} ${label}`.trim() } : a));
+    // Every batch was rescued without the voice: nobody signs this edition
+    if (!articles.some((a) => a.withExtraInstructions)) draftingVoice.delete(ctx.log);
+    return articles.map((a) =>
+      a.withExtraInstructions ? { ...a, verificationNote: `${a.verificationNote} ${labelFor(voice.name)}`.trim() } : a
+    );
   },
 
-  async afterSave(ctx, edition, articles) {
+  async afterSave(ctx, edition) {
     const voice = draftingVoice.get(ctx.log);
-    if (!voice || !articles.some(isVoiced)) return;
+    if (!voice) return;
     const state = await loadPersonality(ctx);
     const signatures = [{ ...voice, editionId: edition.id }, ...state.signatures].slice(0, MAX_SIGNATURES);
     await ctx.saveState({ ...state, signatures });
