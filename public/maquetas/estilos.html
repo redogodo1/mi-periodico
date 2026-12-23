@@ -1,0 +1,108 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Cuatro estilos para El Diario Personal</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Passion+One:wght@400;700;900&family=Barlow+Condensed:wght@500;700&family=VT323&family=IBM+Plex+Mono:wght@400;600&family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}body{padding-bottom:84px;overflow-x:hidden}img{display:block;width:100%;height:100%;object-fit:cover}h1,h2,h3{text-wrap:balance}
+.s{display:none;min-height:100vh}.s.on{display:block}
+nav.pick{position:fixed;inset:auto 0 0;z-index:9;display:flex;gap:6px;justify-content:center;padding:10px;background:#fff;border-top:1px solid #bbb;font:600 14px system-ui;overflow-x:auto}
+nav.pick button{font:inherit;min-height:44px;padding:0 14px;border:1px solid #999;border-radius:8px;background:#fff;color:#111;white-space:nowrap;cursor:pointer}nav.pick button[aria-pressed=true]{background:#111;color:#fff}
+@media(max-width:600px){nav.pick{justify-content:flex-start}nav.pick button{padding:0 10px;font-size:13px}}
+
+/* A · Dos tintas */
+#a{--p:#f1f3f0;--k:#1d3a9e;--c:#ff5a47;background:var(--p);color:var(--k);font-family:"Bricolage Grotesque",sans-serif;transition:background .5s,color .5s}
+#a.tarde{--p:#f4eef6;--k:#38206b;--c:#ff9a1f}
+#a .w{max-width:1180px;margin:auto;padding:20px}
+#a .top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}
+#a .top button{font:inherit;font-weight:700;color:var(--k);background:var(--c);mix-blend-mode:multiply;border:0;min-height:44px;padding:0 18px;border-radius:99px;cursor:pointer}
+#a h1{position:relative;font-size:clamp(48px,14.9vw,186px);font-weight:800;font-stretch:75%;line-height:.82;letter-spacing:-.03em;margin:22px 0 30px;color:var(--c);mix-blend-mode:multiply}
+#a h1:after{content:attr(data-t);position:absolute;left:.022em;top:.026em;width:100%;color:var(--k);mix-blend-mode:multiply}
+#a h2,#a h3{font-weight:800;font-stretch:80%;letter-spacing:-.025em;line-height:1}
+#a .lead{display:grid;grid-template-columns:7fr 5fr;gap:34px;align-items:end;margin-bottom:46px}
+#a .lead h2{font-size:clamp(34px,4.7vw,62px)}#a .lead p{margin-top:16px;font-size:19px;line-height:1.45}
+#a .lead .ht{aspect-ratio:4/3}
+#a .g{display:grid;grid-template-columns:repeat(12,1fr);gap:40px 26px}
+#a .g article{grid-column:span 4}#a .g article:nth-child(4),#a .g article:nth-child(5){grid-column:span 6}
+#a .g .ht{aspect-ratio:3/2;margin-bottom:14px}#a .g h3{font-size:27px}#a .g small,#a .lead small{display:inline-block;font-size:15px;font-weight:600;margin-bottom:8px;background:linear-gradient(var(--c),var(--c)) 0 100%/100% 45% no-repeat;padding:0 4px}
+.ht{mix-blend-mode:multiply;position:relative;isolation:isolate;overflow:hidden}
+.ht>span{position:absolute;inset:0;mix-blend-mode:multiply}
+.ht>span>i{position:absolute;inset:0;background:radial-gradient(circle,#000,#fff 72%) 0 0/5px 5px;filter:contrast(14)}
+.ht>span img{position:absolute;inset:0;opacity:.6;filter:grayscale(1) brightness(1.75) contrast(.85)}
+.ht>span:after{content:"";position:absolute;inset:0;background:var(--k);mix-blend-mode:lighten}
+.ht>span:first-child{transform:translate(3px,3px)}.ht>span:first-child:after{background:var(--c)}.ht>span:first-child>i{background-size:7px 7px}.ht>span:first-child img{filter:grayscale(1) brightness(1.35) contrast(.8)}
+@media(max-width:760px){#a .lead{grid-template-columns:1fr;gap:20px}#a .g article:nth-child(n){grid-column:1/-1}}
+
+/* B · Revista de kiosco */
+#b{background:#12a5dc;font-family:"Barlow Condensed",sans-serif;color:#111;font-weight:500}
+#b .cover{position:relative;max-width:1180px;margin:auto;height:min(860px,94vh);min-height:680px;overflow:hidden;background:#222}
+#b .cover>img{position:absolute;inset:0;filter:saturate(1.35) contrast(1.12)}
+#b .cover:after{content:"";position:absolute;inset:0;background:linear-gradient(#0009,#0000 40%,#0000 45%,#000c)}
+#b .cover>*{z-index:1}#b .cover>img{z-index:0}
+#b h1{position:absolute;top:0;left:0;right:0;background:#e3001b;color:#fff;font:900 clamp(50px,11.7vw,148px)/.78 "Passion One";text-align:center;padding:.12em .05em .1em;letter-spacing:-.02em;text-shadow:.035em .035em 0 #111}
+#b .seal{position:absolute;right:4%;top:clamp(120px,19vw,215px);width:132px;height:132px;display:grid;place-content:center;text-align:center;background:#ffe600;transform:rotate(11deg);clip-path:polygon(50% 0,60% 12%,74% 5%,78% 20%,93% 19%,89% 34%,100% 43%,90% 54%,97% 68%,82% 72%,81% 88%,66% 84%,57% 98%,46% 87%,32% 95%,27% 81%,11% 81%,15% 66%,1% 58%,12% 47%,4% 33%,19% 29%,20% 13%,35% 17%);font:900 46px/.8 "Passion One"}#b .seal small{font:700 15px/1 "Barlow Condensed"}
+#b .main{position:absolute;left:4%;bottom:5%;width:min(700px,70%)}
+#b .main h2{font:900 clamp(56px,9.2vw,116px)/.78 "Passion One";color:#ffe600;-webkit-text-stroke:.09em #111;paint-order:stroke fill;transform:rotate(-3deg);transform-origin:0 100%}
+#b .main p{display:inline-block;margin-top:16px;background:#fff;padding:6px 12px;font-size:23px;font-weight:700;line-height:1.1}
+#b .lines{position:absolute;right:4%;bottom:7%;width:24%;display:grid;gap:18px;color:#fff;font:700 25px/1 "Barlow Condensed";text-shadow:0 2px 6px #000}#b .lines b{display:block;color:#ffe600;font:900 34px/.85 "Passion One"}
+#b .in{max-width:1180px;margin:auto;background:#fff;padding:28px 24px 44px;display:grid;grid-template-columns:repeat(6,1fr);gap:26px}
+#b .in article{grid-column:span 2;position:relative}#b .in article:nth-child(1),#b .in article:nth-child(2){grid-column:span 3}
+#b .in .im{aspect-ratio:16/10;border:5px solid #111;overflow:hidden}#b .in .tag{position:relative;display:inline-block;margin-top:-18px;background:var(--h);color:#fff;font:700 19px/1 "Barlow Condensed";padding:7px 12px;transform:rotate(-2deg)}
+#b .in h3{font:700 36px/.88 "Passion One";margin:10px 0 8px}#b .in p{font-size:20px;line-height:1.22}
+#b .sc{position:absolute;right:-8px;top:-12px;width:62px;height:62px;border-radius:50%;background:#ffe600;border:4px solid #111;display:grid;place-content:center;font:900 34px/1 "Passion One"}
+@media(max-width:760px){#b .main{width:92%;bottom:27%}#b .lines{left:4%;right:4%;width:auto;grid-template-columns:1fr 1fr;bottom:3%;font-size:19px}#b .lines b{font-size:26px}#b .lines div:nth-child(3){display:none}#b .in article:nth-child(n){grid-column:1/-1}#b .seal{scale:.8;right:0}}
+
+/* C · Teletexto */
+#c{background:#000;color:#fff;font:400 26px/1.02 VT323,monospace}
+#c .w{max-width:1000px;margin:auto;padding:16px}
+#c .hd{display:flex;flex-wrap:wrap;gap:0 20px;justify-content:space-between}#c .hd b{font-weight:400;color:#ff0}
+#c h1{background:#00f;color:#ff0;font:400 clamp(44px,10.5vw,112px)/.8 VT323;padding:.14em .12em .16em;margin:8px 0 14px;letter-spacing:-.03em}
+#c .lead{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}#c canvas{width:100%;aspect-ratio:3/2;image-rendering:pixelated;filter:saturate(2.6) contrast(1.6)}
+#c .lead h2{font:400 clamp(38px,5vw,54px)/.88 VT323;color:#0ff}#c .lead p{font:400 16px/1.5 "IBM Plex Mono";margin-top:12px}
+#c ol{list-style:none;padding:0;margin:18px 0}#c li{display:grid;grid-template-columns:1fr auto;gap:0 16px;padding:7px 0}
+#c li a{color:inherit;text-decoration:none;font-size:30px;line-height:.95}#c li a:hover,#c li a:focus{background:#fff;color:#000}#c li b{font-weight:400;color:#ff0;font-size:30px}
+#c li:nth-child(4n+1) a{color:#0f0}#c li:nth-child(4n+2) a{color:#fff}#c li:nth-child(4n+3) a{color:#0ff}#c li:nth-child(4n) a{color:#f6f}
+#c .fx{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}#c .fx a{color:#000;text-decoration:none;padding:11px 2px;font-size:clamp(19px,3vw,28px)}
+#c .mk{height:22px;background:repeating-linear-gradient(90deg,#f00 0 14px,#ff0 14px 28px,#0f0 28px 42px,#0ff 42px 56px);mask:repeating-conic-gradient(#000 0 25%,#0000 0 50%) 0 0/28px 22px}
+@media(max-width:700px){#c .lead{grid-template-columns:1fr}#c li a,#c li b{font-size:26px}}
+
+/* D · Tebeo */
+#d{background:#fff;color:#16130f;font-family:Nunito,sans-serif;font-weight:600}
+#d .w{max-width:1180px;margin:auto;padding:16px}
+#d .mast{display:flex;align-items:end;justify-content:space-between;gap:16px;background:#ffd21f radial-gradient(circle,#f39a1e 26%,#0000 29%) 0 0/11px 11px;border:4px solid #16130f;padding:14px 18px 10px;margin-bottom:12px}
+#d h1{font:400 clamp(38px,8.8vw,112px)/.86 "Lilita One";color:#e2372b;-webkit-text-stroke:.09em #16130f;paint-order:stroke fill;filter:drop-shadow(.045em .045em 0 #16130f)}
+#d .say{position:relative;flex:0 0 210px;background:#fff;border:3px solid #16130f;border-radius:50%/46%;padding:20px 22px;text-align:center;line-height:1.15;font-weight:800;font-size:16px}
+#d .say:after{content:"";position:absolute;left:-15px;bottom:20px;width:28px;height:20px;background:#fff;border:solid #16130f;border-width:0 0 3px 3px;transform:skewY(-32deg)}
+#d .pg{display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:270px;gap:12px}
+#d article{position:relative;overflow:hidden;border:4px solid #16130f;background:#6ec3e8}
+#d article>img{filter:saturate(1.5) contrast(1.25)}
+#d article:before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(circle,#0005 24%,#0000 27%) 0 0/6px 6px;mix-blend-mode:overlay}
+#d .cap{position:absolute;z-index:2;background:#ffe98a;border:3px solid #16130f;padding:8px 11px;max-width:88%}#d .t{top:-4px;left:-4px}#d .b{right:-4px;bottom:-4px}
+#d .cap h2{font:400 clamp(28px,3.6vw,46px)/.98 "Lilita One"}#d .cap h3{font:400 23px/1.03 "Lilita One"}#d .cap p{font-size:16px;line-height:1.3}
+#d .p1{grid-column:span 8;grid-row:span 2}#d .p2,#d .p3{grid-column:span 4}#d .p4{grid-column:span 5}#d .p5{grid-column:span 7}#d .p6,#d .p7,#d .p8{grid-column:span 4}
+@media(max-width:760px){#d .mast{display:block}#d .say{display:none}#d .pg{grid-auto-rows:240px}#d article:nth-child(n){grid-column:1/-1}#d .p1{grid-row:span 2}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main><section class="s" id="a"></section><section class="s" id="b"></section><section class="s" id="c"></section><section class="s" id="d"></section></main>
+<nav class="pick" aria-label="Estilos"><button data-s="a">Dos tintas</button><button data-s="b">Revista de kiosco</button><button data-s="c">Teletexto</button><button data-s="d">Tebeo</button></nav>
+<script>
+const N=[
+["Emulación","Killzone 2 aterriza de forma nativa en PC mediante recompilación estática","El proyecto K2XPC traduce el código original de PS3 sin emulación tradicional, con soporte para 4K.","https://static0.gamerantimages.com/wordpress/wp-content/uploads/2026/12/killzone-2-is-now-playable-on-pc.jpg?w=1600&h=900&fit=crop",9],
+["Hardware PC","MSI expande su gama con la RTX 5070 Doctor Doom Edition","La variante personalizada alcanza los 939,99 dólares en Estados Unidos.","https://www.techpowerup.com/img/pEjBzdsoIrTdF6ej.jpg",8],
+["Cine y series","Vengadores: Doomsday recauda 365 millones en su primer fin de semana en EE. UU.","Supera a Spider-Man: Brand New Day, aunque la crítica le otorga un 44%.","https://files.lafm.com.co/media/news-images/2026/12/22/005655/marvel-supera-su-propia-marca-con-doomsday-y-rompe-records-en-su-primer-fin-de-semana-en-cines-1200x675.png?w=1280",9],
+["Motor","Cuando John Carmack convirtió a Ferrari en su «final boss»","El creador de DOOM desafió las normas de Maranello con modificaciones extremas.","https://i.blogs.es/637a97/carmack-ferrari-03/840_560.jpeg",7],
+["Videojuegos","El port no oficial PengVIn de GTA VI supera los 30 fps solo en Linux","La comunidad explora alternativas basadas en hardware AMD, sin Windows.","https://i.blogs.es/566117/gta-vi-linux/840_560.jpeg",7],
+["Tecnología","Nadella advierte de la caída de la barrera en ciberataques con IA","Microsoft pone el foco en brechas masivas como la de Redsys.","https://i.blogs.es/9b490f/satya/840_560.png",9],
+["Series","HBO Max lanza el tráiler de la tercera temporada de The Pitt","Noah Wyle vuelve a Urgencias tras cuatro meses de ausencia.","https://i.blogs.es/0611a9/pitt1/840_560.jpeg",7],
+["Bolsa","CaixaBank compra el negocio de BNP Paribas en Portugal por 620 millones","Multiplicará por tres su cartera de consumo en el país luso.","https://www.finanzas.com/wp-content/uploads/2026/04/cajero-caixabank-1200x875.jpeg",7]];
+const $=id=>document.getElementById(id),ht=n=>`<div class="ht" role="img" aria-label="${n[1]}"><span><i><img src="${n[3]}" alt=""></i></span><span><i><img src="${n[3]}" alt=""></i></span></div>`;
+$("a").innerHTML=`<div class="w"><div class="top"><span>Martes 22 de diciembre, 06:30</span><button id="tinta">Ver la edición de tarde</button></div><h1 data-t="El Diario Personal">El Diario Personal</h1><div class="lead">${ht(N[0])}<div><small>${N[0][0]}</small><h2>${N[0][1]}</h2><p>${N[0][2]}</p></div></div><div class="g">${N.slice(1).map(n=>`<article>${ht(n)}<small>${n[0]}</small><h3>${n[1]}</h3></article>`).join("")}</div></div>`;
+$("tinta").onclick=e=>{const t=$("a").classList.toggle("tarde");e.target.textContent=t?"Ver la edición de mañana":"Ver la edición de tarde"};
+const H=["#e3001b","#0073b7","#e6007e","#00853e","#7a2a8c","#d14900","#0073b7"];
+$("b").innerHTML=`<div class="cover"><img src="${N[0][3]}" alt=""><h1>El Diario Personal</h1><div class="seal">0 €<small>y sin póster</small></div><div class="main"><h2>¡Killzone 2, nativo en PC!</h2><br><p>En 4K, sin emulación y sin límite de refresco</p></div><div class="lines"><div><b>365 millones</b>Doomsday arrasa en su estreno</div><div><b>Carmack contra Ferrari</b>Así acabó en la lista negra</div><div><b>Copa del Rey</b>Ya hay cruces en La Fonteta</div></div></div><div class="in">${N.slice(1).map((n,i)=>`<article style="--h:${H[i]}"><div class="im"><img src="${n[3]}" alt=""></div><span class="sc" title="Importancia">${n[4]}</span><span class="tag">${n[0]}</span><h3>${n[1]}</h3><p>${n[2]}</p></article>`).join("")}</div>`;
+$("c").innerHTML=`<div class="w"><div class="hd"><b>P100</b><span>DIARIO 100</span><span>mar 22 dic</span><b id="ck"></b></div><h1>El Diario Personal</h1><div class="lead"><canvas width="66" height="44" role="img" aria-label="${N[0][1]}"></canvas><div><h2>${N[0][1]}</h2><p>${N[0][2]}</p></div></div><ol>${N.slice(1).map((n,i)=>`<li><a href="#">${n[1]}</a><b>${(i+2)*100+1}</b></li>`).join("")}</ol><div class="mk"></div><div class="fx"><a href="#" style="background:#f33">Juegos</a><a href="#" style="background:#0f0">Hardware</a><a href="#" style="background:#ff0">Cine</a><a href="#" style="background:#0ff">Buscar</a></div></div>`;
+const im=new Image();im.referrerPolicy="no-referrer";im.onload=()=>document.querySelector("#c canvas").getContext("2d").drawImage(im,0,0,66,44);im.src=N[0][3];
+setInterval(()=>$("ck").textContent=new Date().toLocaleTimeString("es-ES"),1000);
+$("d").innerHTML=`<div class="w"><div class="mast"><h1>El Diario Personal</h1><div class="say">¡Hoy traemos 42 noticias, jefe!</div></div><div class="pg">${N.map((n,i)=>`<article class="p${i+1}"><img src="${n[3]}" alt=""><div class="cap ${i%3==1?"b":"t"}">${i?`<h3>${n[1]}</h3>`:`<h2>${n[1]}</h2>`}</div>${i?"":`<div class="cap b"><p>${n[2]}</p></div>`}</article>`).join("")}</div></div>`;
+const go=s=>{document.querySelectorAll(".s").forEach(x=>x.classList.toggle("on",x.id===s));document.querySelectorAll(".pick button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===s));history.replaceState(0,"","#"+s);scrollTo(0,0)};
+document.querySelectorAll(".pick button").forEach(b=>b.onclick=()=>go(b.dataset.s));document.querySelectorAll('#c a').forEach(a=>a.onclick=e=>e.preventDefault());
+go("abcd".includes(location.hash[1]||"x")?location.hash[1]:"a");
+</script></body></html>
