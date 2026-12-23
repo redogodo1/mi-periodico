@@ -149,6 +149,9 @@ function shuffled<T>(items: T[], random: () => number): T[] {
   return items.map((item) => [random(), item] as const).sort((a, b) => a[0] - b[0]).map(([, item]) => item);
 }
 
+/** So "**35 fps**" in one article matches "35 FPS" in another. */
+const squash = (text: string) => text.replace(/[*\s]/g, "").toLowerCase();
+
 /** Picks the lie and the line-up of an edition. Null when no article is fit, or there are too few to hide among. */
 export function pickMole(
   articles: Article[],
@@ -160,7 +163,7 @@ export function pickMole(
   const targets = suspects.flatMap((article) =>
     findTargets(article, random).filter(
       // The same figure in another article would unmask the mole without opening a source
-      (t) => !articles.some((other) => other.id !== article.id && [other.title, other.subtitle, other.bodyMarkdown].join("\n").replace(/[*\s]/g, "").includes(`${t.original}${t.unit}`.replace(/\s/g, "")))
+      (t) => !articles.some((other) => other.id !== article.id && squash([other.title, other.subtitle, other.bodyMarkdown].join("\n")).includes(squash(t.original + t.unit)))
     )
   );
   const fresh = targets.filter((t) => !used.some((u) => u.articleId === t.articleId && u.at === t.at));
@@ -197,8 +200,9 @@ function openGame(state: MoleState, edition: Edition, articles: Article[], test:
     accusations: [],
   };
   if (test) state.tests += 1;
-  // One game at a time, and only a test can be left half way
-  const kept = [...state.games.filter((g) => g.result || !g.test), game];
+  // One game at a time. A test left half way ends here, so its lie gets a correction too
+  for (const g of state.games) if (!g.result) close(state, g, "expired", now);
+  const kept = [...state.games, game];
   state.games = [...kept.filter((g) => !g.test).slice(-KEPT_GAMES), ...kept.filter((g) => g.test).slice(-KEPT_GAMES)];
   return true;
 }
@@ -242,9 +246,9 @@ function view(state: MoleState, edition: Edition | null, articles: Article[], no
   const latest = (games: Game[]) => games.at(-1);
   const closed = state.games.filter((g) => g.result);
   const corrections = [
-    // A real one stays with its edition, and follows the reader for a day
+    // A real one stays with its edition, and both follow the reader for a day
     latest(closed.filter((g) => !g.test && (g.editionId === edition?.id || now - g.closedAt! < CORRECTION_MS))),
-    latest(closed.filter((g) => g.test && g.editionId === edition?.id && now - g.closedAt! < TEST_MS)),
+    latest(closed.filter((g) => g.test && now - g.closedAt! < CORRECTION_MS)),
   ].filter((g) => g !== undefined);
 
   const last = lastRealDate(state);
@@ -271,7 +275,7 @@ function act({ edition, articles }: ReadContext, state: MoleState, raw: unknown,
     if (!edition) throw new ExperimentError("No hay edición en la que esconderse. El topo espera.");
     if (running && !running.test) throw new ExperimentError("Ya hay un topo de verdad dentro. Caben muchos túneles, pero solo un topo.");
     if (!openGame(state, edition, articles, true, now, now + TEST_MS)) {
-      throw new ExperimentError(NO_TARGET_LINES[Math.floor(Math.random() * NO_TARGET_LINES.length)]);
+      throw new ExperimentError(`${NO_TARGET_LINES[Math.floor(Math.random() * NO_TARGET_LINES.length)]} Prueba con otra edición.`);
     }
     return;
   }

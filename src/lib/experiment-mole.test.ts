@@ -25,7 +25,7 @@ const article = (bodyMarkdown: string, extra: Partial<Article> = {}): Article =>
   publishedAt: "2026-12-22T05:30:00Z",
   ...extra,
 });
-const GOOD = "La sonda dará una vuelta cada **22 horas** alrededor del planeta.";
+const GOOD = "La sonda tardará **22 horas** en dar la vuelta al planeta.";
 
 test("a harmless figure with a source is a target", () => {
   const [target] = findTargets(article(GOOD));
@@ -53,10 +53,18 @@ test("doubtful figures are never targets", () => {
   none("Según Fulano Mengánez, tardará 22 horas.");
   none("Mejora de 35 fps a 60 fps.");
   none("El commit `12 horas` arregla el reloj.");
+  none("El juego estará gratis durante 48 horas.");
+  none("Los radares saltarán a partir de 132 km/h.");
+  none("Dormir 9,5 horas seguidas es lo ideal.");
+  none("Despidió al 15% de la plantilla.");
+  none("El móvil lleva 12 GB de memoria.");
+  none(`${GOOD}\n\nYa está a la venta.`);
+  none(GOOD, { sectionSlug: "creadores-entretenimiento" });
+  none(GOOD, { subtitle: "El creador de contenido sigue su serie" });
 });
 
 test("the lie keeps the magnitude, the decimals and the limits", () => {
-  for (const [original, unit] of [["97,2", "%"], ["50", "%"], ["12.63", "%"], ["4.608", "núcleos"], ["22", "horas"], ["100", "idiomas"], ["2.407", "MHz"]]) {
+  for (const [original, unit] of [["97,2", "%"], ["50", "%"], ["12.63", "%"], ["4.608", "núcleos"], ["22", "horas"], ["100", "idiomas"]]) {
     const value = parseNumber(original);
     for (let i = 0; i < 50; i++) {
       const fake = falsify(original, unit, () => i / 50)!;
@@ -66,7 +74,15 @@ test("the lie keeps the magnitude, the decimals and the limits", () => {
       if (unit === "%") assert.ok(lie > 0 && lie < 100);
     }
   }
-  assert.ok(["8", "32"].includes(falsify("16", "GB")!));
+});
+
+test("the lie never contradicts another figure of its kind", () => {
+  for (let i = 0; i < 20; i++) {
+    const [idiomas] = findTargets(article("Reconoce **54 idiomas** sin conexión.", { title: "Un traductor con más de 50 idiomas" }), () => i / 20);
+    assert.ok(parseNumber(idiomas.fake) > 50, idiomas.fake);
+    const [fps] = findTargets(article("Alcanza una media de 35 fps.", { title: "El port supera los 30 FPS" }), () => i / 20);
+    assert.ok(parseNumber(fps.fake) > 30, fps.fake);
+  }
 });
 
 test("only the guilty article opens the seal", () => {
@@ -88,6 +104,7 @@ test("no mole without enough suspects, or when another article tells the same fi
   assert.equal(pickMole([article(GOOD)]), null);
   assert.equal(pickMole(articles)?.target.articleId, "a1");
   assert.equal(pickMole([...articles, article("Tarda 22 horas.", { id: "a5", sectionSlug: "politica" })]), null);
+  assert.equal(pickMole([...articles, article("Nada.", { id: "a5", title: "Tarda 22 HORAS" })]), null);
 });
 
 /** Runs the experiment over a state in memory, at a given time. */
@@ -162,6 +179,18 @@ test("the accusations: absolved, close and caught", async (t) => {
   const end = await accuse("a1", unseal(open!.sealed, "a1")!.at);
   assert.equal(end.corrections[0].result, "caught");
   assert.deepEqual(end.score, { caught: 1, escaped: 0, streak: 1 });
+});
+
+test("a test replaced by another leaves its correction, also in later editions", async (t) => {
+  const state: { value: unknown } = { value: null };
+  const game = setup(t, state);
+  game.setNow("2026-12-22T10:00:00Z");
+  await game.act("2026-12-22", { type: "infiltrate" });
+  const again = await game.act("2026-12-22", { type: "infiltrate" });
+  assert.ok(again.open);
+  assert.equal(again.corrections[0].original, "22");
+  game.setNow("2026-12-23T05:30:00Z");
+  assert.equal((await game.read("2026-12-23")).corrections[0].result, "expired");
 });
 
 test("three misses end the game, and an unreadable state starts over", async (t) => {

@@ -48,7 +48,7 @@ export function MoleArt({ mood, className }: { mood: MoleMood; className?: strin
       {mood === "caught" && (
         <g>
           <path d="M44 150V58" stroke="#8a6a4d" strokeWidth="4" strokeLinecap="round" />
-          <path className={styles.flag} d="M44 56q16-9 30 0t28-2v28q-14 8-28 2t-30 2Z" transform="translate(-86 0) scale(-1 1) translate(-174 0)" fill="#f6ead6" />
+          <path d="M44 56q16-9 30 0t28-2v28q-14 8-28 2t-30 2Z" transform="translate(-86 0) scale(-1 1) translate(-174 0)" fill="#f6ead6" />
           <g fill="#f0a08e">
             <Paw x={34} y={112} />
             <Paw x={140} />

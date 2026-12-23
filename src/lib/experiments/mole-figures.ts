@@ -29,20 +29,22 @@ export interface Target extends Patch {
   after: string;
 }
 
-// No repos (versions), money, politics, sport or videos of people. A new section stays out until someone adds it
-const ALLOWED_SECTIONS = new Set(["hardware-pc", "videojuegos", "ia-moviles", "espacio-motor", "creadores-entretenimiento"]);
+// No repos (versions), money, politics, sport, or news about creators, who are people. A new section stays out until someone adds it
+const ALLOWED_SECTIONS = new Set(["hardware-pc", "videojuegos", "ia-moviles", "espacio-motor"]);
 
-// No watts, volts, degrees or doses, which someone could follow, and no years, which are dates
+// No watts, degrees, gigabytes, horsepower or speeds, which someone could follow or buy by, and no years, which are dates
 const UNIT =
-  /^(?:%|[Ff][Pp][Ss]\b|GB\b|MB\b|TB\b|GHz\b|MHz\b|km\/h\b|km\b|CV\b|(?:(?:mil\s+)?millones\s+de\s+|mil\s+)?(?:fotogramas|transistores|núcleos|unidades\s+de|satélites|idiomas|acentos|años[\s-]luz|kilómetros|metros|toneladas|kilos|horas|minutos|segundos|episodios|capítulos|salas|puntos|parámetros|tokens|píxeles|galaxias|estrellas|planetas|asteroides|jugadores|usuarios|copias|descargas|mapas|misiones|niveles|personajes|vehículos|coches|escenas|planos|canciones|espectadores|juegos|títulos|tarjetas|chips)(?![\p{L}]))/u;
+  /^(?:%|[Ff][Pp][Ss]\b|km(?![\p{L}/])|(?:(?:mil\s+)?millones\s+de\s+|mil\s+)?(?:fotogramas|transistores|núcleos|satélites|idiomas|acentos|años[\s-]luz|kilómetros|metros|toneladas|kilos|horas|minutos|segundos|episodios|capítulos|salas|puntos|parámetros|tokens|píxeles|galaxias|estrellas|planetas|asteroides|jugadores|usuarios|copias|descargas|mapas|misiones|niveles|personajes|escenas|planos|canciones|espectadores|juegos|títulos|tarjetas|chips)(?![\p{L}]))/u;
 
 const DATE = /\d{1,2}\s+(?:de\s+)?(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)/gi;
 const NUMBER = /(?<![\p{L}\p{N}.,:/#$€£¥×_+-]|\p{N}\s)(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)(?![\p{L}\p{N}:/×_-]|[.,]\d)/gu;
 
-const MONEY = /\beuros?\b|dólar|dolar|[$€£¥]|yuan|yen(?:es)?\b|precio|coste|cuesta|costar|barat|caro\b|cara\b|rebaj|descuento|tarifa|arancel|inversi|inversor|invert|accionista|acciones|bolsa|bursátil|ingres|recaud|taquilla|factur|benefici|pérdidas|financ|salari|sueldo|presupuest|\bventas\b|impuest|fiscal|deduc|cripto|bitcoin|token de|memecoin|apuesta|cotiz|cuota de|mercado (?:financiero|bursátil|de valores)/i;
-const SERIOUS = /malware|ciberat|hacke|estafa|vulnerabilid|exploit|muert|muri|fallec|mata(?:r|n|do)?\b|asesin|suicid|víctim|herid|accident|explosi|incendi|tragedi|atentad|guerra|militar|ejército|misil|arma(?:s|mento)?\b|ataque|terror|polic|deteni|cárcel|juici|juez|tribunal|\bdemanda(?:r|do|da)?\s+(?:a|al|contra|judicial|colectiva)\b|delito|\blegal|ilegal|acoso|abus|violen|sexual|salud|sanitari|médic|medicament|fármac|hospital|pacient|enferm|cáncer|vacun|virus|epidemi|dosis|clínic|diagnós|embaraz|epilep|gobiern|\bministr|\bpresident|\beleccion|electoral|diputad|senad|parlament|congreso|partido polít|política|trump|unión europea|bruselas|sanci|menores de edad|terremoto|huracán|inundaci/i;
+const MONEY = /\beuros?\b|dólar|dolar|[$€£¥]|yuan|yen(?:es)?\b|precio|coste|cuesta|costar|barat|caro\b|cara\b|rebaj|descuento|tarifa|arancel|inversi|inversor|invert|accionista|acciones|bolsa|bursátil|ingres|recaud|taquilla|factur|benefici|pérdidas|financ|salari|sueldo|presupuest|\bventas\b|\bperdi|\bpierd|vendid|\bcobr|comisi|impuest|fiscal|deduc|cripto|bitcoin|token de|memecoin|apuesta|cotiz|cuota de|mercado (?:financiero|bursátil|de valores)/i;
+const SERIOUS = /malware|ciberat|hacke|estafa|vulnerabilid|exploit|muert|muri|fallec|mata(?:r|n|do)?\b|asesin|suicid|víctim|herid|accident|explosi|incendi|tragedi|atentad|guerra|militar|ejército|misil|arma(?:s|mento)?\b|ataque|terror|polic|deteni|cárcel|juici|juez|tribunal|\bdemanda(?:r|do|da)?\s+(?:a|al|contra|judicial|colectiva)\b|delito|\blegal|ilegal|acoso|abus|violen|sexual|ansiedad|depresi|psicol|adicci|ayun|dorm|descans|dieta|alcohol|drog|tabac|mortal|peligr|riesg|amenaz|evacu|despid|plantilla|emplead|votant|encuesta|impactar? (?:en|con|contra)|salud|sanitari|médic|medicament|fármac|hospital|pacient|enferm|cáncer|vacun|virus|epidemi|dosis|clínic|diagnós|embaraz|epilep|gobiern|\bministr|\bpresident|\beleccion|electoral|diputad|senad|parlament|congreso|partido polít|política|trump|unión europea|bruselas|sanci|menores de edad|terremoto|huracán|inundaci/i;
+// Driving and things on sale rule out the whole article: any of its figures could end in a decision
+const PRACTICAL = /\bcoches?\b|\bmotos?\b|vehículo eléctrico|conduc(?:ir|tor)|neumátic|carretera|autopista|autovía|\bradar(?:es)?\b|\bDGT\b|\bamazon\b|a la venta|tienda oficial|ya se puede comprar/i;
 // What someone could follow or buy by
-const ADVICE = /requisit|requier|recomend|recomien|necesit|mínim|aconsej|compatib|configura(?:r|lo|la|\s)|ajusta(?:r|lo|la|\s)|instal|conect|actualiz|versi[óo]n|v\d|driver|controlador|firmware|parche|límite|limitador|garantía|autonomía|batería|\bcargador|recarg|fuente de alimentación|voltaj|temperatur|overclock|paso a paso|tutorial|cómo /i;
+const ADVICE = /requisit|requier|recomend|recomien|necesit|mínim|aconsej|compatib|configura(?:r|lo|la|\s)|ajusta(?:r|lo|la|\s)|instal|conect|actualiz|versi[óo]n|v\d|driver|controlador|firmware|parche|límite|limitador|gratis|gratuit|plazo|reclamar|\bcanje|hay que|conviene|\bdebe|\btienen? \d|\bcada\s+\*{0,2}\d|libres|ocupa|garantía|autonomía|batería|\bcargador|recarg|fuente de alimentación|voltaj|temperatur|overclock|paso a paso|tutorial|cómo /i;
 // The rest of the sentence would give away or contradict the new figure
 const COMPARED = /frente a|respecto|comparad|en lugar de|mitad|doble|tripl|cuádrupl|duplic|tercio|cuarta parte|mayoría|entre\s+(?:el|los|las|un|\*|\d)|\bde\s+\*{0,2}\d[\d.,]*[^.]{0,25}\sa\s+\*{0,2}\d|\b(?:el|la|los|las|su)\s+(?:mayor|menor|más|menos|mejor|peor|máxim|mínim)|récord|\btotal|\bsuma|repartid|equival|es decir|\bpor (?:encima|debajo)|promedi|decir/i;
 // Only matter when the sentence has another figure of the same kind
@@ -107,7 +109,7 @@ export function listFigures(body: string): Figure[] {
 }
 
 const WORDS: Record<number, string> = {
-  10: "diez|decena", 11: "once", 12: "doce|docena", 15: "quince", 20: "veinte|veintena", 30: "treinta", 40: "cuarenta", 50: "cincuenta", 100: "cien|centenar|ciento",
+  10: "diez|decena", 11: "once", 12: "doce|docena", 15: "quince", 20: "veinte|veintena", 30: "treinta", 40: "cuarenta", 50: "cincuenta|mitad", 100: "cien|centenar|ciento",
 };
 
 /** Also with other decimals: a title with "53%" gives away a body that says "53,01%". */
@@ -122,8 +124,27 @@ function appearsElsewhere(value: number, article: Pick<Article, "title" | "subti
   });
 }
 
+/**
+ * Whether the lie stays on the same side of every other figure of its kind. "Más de 50 idiomas" in the title
+ * unmasks a body that says 35, and "supera los 30 fps" one that says 22.
+ */
+function keepsOrder(value: number, lie: number, unit: string, article: Article, at: number): boolean {
+  const kind = unit.toLowerCase();
+  const { title, subtitle, verificationNote, bodyMarkdown } = article;
+  const rest = [title, subtitle, verificationNote, bodyMarkdown.slice(0, at), bodyMarkdown.slice(at).replace(/^[\d.,]+/, "")];
+  return rest
+    .flatMap((text) => [...text.matchAll(NUMBER)].map((m) => ({ n: parseNumber(m[0]), after: text.slice(m.index + m[0].length) })))
+    .filter(({ after }) => after.replace(/^\*{0,2}\s?/, "").toLowerCase().startsWith(kind))
+    .every(({ n }) => n > value === n > lie && n < value === n < lie);
+}
+
 /** A credible lie: same magnitude, same decimals and as round as the truth, at least 15% away from it. */
-export function falsify(original: string, unit: string, random: () => number = Math.random): string | null {
+export function falsify(
+  original: string,
+  unit: string,
+  random: () => number = Math.random,
+  fits: (lie: number) => boolean = () => true
+): string | null {
   const value = parseNumber(original);
   if (!(value > 0)) return null;
   const thousands = /^\d{1,3}(?:\.\d{3})+/.test(original);
@@ -136,11 +157,6 @@ export function falsify(original: string, unit: string, random: () => number = M
     return fraction ? `${grouped}${thousands || original.includes(",") ? "," : "."}${fraction}` : grouped;
   };
 
-  // Memory comes in powers of two, and "23 GB" would give itself away
-  if (/^[GT]B/.test(unit) && !decimals && Number.isInteger(Math.log2(value))) {
-    return value >= 4 ? write(random() < 0.5 ? value / 2 : value * 2) : null;
-  }
-
   let step = 1;
   while (mantissa % (step * 10) === 0) step *= 10;
   if (step > 1 && mantissa / step < 10) step = step === 10 ? 5 : step / 10;
@@ -151,7 +167,8 @@ export function falsify(original: string, unit: string, random: () => number = M
     .filter((m) => String(Math.trunc(m / scale)).length === String(Math.trunc(value)).length)
     .filter((m) => !percent || m / scale < 100)
     // "10,00" where the truth said "10,63" looks made up
-    .filter((m) => !decimals || m % 10 !== 0);
+    .filter((m) => !decimals || m % 10 !== 0)
+    .filter((m) => fits(m / scale));
   return options.length ? write(options[Math.floor(random() * options.length)]) : null;
 }
 
@@ -173,8 +190,9 @@ export function isSuspect(article: Article): boolean {
 
 /** The figures of an article the mole may swap, each with its lie. None when in doubt. */
 export function findTargets(article: Article, random: () => number = Math.random): Target[] {
-  if (!isSuspect(article) || MONEY.test(`${article.title}\n${article.subtitle}`)) return [];
   const body = article.bodyMarkdown;
+  const heading = `${article.title}\n${article.subtitle}`;
+  if (!isSuspect(article) || MONEY.test(heading) || PERSON.test(heading) || PRACTICAL.test(`${heading}\n${body}`)) return [];
   return listFigures(body).flatMap(({ at, text, unit: label, before, after }) => {
     const end = at + text.length;
     const gap = /^\*{0,2}\s?/.exec(body.slice(end))![0].length;
@@ -189,8 +207,8 @@ export function findTargets(article: Article, random: () => number = Math.random
     if (TREND.test(sentence) && listFigures(sentence).filter((f) => f.unit === label).length > 1) return [];
     if (appearsElsewhere(value, article, at)) return [];
 
-    const fake = falsify(text, unit, random);
-    if (!fake || appearsElsewhere(parseNumber(fake), article)) return [];
+    const fake = falsify(text, unit, random, (lie) => !appearsElsewhere(lie, article) && keepsOrder(value, lie, unit, article, at));
+    if (!fake) return [];
     return [{ articleId: article.id, at, original: text, fake, unit, before, after }];
   });
 }

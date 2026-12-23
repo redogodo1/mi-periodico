@@ -76,11 +76,6 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const { generating, handleGenerateNow } = useGenerateNow(loadEdition, setStatusError);
   useAutoCatchUp(authenticated ? initial.journalId : null, editions, generating, handleGenerateNow);
 
-  const openArticle = (article: Article, fromSearch = false) => {
-    setActiveArticle(article);
-    setOpenedFromSearch(fromSearch);
-  };
-
   const experiments = useExperiments(initial.experiments, currentEdition?.id ?? null);
 
   const visibleArticles = useMemo(
@@ -153,7 +148,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
           experiments={experiments}
           edition={currentEdition}
           articles={filteredArticles}
-          openArticle={(article) => openArticle(article)}
+          openArticle={setActiveArticle}
           reloadEdition={() => loadEdition(currentEdition?.id)}
         >
           {leadArticle && (
@@ -161,7 +156,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
               article={leadArticle}
               liked={likedIds.has(leadArticle.id)}
               saved={savedIds.has(leadArticle.id)}
-              onOpen={() => openArticle(leadArticle)}
+              onOpen={() => setActiveArticle(leadArticle)}
               onToggleLike={() => toggleLike(leadArticle)}
               onToggleSave={() => toggleSave(leadArticle)}
             />
@@ -175,7 +170,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
                   article={art}
                   liked={likedIds.has(art.id)}
                   saved={savedIds.has(art.id)}
-                  onOpen={() => openArticle(art)}
+                  onOpen={() => setActiveArticle(art)}
                   onToggleLike={() => toggleLike(art)}
                   onToggleSave={() => toggleSave(art)}
                 />
@@ -210,12 +205,12 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
       )}
 
       {/* before ArticleModal, so an article opened from a result is painted on top */}
-      {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} onOpenArticle={(article) => openArticle(article, true)} />}
+      {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} onOpenArticle={(article) => { setActiveArticle(article); setOpenedFromSearch(true); }} />}
       <ArticleModal
         article={activeArticle}
         asStored={openedFromSearch}
         experiments={experiments}
-        onClose={() => setActiveArticle(null)}
+        onClose={() => { setActiveArticle(null); setOpenedFromSearch(false); }}
       />
       <PreferencesPanel
         open={prefsOpen}

@@ -18,28 +18,27 @@ const dayOf = (date: string) =>
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const withUnit = (figure: string, unit: string) => `${figure} ${unit}`;
 
-/** A game past its time is over at once, even if the server has not been told yet. */
-const openGame = (data: unknown): MoleOpenGame | null => {
-  const game = (data as MoleView | null)?.open;
-  return game && Date.now() < game.closesAt ? game : null;
-};
+/** Open until the server says otherwise, not by the clock: the lie, its warning and its correction change together. */
+const openGame = (data: unknown): MoleOpenGame | null => (data as MoleView | null)?.open ?? null;
 
 /** Tells the server when the time runs out, which brings the correction without reloading. */
 function useClosingTime(data: unknown, act: ExperimentProps["act"]) {
-  const closesAt = (data as MoleView | null)?.open?.closesAt;
+  const game = openGame(data);
   const actRef = useRef(act);
   useEffect(() => {
     actRef.current = act;
   });
   useEffect(() => {
-    if (!closesAt) return;
+    if (!game) return;
     let timer: ReturnType<typeof setTimeout>;
-    const settle = async () => {
-      if (await actRef.current({ type: "settle" })) timer = setTimeout(settle, 30_000);
+    // Goes on until the game leaves the page: the network may fail, or this clock run ahead of the server's
+    const settle = () => {
+      timer = setTimeout(settle, 30_000);
+      actRef.current({ type: "settle" });
     };
-    timer = setTimeout(settle, Math.max(closesAt - Date.now(), 0) + 500);
+    timer = setTimeout(settle, Math.max(game.closesAt - Date.now(), 0) + 500);
     return () => clearTimeout(timer);
-  }, [closesAt]);
+  }, [game?.id, game?.closesAt]);
 }
 
 function useAct(act: ExperimentProps["act"]) {
@@ -69,8 +68,19 @@ function Lamps({ left }: { left: number }) {
   );
 }
 
-function Surrender({ busy, onConfirm }: { busy: boolean; onConfirm: () => void }) {
+function Surrender({ game, busy, run, onStart }: { game: MoleOpenGame; busy: boolean; run: (action: unknown) => Promise<boolean>; onStart?: () => void }) {
   const [asking, setAsking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // Without the server there is no correction, but the browser already holds the answer: nobody is left with the lie
+  const answer = failed && game.lineup.map((s) => ({ title: s.title, patch: unseal(game.sealed, s.id) })).find((s) => s.patch);
+  if (answer) {
+    return (
+      <p role="status" className="max-w-[58ch] text-sm">
+        La rendición no se ha podido guardar, pero aquí tienes la respuesta. En «{answer.title}» lees{" "}
+        <del>{answer.patch!.fake}</del> y el dato verdadero es <strong>{answer.patch!.original}</strong>.
+      </p>
+    );
+  }
   if (!asking) {
     return (
       <button type="button" className={`${styles.button} ${styles.ghost}`} onClick={() => setAsking(true)}>
@@ -81,7 +91,10 @@ function Surrender({ busy, onConfirm }: { busy: boolean; onConfirm: () => void }
   return (
     <div role="group" aria-label="¿Te rindes?" className="flex flex-wrap items-center gap-2">
       <span className="text-sm">¿Seguro? Te enseño dónde estaba.</span>
-      <button type="button" autoFocus disabled={busy} className={`${styles.button} ${styles.primary}`} onClick={onConfirm}>
+      <button type="button" autoFocus disabled={busy} className={`${styles.button} ${styles.primary}`} onClick={async () => {
+        onStart?.();
+        setFailed(!(await run({ type: "surrender", gameId: game.id })));
+      }}>
         Sí, me rindo
       </button>
       <button type="button" className={`${styles.button} ${styles.ghost}`} onClick={() => setAsking(false)}>
@@ -101,7 +114,7 @@ function SoilError({ children }: { children: ReactNode }) {
 
 const VERDICT_STAMP = { absolved: "Absuelta", close: "Huele a topo", guilty: "Culpable" };
 
-function OpenCover({ game, score, articles, openArticle, act }: { game: MoleOpenGame; score: MoleView["score"] } & CoverProps) {
+function OpenCover({ game, score, articles, openArticle, act, onSurrender }: { game: MoleOpenGame; score: MoleView["score"]; onSurrender: () => void } & CoverProps) {
   const { busy, error, run } = useAct(act);
   const last = game.accusations.at(-1);
   return (
@@ -116,7 +129,7 @@ function OpenCover({ game, score, articles, openArticle, act }: { game: MoleOpen
             Hoy una noticia de esta edición contiene un dato falso, metido a propósito. <em>Encuéntralo en sus fuentes.</em>
           </h2>
           <p className="max-w-[58ch] text-base leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-            Es una cifra, y está en el texto de una de {game.lineup.length === 5 ? "estas cinco" : `estas ${game.lineup.length}`}{" "}
+            Es una cifra, y está en el texto de una de estas {["tres", "cuatro", "cinco"][game.lineup.length - 3] ?? game.lineup.length}{" "}
             sospechosas. Ábrelas, compara sus números con los de sus fuentes y, cuando lo tengas, acusa al final de la noticia. A las{" "}
             <strong>{timeOf(game.closesAt)}</strong> el topo se esfuma y el periódico rectifica.
           </p>
@@ -160,7 +173,7 @@ function OpenCover({ game, score, articles, openArticle, act }: { game: MoleOpen
         )}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <Lamps left={game.triesLeft} />
-          <Surrender busy={busy} onConfirm={() => run({ type: "surrender", gameId: game.id })} />
+          <Surrender game={game} busy={busy} run={run} onStart={onSurrender} />
         </div>
         {error && <SoilError>{error}</SoilError>}
         <div className="mt-4 flex flex-wrap justify-between gap-x-8 gap-y-2 border-t pt-3 text-sm" style={{ borderColor: "var(--root)", color: "var(--clay)" }}>
@@ -268,18 +281,26 @@ function Quiet({ view }: { view: MoleView }) {
   );
 }
 
+// The button pressed is gone, and the focus with it
+const takeFocus = (el: HTMLElement | null) => el?.focus();
+
 function Cover({ children, ...props }: CoverProps) {
   const { data, articles, openArticle, act, edition } = props;
   useClosingTime(data, act);
+  const [surrendered, setSurrendered] = useState<string | null>(null);
   const view = data as MoleView | null;
   if (!view || !edition) return children;
   const game = openGame(data);
   return (
     <>
-      {game && <OpenCover {...props} game={game} score={view.score}>{null}</OpenCover>}
+      {game && <OpenCover {...props} game={game} score={view.score} onSurrender={() => setSurrendered(game.id)}>{null}</OpenCover>}
       {view.corrections.map((c) => {
         const article = articles.find((a) => a.id === c.articleId);
-        return <Correction key={c.id} correction={c} onOpen={article && (() => openArticle(article))} />;
+        return (
+          <div key={c.id} tabIndex={-1} ref={c.id === surrendered ? takeFocus : undefined} className="outline-none">
+            <Correction correction={c} onOpen={article && (() => openArticle(article))} />
+          </div>
+        );
       })}
       {!game && !view.corrections.length && <Quiet view={view} />}
       {children}
@@ -364,10 +385,6 @@ function ArticleExtra({ article, asStored, data, act }: ArticleExtraProps) {
     setPlayed(game.id);
     if (await run({ type: "accuse", gameId: game.id, articleId: article.id, at: chosen })) setChosen(null);
   };
-  const surrender = () => {
-    setPlayed(game.id);
-    run({ type: "surrender", gameId: game.id });
-  };
 
   return (
     <section aria-labelledby="mole-desk" className={`${styles.earth} ${styles.soil} ${styles.desk} space-y-4`}>
@@ -411,7 +428,7 @@ function ArticleExtra({ article, asStored, data, act }: ArticleExtraProps) {
       {error && <SoilError>{error}</SoilError>}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4" style={{ borderColor: "var(--root)" }}>
         <Lamps left={game.triesLeft} />
-        <Surrender busy={busy} onConfirm={surrender} />
+        <Surrender game={game} busy={busy} run={run} onStart={() => setPlayed(game.id)} />
       </div>
     </section>
   );
