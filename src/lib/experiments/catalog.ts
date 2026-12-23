@@ -36,8 +36,8 @@ export const EXPERIMENTS = [
   {
     id: "mole",
     name: "El topo",
-    description: "Una noticia lleva un dato falso, siempre avisado. Encuéntralo en sus fuentes.",
-    ready: false,
+    description: "Como mucho una vez por semana, una noticia lleva un dato falso y la portada te avisa. Encuéntralo en sus fuentes.",
+    ready: true,
   },
   {
     id: "director",

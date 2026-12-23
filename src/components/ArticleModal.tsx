@@ -61,12 +61,26 @@ export function VerificationBadge({ status }: { status: VerificationStatus }) {
   );
 }
 
+function drawArticle(article: Article, enabled: Experiments["enabled"], data: Experiments["data"]): Article {
+  return enabled.reduce((drawn, id) => {
+    try {
+      return CLIENT_EXPERIMENTS[id].drawArticle?.(drawn, data[id] ?? null) ?? drawn;
+    } catch (err) {
+      console.error(`Experiment ${id} failed to draw the article:`, err);
+      return drawn;
+    }
+  }, article);
+}
+
 export function ArticleModal({
-  article,
+  article: stored,
+  asStored,
   experiments,
   onClose,
 }: {
   article: Article | null;
+  /** Shows the text in the database, whatever the experiments do with it. */
+  asStored: boolean;
   experiments: Experiments;
   onClose: () => void;
 }) {
@@ -81,10 +95,10 @@ export function ArticleModal({
   const [surveyStatusMsg, setSurveyStatusMsg] = useState<string | null>(null);
   const surveyRef = useRef<HTMLDivElement | null>(null);
 
-  const dialogRef = useDialog<HTMLElement>(article !== null, onClose);
+  const dialogRef = useDialog<HTMLElement>(stored !== null, onClose);
 
   useEffect(() => {
-    if (!article) return;
+    if (!stored) return;
     setSurveyOpen(false);
     setSurveyStatusMsg(null);
     setSavedFeedback(null);
@@ -96,7 +110,7 @@ export function ArticleModal({
 
     let cancelled = false;
     apiFetch<{ feedback?: ArticleSurveyFeedback }>(
-      `/api/article-feedback?articleId=${encodeURIComponent(article.id)}`
+      `/api/article-feedback?articleId=${encodeURIComponent(stored.id)}`
     )
       .then((res) => {
         if (cancelled || !res.ok || !res.data.feedback) return;
@@ -112,9 +126,29 @@ export function ArticleModal({
     return () => {
       cancelled = true;
     };
-  }, [article]);
+  }, [stored]);
 
-  if (!article) return null;
+  if (!stored) return null;
+
+  // Their data is about the edition on screen, and the search box opens articles of others
+  const active = stored.editionId === experiments.editionId ? experiments.enabled : [];
+  const article = asStored ? stored : drawArticle(stored, active, experiments.data);
+  const slot = (name: "ArticleTop" | "ArticleExtra") =>
+    active.map((id) => {
+      const Slot = CLIENT_EXPERIMENTS[id][name];
+      return (
+        Slot && (
+          <ExperimentBoundary key={`${id}-${stored.id}`}>
+            <Slot
+              article={article}
+              asStored={asStored}
+              data={experiments.data[id] ?? null}
+              act={(action) => experiments.act(id, action)}
+            />
+          </ExperimentBoundary>
+        )
+      );
+    });
 
   const openSurvey = () => {
     setSurveyOpen(true);
@@ -242,6 +276,8 @@ export function ArticleModal({
             </div>
           </header>
 
+          {slot("ArticleTop")}
+
           {/* Verification Box */}
           {article.verificationNote && (
             <div
@@ -364,21 +400,7 @@ export function ArticleModal({
             </section>
           )}
 
-          {/* Their data is about the edition on screen, and the search box opens articles of others */}
-          {article.editionId === experiments.editionId && experiments.enabled.map((id) => {
-            const { ArticleExtra } = CLIENT_EXPERIMENTS[id];
-            return (
-              ArticleExtra && (
-                <ExperimentBoundary key={id}>
-                  <ArticleExtra
-                    article={article}
-                    data={experiments.data[id] ?? null}
-                    act={(action) => experiments.act(id, action)}
-                  />
-                </ExperimentBoundary>
-              )
-            );
-          })}
+          {slot("ArticleExtra")}
 
           {/* Mini Survey CTA & Expandable 1-5 Questionnaire */}
           <section

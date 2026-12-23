@@ -29,6 +29,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [selectedSection, setSelectedSection] = useState<string>("all");
   const [savedOnly, setSavedOnly] = useState(false);
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
+  const [openedFromSearch, setOpenedFromSearch] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -74,6 +75,11 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const { counters, reload: reloadCounters } = useCounters(initial.counters, authenticated ? initial.journalId : null);
   const { generating, handleGenerateNow } = useGenerateNow(loadEdition, setStatusError);
   useAutoCatchUp(authenticated ? initial.journalId : null, editions, generating, handleGenerateNow);
+
+  const openArticle = (article: Article, fromSearch = false) => {
+    setActiveArticle(article);
+    setOpenedFromSearch(fromSearch);
+  };
 
   const experiments = useExperiments(initial.experiments, currentEdition?.id ?? null);
 
@@ -147,7 +153,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
           experiments={experiments}
           edition={currentEdition}
           articles={filteredArticles}
-          openArticle={setActiveArticle}
+          openArticle={(article) => openArticle(article)}
           reloadEdition={() => loadEdition(currentEdition?.id)}
         >
           {leadArticle && (
@@ -155,7 +161,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
               article={leadArticle}
               liked={likedIds.has(leadArticle.id)}
               saved={savedIds.has(leadArticle.id)}
-              onOpen={() => setActiveArticle(leadArticle)}
+              onOpen={() => openArticle(leadArticle)}
               onToggleLike={() => toggleLike(leadArticle)}
               onToggleSave={() => toggleSave(leadArticle)}
             />
@@ -169,7 +175,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
                   article={art}
                   liked={likedIds.has(art.id)}
                   saved={savedIds.has(art.id)}
-                  onOpen={() => setActiveArticle(art)}
+                  onOpen={() => openArticle(art)}
                   onToggleLike={() => toggleLike(art)}
                   onToggleSave={() => toggleSave(art)}
                 />
@@ -204,8 +210,13 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
       )}
 
       {/* before ArticleModal, so an article opened from a result is painted on top */}
-      {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} onOpenArticle={setActiveArticle} />}
-      <ArticleModal article={activeArticle} experiments={experiments} onClose={() => setActiveArticle(null)} />
+      {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} onOpenArticle={(article) => openArticle(article, true)} />}
+      <ArticleModal
+        article={activeArticle}
+        asStored={openedFromSearch}
+        experiments={experiments}
+        onClose={() => setActiveArticle(null)}
+      />
       <PreferencesPanel
         open={prefsOpen}
         onClose={() => setPrefsOpen(false)}

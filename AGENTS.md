@@ -136,7 +136,7 @@ The main session sets up each worktree and passes these rules in the subagent's 
 | `src/app/api/experiments/route.ts`, `src/app/api/experiments/[id]/route.ts` | Session-checked. `GET` returns the enabled experiments and their data for `?editionId=`, `PATCH {id, on}` switches one, and `POST` to an id runs one of its actions. |
 | `src/components/NewspaperApp.tsx` | Main UI composition: owns the auth, section, modal and error state and wires the pieces below. |
 | `src/components/newspaper/` | Pieces of the main UI. Hooks: `useTheme`, `useEditions` (edition loading), `useArticleMarks` (likes and saves, with the `pendingRef`/`touchedRef` race guards), `useCounters` (header counters), `useCoverImage` (card cover that falls back to the inline images when it fails to load), `useGenerateNow`, `useAutoCatchUp`. `useTheme` also owns the secondary color (`mp_accent` in `localStorage`, `data-accent` on `<html>`, presets in `src/lib/theme.ts` and `globals.css`), which replaces the `--accent` family. Components: `Header` (masthead, counters, theme switcher), `SectionFilterBar`, `EditionBar`, `EmptyState`, `LeadArticleCard`, `ArticleCard`, `MarkButton` (heart and bookmark). The "Guardadas" chip filters the selected edition and its section counters; it is not kept across reloads. `types.ts` holds `InitialData`. |
-| `src/components/experiments/` | Browser side of the experiments, one file each: a cover around the front page, an extra in the article reader and settings under its switch. |
+| `src/components/experiments/` | Browser side of the experiments, one file each: a cover around the front page, a notice above and an extra below the text in the article reader, and settings under its switch. `drawArticle` changes how an article reads without touching the stored one; the search box always shows the stored text. |
 | `src/components/ArticleModal.tsx` | Article reader, sources, YouTube embeds, 1–5 survey. |
 | `src/components/SearchModal.tsx` | Search dialog (header magnifier or `/`). Loads `/api/search` on each opening and opens a result in `ArticleModal` on top of itself. |
 | `src/components/useDialog.ts` | Escape, focus trap and scroll lock for every overlay. With several open, only the last one reacts to the keyboard. |
@@ -255,7 +255,7 @@ Add an entry to `COUNTERS` in `src/lib/counters.ts` with its `read` function. Th
 1. Fill in its two files, `src/lib/experiments/<id>.ts` and `src/components/experiments/<Id>.tsx`, and set `ready: true` in `catalog.ts`. Everything specific to it stays in those files or in new ones, so two experiments never touch the same lines.
 2. Keep its state in `loadState`/`saveState`, one JSON value per journal. Read it defensively: an older version of the code may have written it.
 3. `read` runs on every page load, so it only reads the database. Gemini goes in the generation hooks or in `act`, with a fallback for a null answer.
-4. Opinion, fiction and games carry a visible label, and never change the facts of an article without saying so.
+4. Opinion, fiction and games carry a visible label, and never change the facts of an article without saying so. The mole is the only one that publishes a false figure: the lie lives in its state and is applied by `drawArticle` in the browser, so the database keeps the truth. `mole-figures.ts` decides which figures are harmless; when in doubt, leave them out.
 5. It must do something on editions that already exist, because a preview has no new edition to show.
 
 ## 9. Before you say you're done
