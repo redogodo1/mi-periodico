@@ -1,0 +1,38 @@
+.k { position: relative; }
+.k .leer, .k .in { position: relative; }
+.grano { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: multiply; opacity: .28; }
+.cover .grano { mix-blend-mode: overlay; opacity: .5; }
+
+.cinta { display: flex; overflow: hidden; background: #111; color: #fff; font: 700 1.25rem/48px "Barlow Condensed", sans-serif; }
+.cinta div { display: flex; flex-shrink: 0; animation: cinta 60s linear infinite; }
+.cinta span { margin-right: 3rem; white-space: nowrap; }
+.cinta b { color: #ffe600; }
+.cinta:hover div, .cinta:focus-visible div { animation-play-state: paused; }
+.cinta:focus-visible { outline: 3px solid #ffe600; outline-offset: -3px; }
+@keyframes cinta { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .cinta { overflow-x: auto; }
+  .cinta div { animation: none; }
+  .cinta div + div { display: none; }
+}
+
+.k .cover > .filtro { position: absolute; inset: 0; z-index: 0; }
+
+.panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; max-width: 1180px; margin: auto; padding: 16px 24px; background: #1b1b1d; }
+.fichas { display: flex; flex-wrap: wrap; gap: 8px 16px; perspective: 400px; }
+.fichas > span { display: flex; gap: 3px; }
+.fichas i { display: grid; place-content: center; width: 1.05em; height: 1.45em; border-radius: 4px; background: linear-gradient(#3a3a3e 0 48%, #000 48% 51%, #2c2c30 51%); color: #ffe600; font: 700 clamp(1.5rem, 3.4vw, 2.5rem)/1 "Barlow Condensed", sans-serif; }
+.panel button { min-height: 44px; padding: 0 18px; border: 2px solid #ffe600; border-radius: 4px; background: none; color: #ffe600; font: 700 1.125rem "Barlow Condensed", sans-serif; cursor: pointer; }
+.solo-voz { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.barra { position: fixed; inset: auto 0 0; z-index: 9; padding: 10px; background: #fff; border-top: 1px solid #bbb; color: #111; font: 600 14px/1.25 system-ui; }
+#mandos { display: flex; gap: 6px; overflow-x: auto; }
+#mandos label:first-child { margin-left: auto; }
+#mandos label:last-child { margin-right: auto; }
+#mandos label { position: relative; flex-shrink: 0; cursor: pointer; }
+#mandos input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+#mandos span { display: block; min-height: 48px; padding: 7px 14px; border: 1px solid #999; border-radius: 8px; }
+#mandos small { display: block; font-size: 12px; font-weight: 400; }
+#mandos :checked + span { background: #111; color: #fff; }
+#mandos :focus-visible + span { outline: 3px solid #0073b7; outline-offset: 2px; }
+#aviso:not(:empty) { padding: 0 4px 8px; text-align: center; }
