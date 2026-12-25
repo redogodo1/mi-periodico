@@ -6,8 +6,8 @@ export const EXPERIMENTS = [
   {
     id: "personality",
     name: "Personalidad",
-    description: "Dile al redactor con qué carácter escribir. Cambia el tono, no los hechos.",
-    ready: false,
+    description: "Elige quién escribe tu periódico, manías incluidas. Cambia el tono, no los hechos.",
+    ready: true,
   },
   {
     id: "shape",

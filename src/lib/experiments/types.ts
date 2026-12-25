@@ -1,6 +1,9 @@
 import type { Article, Edition, EditionSlot } from "../types";
 
-export type DraftArticle = Omit<Article, "id" | "editionId" | "publishedAt">;
+export type DraftArticle = Omit<Article, "id" | "editionId" | "publishedAt"> & {
+  /** Its prompt carried the `draftingInstructions`. Not so for videos, newsletters and batches the fallback model rescued. */
+  withExtraInstructions?: boolean;
+};
 
 export interface JournalContext {
   journalId: string;

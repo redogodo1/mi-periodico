@@ -140,7 +140,7 @@ export async function draftArticlesWithGemini<T>(
   maxAttempts: number,
   deadlineMs: number | undefined,
   state: { deadlineHit: boolean }
-): Promise<{ articles: T[] } | null> {
+): Promise<{ articles: T[]; withExtraInstructions: boolean } | null> {
   type Draft = { articles: T[] };
   const { ai, limiter, fallbackLimiter, extraInstructions } = gemini;
   const prompt = extraInstructions
@@ -149,7 +149,7 @@ export async function draftArticlesWithGemini<T>(
   const first = await generateJsonWithGemini<Draft>(ai, limiter, prompt, timeoutMs, maxAttempts - 1, deadlineMs, state, {
     overloadDelayMs: OVERLOAD_RETRY_DELAY_MS,
   });
-  if (Array.isArray(first?.articles)) return first;
+  if (Array.isArray(first?.articles)) return { articles: first.articles, withExtraInstructions: Boolean(extraInstructions) };
   // The primary may have given up only because its retry wait did not fit.
   const primaryHitDeadline = state.deadlineHit;
   state.deadlineHit = false;
@@ -159,7 +159,7 @@ export async function draftArticlesWithGemini<T>(
   });
   if (Array.isArray(second?.articles)) {
     gemini.rescuedBatches += 1;
-    return second;
+    return { articles: second.articles, withExtraInstructions: false };
   }
   // Batches cut by the deadline are reported as such, not as Gemini failures.
   state.deadlineHit ||= primaryHitDeadline;
