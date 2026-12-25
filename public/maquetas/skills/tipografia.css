@@ -1,0 +1,31 @@
+/* better-typography: same faces, colors and layout. Only size, weight, line height, tracking and wrapping change. */
+.k {
+  --titular: 1.75rem;
+  --destacado: 2.25rem;
+  --cuerpo: 1.25rem;
+  font-weight: 500;
+}
+.k h1, .k .main h2 { letter-spacing: -.02em; }
+.k .main h2 { line-height: .92; }
+.k .main p { font-size: 1.375rem; line-height: 1.3; text-wrap: balance; }
+.k .lines { gap: 1.25rem; font-size: 1.25rem; line-height: 1.3; }
+.k .lines b { margin-bottom: .2em; font-size: 1.625rem; font-weight: 700; line-height: 1.1; }
+.k .seal, .k .sc { font-variant-numeric: tabular-nums; }
+.k .in { row-gap: 2.75rem; }
+.k .in h3 { margin: .9rem 0 .5rem; font-size: var(--titular); font-weight: 400; line-height: 1.12; letter-spacing: -.01em; }
+.k .in article:nth-child(-n + 2) h3 { font-size: var(--destacado); line-height: 1.08; }
+.k .in p { max-width: 46ch; font-size: 1.1875rem; line-height: 1.45; text-wrap: pretty; }
+.k .in .tag { font-size: 1.0625rem; letter-spacing: .01em; text-box: trim-both cap alphabetic; padding: 10px 12px; }
+.k .leer { padding: 3.5rem max(24px, (min(100%, 1180px) - 40rem) / 2) 2rem; }
+.k .leer h2 { font-size: clamp(2.25rem, 5vw, 3rem); font-weight: 700; line-height: 1.08; letter-spacing: -.015em; }
+.k .leer h3 { margin-top: 2.5rem; font-size: var(--titular); font-weight: 400; line-height: 1.2; }
+.k .leer p, .k .leer li { max-width: 40rem; font-size: 1.3125rem; line-height: 1.55; text-wrap: pretty; hyphens: auto; }
+.k .leer p { margin-top: 1.1rem; }
+.k .leer li { margin-top: .5rem; padding-left: .25rem; }
+.k .leer button { font-size: 1.25rem; }
+@media (max-width: 760px) {
+  .k .main h2 { font-size: clamp(3.25rem, 15vw, 5rem); }
+  .k .in article:nth-child(-n + 2) h3 { font-size: 2rem; }
+  .k .lines { font-size: 1.125rem; }
+  .k .lines b { font-size: 1.375rem; }
+}
