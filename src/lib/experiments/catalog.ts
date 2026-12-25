@@ -19,7 +19,7 @@ export const EXPERIMENTS = [
     id: "bet",
     name: "Me juego el puesto",
     description: "La redacción apuesta sobre lo que va a pasar y paga cuando falla.",
-    ready: false,
+    ready: true,
   },
   {
     id: "obituaries",
