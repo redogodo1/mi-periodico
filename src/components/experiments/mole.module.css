@@ -1,0 +1,434 @@
+/* The soil keeps its own colours in the three themes; everything above ground uses the theme's. */
+.earth {
+  --soil: #2a1c13;
+  --hollow: #170f0a;
+  --root: #6d5038;
+  --cream: #f6ead6;
+  --clay: #d3bd9f;
+  --lamp: #ffc857;
+}
+
+.soil :focus-visible {
+  outline-color: var(--lamp);
+}
+
+/* ---- Front page ---- */
+
+.surface {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5rem;
+  gap: 1.25rem 0.5rem;
+  padding: 1.25rem 1.1rem 0;
+  border: 1px solid var(--border-color);
+  border-bottom: 0;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--bg-surface);
+}
+
+.intro {
+  grid-column: 1 / -1;
+}
+
+.headline {
+  font-size: clamp(1.75rem, 1.1rem + 2.9vw, 3.1rem);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.headline em {
+  color: var(--accent-text);
+}
+
+.tag {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bg-surface);
+  background: var(--text-primary);
+}
+
+.tagTest {
+  color: #1b120d;
+  background: #ffc857;
+}
+
+.note {
+  position: relative;
+  align-self: start;
+  max-width: 21rem;
+  margin-bottom: 1.25rem;
+  padding: 1.35rem 1.1rem 0.9rem;
+  color: #2b1d14;
+  background: #fbf1da linear-gradient(transparent 95%, rgb(43 29 20 / 0.09) 95%) 0 0.3rem / 100% 1.5rem;
+  box-shadow: 0 8px 18px -8px rgb(0 0 0 / 0.45);
+  font-size: 1.05rem;
+  font-style: italic;
+  line-height: 1.5rem;
+  transform: rotate(-1.6deg);
+}
+
+.note::before {
+  content: "";
+  position: absolute;
+  top: -0.4rem;
+  left: 50%;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f58a78, #b3321f 65%);
+  box-shadow: 1px 3px 3px rgb(0 0 0 / 0.35);
+}
+
+.art {
+  display: block;
+  align-self: end;
+  width: 100%;
+}
+
+.soil {
+  color: var(--cream);
+  background-color: var(--soil);
+}
+
+.underground {
+  position: relative;
+  background-image:
+    radial-gradient(ellipse 5px 3px at 20% 30%, #35251a 98%, transparent),
+    radial-gradient(ellipse 3px 4px at 70% 65%, #35251a 98%, transparent),
+    radial-gradient(ellipse 7px 4px at 85% 15%, #33231a 98%, transparent);
+  background-size: 210px 170px;
+  padding: 1.4rem 1.1rem 1.1rem;
+  border-radius: 0 0 1rem 1rem;
+}
+
+/* The turf */
+.underground::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0 auto;
+  height: 6px;
+  background: repeating-linear-gradient(100deg, #5b7a34 0 7px, #46622a 7px 12px, #6d8f3f 12px 17px);
+}
+
+/* The rooms hang from one tunnel: down the left on a phone, across on a wide screen */
+.rooms {
+  position: relative;
+  display: grid;
+  gap: 0.7rem;
+  margin-block: 0.9rem 1.1rem;
+}
+
+.rooms::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 1rem auto 1rem 1.3rem;
+  width: 1.1rem;
+  border-radius: 1rem;
+  background: var(--hollow);
+}
+
+.room {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  height: 100%;
+  min-height: 4rem;
+  padding: 0.75rem 1.1rem 0.8rem;
+  text-align: left;
+  color: var(--cream);
+  background: var(--hollow);
+  border: 2px solid transparent;
+  border-radius: 1.9rem 1.5rem 2.1rem 1.6rem / 1.7rem 2rem 1.6rem 1.9rem;
+  box-shadow: inset 0 5px 10px rgb(0 0 0 / 0.65), 0 1px 0 rgb(255 255 255 / 0.07);
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.room:not(:disabled) {
+  cursor: pointer;
+}
+
+.room:not(:disabled):hover {
+  border-color: var(--lamp);
+  transform: translateY(2px);
+}
+
+.roomTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.22;
+}
+
+.absolved .roomTitle {
+  color: #a08a70;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.stamp {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 0.1rem 0.5rem;
+  border: 2px solid currentColor;
+  border-radius: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a9cf7d;
+  transform: rotate(-3deg);
+}
+
+.stampClose {
+  color: var(--lamp);
+}
+
+@media (min-width: 640px) {
+  .surface {
+    padding: 1.75rem 2rem 0;
+  }
+  .underground {
+    padding: 1.75rem 2rem 1.4rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .note {
+    margin-bottom: 0;
+  }
+  .surface {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    gap: 1rem 2.5rem;
+  }
+  .art {
+    width: 17rem;
+    justify-self: center;
+  }
+  .intro {
+    grid-column: 1;
+    grid-row: span 2;
+    padding-bottom: 2.25rem;
+  }
+  .rooms {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 1rem;
+  }
+  .rooms::before {
+    inset: 2.6rem 1rem auto;
+    width: auto;
+    height: 1.3rem;
+  }
+  .roomTitle {
+    -webkit-line-clamp: 4;
+  }
+  .rooms > li:nth-child(even) {
+    margin-top: 1.1rem;
+  }
+  .rooms > li:nth-child(odd) {
+    margin-bottom: 1.1rem;
+  }
+}
+
+.lamps {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.lamp {
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 0 10px 1px rgb(255 200 87 / 0.7);
+}
+
+.lampOff {
+  background: transparent;
+  border: 2px solid var(--root);
+  box-shadow: none;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: 0.5rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.primary {
+  color: #1b120d;
+  background: var(--lamp);
+}
+
+.ghost {
+  color: var(--cream);
+  border: 1px solid var(--root);
+}
+
+.ghost:hover {
+  border-color: var(--cream);
+}
+
+/* ---- Correction ---- */
+
+.correction {
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 1rem;
+  background: var(--bg-surface);
+}
+
+.swap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1em 0.45em;
+  font-size: clamp(2.4rem, 1.4rem + 5vw, 5rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.swap del {
+  font-size: 0.62em;
+  color: var(--text-muted);
+  text-decoration-color: var(--danger);
+  text-decoration-thickness: 0.09em;
+}
+
+.swap small {
+  font-size: 0.36em;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* ---- Inside an article ---- */
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.75rem 1rem 0.75rem 0.75rem;
+  border-radius: 0.75rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.noticeArt {
+  flex: none;
+  width: 4.4rem;
+  align-self: flex-end;
+  margin-bottom: -0.75rem;
+}
+
+.desk {
+  padding: 1.25rem 1.1rem;
+  border-radius: 1rem;
+}
+
+.figure {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 3.25rem;
+  padding: 0.55rem 0.9rem;
+  border: 2px solid transparent;
+  border-radius: 0.7rem;
+  background: var(--hollow);
+  font-size: 0.88rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.figure input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--lamp);
+}
+
+.figure strong {
+  font-size: 1.12rem;
+  white-space: nowrap;
+}
+
+.figure:has(input:checked) {
+  border-color: var(--lamp);
+}
+
+.figure:has(input:focus-visible) {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
+}
+
+.figure:has(input:disabled) {
+  opacity: 0.55;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+/* ---- Quiet days ---- */
+
+.quiet {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.7rem 0.25rem;
+  border-block: 1px dashed var(--border-color);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .peek {
+    animation: peek 5s ease-in-out infinite;
+  }
+  .blink {
+    animation: blink 6s linear infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  @keyframes peek {
+    0%, 60%, 100% { transform: translateY(0); }
+    75%, 88% { transform: translateY(16px); }
+  }
+  @keyframes blink {
+    0%, 96%, 100% { transform: scaleY(1); }
+    98% { transform: scaleY(0.1); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room {
+    transition: none;
+  }
+  .room:not(:disabled):hover {
+    transform: none;
+  }
+}

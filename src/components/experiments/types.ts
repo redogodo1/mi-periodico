@@ -20,12 +20,22 @@ export interface CoverProps extends ExperimentProps {
 }
 
 export interface ArticleExtraProps extends ExperimentProps {
+  /** As `drawArticle` left it, unless it is `asStored`. */
   article: Article;
+  /** Opened from the search box, which always shows the text in the database. */
+  asStored: boolean;
 }
 
 /** The browser side of an experiment. Everything is optional and only drawn while the reader has it on. */
 export interface ClientExperiment {
   Cover?: ComponentType<CoverProps>;
+  /**
+   * Changes how an article of the edition on screen reads, without touching the stored one. Runs on every draw, so
+   * keep it pure and cheap. Never change a fact without an `ArticleTop` that says so.
+   */
+  drawArticle?(article: Article, data: unknown): Article;
+  /** Inside the article reader, above its text. */
+  ArticleTop?: ComponentType<ArticleExtraProps>;
   /** Inside the article reader, after its sources. */
   ArticleExtra?: ComponentType<ArticleExtraProps>;
   /** Under its switch in "Preferencias". */

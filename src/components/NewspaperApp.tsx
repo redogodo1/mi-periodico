@@ -29,6 +29,7 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
   const [selectedSection, setSelectedSection] = useState<string>("all");
   const [savedOnly, setSavedOnly] = useState(false);
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
+  const [openedFromSearch, setOpenedFromSearch] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -204,8 +205,13 @@ export function NewspaperApp({ initial }: { initial: InitialData }) {
       )}
 
       {/* before ArticleModal, so an article opened from a result is painted on top */}
-      {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} onOpenArticle={setActiveArticle} />}
-      <ArticleModal article={activeArticle} experiments={experiments} onClose={() => setActiveArticle(null)} />
+      {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} onOpenArticle={(article) => { setActiveArticle(article); setOpenedFromSearch(true); }} />}
+      <ArticleModal
+        article={activeArticle}
+        asStored={openedFromSearch}
+        experiments={experiments}
+        onClose={() => { setActiveArticle(null); setOpenedFromSearch(false); }}
+      />
       <PreferencesPanel
         open={prefsOpen}
         onClose={() => setPrefsOpen(false)}
