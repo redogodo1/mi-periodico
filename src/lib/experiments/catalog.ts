@@ -25,7 +25,7 @@ export const EXPERIMENTS = [
     id: "obituaries",
     name: "Esquelas",
     description: "Los repositorios que llevan tiempo parados reciben su esquela.",
-    ready: false,
+    ready: true,
   },
   {
     id: "mutiny",
