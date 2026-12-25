@@ -13,6 +13,8 @@ export interface CoverProps extends ExperimentProps {
   /** The articles on screen, in order, after the reader's filters. */
   articles: Article[];
   openArticle(article: Article): void;
+  /** The "Me gusta" and "Guardar" buttons of an article. A cover that replaces the page has to place them: likes teach the paper. */
+  marks(article: Article): ReactNode;
   /** Loads the edition again, after an action that changed its articles. */
   reloadEdition(): Promise<void>;
   /** The front page as it would be without this experiment. Draw it, wrap it or replace it. */

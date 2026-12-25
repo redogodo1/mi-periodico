@@ -13,7 +13,7 @@ export const EXPERIMENTS = [
     id: "shape",
     name: "La forma del día",
     description: "La portada cambia de forma según lo que haya pasado.",
-    ready: false,
+    ready: true,
   },
   {
     id: "bet",
